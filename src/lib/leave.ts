@@ -5,5 +5,6 @@ type LeaveNavigation = {
 };
 
 export function leave(navigation: LeaveNavigation) {
-  navigation.back();
+  if (navigation.canGoBack()) navigation.back();
+  else navigation.replace('/');
 }

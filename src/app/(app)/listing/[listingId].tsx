@@ -15,6 +15,7 @@ import { PassWatch } from '@/features/listings/PassWatch';
 import { deckStage } from '@/lib/layout';
 import { listingSourceUrl } from '@/lib/listingSource';
 import { formatPrice, formatTitle } from '@/lib/format';
+import { leave } from '@/lib/leave';
 import { useOpenStack } from '@/lib/openStack';
 import {
   HIT_TARGET,
@@ -72,7 +73,7 @@ export default function ListingScreen() {
               <PassWatch
                 block
                 loading={writing === 'left'}
-                onPress={() => judge(card!, 'left', { onRecorded: () => router.back() })}
+                onPress={() => judge(card!, 'left', { onRecorded: () => leave(router) })}
               />
             ) : null}
             <AddToWishlist block loading={writing === 'right'} onPress={() => judge(card!, 'right')} />
@@ -84,7 +85,7 @@ export default function ListingScreen() {
 
   if (isPending) {
     return (
-      <Screen action={<CloseButton onPress={() => router.back()} />}>
+      <Screen action={<CloseButton onPress={() => leave(router)} />}>
         <Spinner />
       </Screen>
     );
@@ -92,10 +93,10 @@ export default function ListingScreen() {
 
   if (!card) {
     return (
-      <Screen action={<CloseButton onPress={() => router.back()} />}>
+      <Screen action={<CloseButton onPress={() => leave(router)} />}>
         <Centered>
           <Message text="That watch is no longer available." tone="error" />
-          <Button label="Close" variant="outline" onPress={() => router.back()} />
+          <Button label="Close" variant="outline" onPress={() => leave(router)} />
         </Centered>
       </Screen>
     );
@@ -109,7 +110,7 @@ export default function ListingScreen() {
         <Text style={styles.model} numberOfLines={2}>{formatTitle(card)}</Text>
         <View style={styles.priceRow}>
           <Text style={styles.price}>{formatPrice(card)}</Text>
-          <CloseButton onPress={() => router.back()} />
+          <CloseButton onPress={() => leave(router)} />
         </View>
       </View>
       {stage.split ? (
