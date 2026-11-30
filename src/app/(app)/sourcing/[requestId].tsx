@@ -4,6 +4,7 @@ import { Button, Centered, CloseButton, Message, Screen, Spinner } from '@/compo
 import { fullName, useProfile } from '@/data/profile';
 import { useReplyToRequest, useSourcingRequest, useToggleLooking } from '@/data/sourcing';
 import { RequestThread } from '@/features/sourcing/RequestThread';
+import { closeScreen } from '@/lib/closeScreen';
 import { useSession } from '@/providers/session';
 
 export default function SourcingRequestScreen() {
@@ -19,7 +20,7 @@ export default function SourcingRequestScreen() {
 
   if (isPending) {
     return (
-      <Screen action={<CloseButton onPress={() => router.back()} />}>
+      <Screen action={<CloseButton onPress={() => closeScreen(router)} />}>
         <Spinner />
       </Screen>
     );
@@ -27,17 +28,17 @@ export default function SourcingRequestScreen() {
 
   if (!request) {
     return (
-      <Screen title="Source" action={<CloseButton onPress={() => router.back()} />}>
+      <Screen title="Source" action={<CloseButton onPress={() => closeScreen(router)} />}>
         <Centered>
           <Message text="That request is gone." tone="error" />
-          <Button label="Close" variant="ghost" onPress={() => router.back()} />
+          <Button label="Close" variant="ghost" onPress={() => closeScreen(router)} />
         </Centered>
       </Screen>
     );
   }
 
   return (
-    <Screen title="Source" action={<CloseButton onPress={() => router.back()} />}>
+    <Screen title="Source" action={<CloseButton onPress={() => closeScreen(router)} />}>
       <RequestThread
         request={request}
         lookingBusy={toggleLooking.isPending}

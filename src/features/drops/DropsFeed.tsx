@@ -7,6 +7,7 @@ import { Centered, CloseButton, Message, Screen, Spinner } from '@/components/ui
 import { useDropFeed, useMarkDropsSeen } from '@/data/drops';
 import { useListExposures } from '@/data/listingEvents';
 import { usePrimeListing } from '@/data/listings';
+import { closeScreen } from '@/lib/closeScreen';
 import { useOpenStack } from '@/lib/openStack';
 import { inset, space, type Theme } from '@/lib/theme';
 import { useSession } from '@/providers/session';
@@ -45,7 +46,7 @@ export function DropsFeed({ dealerId = null }: { dealerId?: string | null }) {
   );
   const exposures = useListExposures('drops', cards);
 
-  const close = () => router.back();
+  const close = () => closeScreen(router);
 
   if (!userId) {
     return (

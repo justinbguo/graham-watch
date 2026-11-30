@@ -8,6 +8,7 @@ import { useFacets } from '@/data/search';
 import { AccountName } from '@/features/profile/AccountName';
 import { SubscriptionSettings } from '@/features/subscriptions/SubscriptionSettings';
 import { signOut } from '@/lib/auth';
+import { closeScreen } from '@/lib/closeScreen';
 import { inset, stack, type, type Theme } from '@/lib/theme';
 import { useSession } from '@/providers/session';
 import { useThemeContext, useThemedStyles, type ThemePreference } from '@/providers/theme';
@@ -15,8 +16,7 @@ import { useThemeContext, useThemedStyles, type ThemePreference } from '@/provid
 // The sheet is this account. Leaving it open after the session ends shows a
 // nameless Account block and hides the deck.
 function leaveAccount() {
-  if (router.canGoBack()) router.back();
-  else router.replace('/');
+  closeScreen(router);
 }
 
 const APPEARANCE: { value: ThemePreference; label: string }[] = [
@@ -38,7 +38,7 @@ export default function SettingsScreen() {
   );
 
   return (
-    <Screen title="Settings" action={<CloseButton onPress={() => router.back()} />} inSheet>
+    <Screen title="Settings" action={<CloseButton onPress={() => closeScreen(router)} />} inSheet>
       <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.section}>
           <Eyebrow>Account</Eyebrow>

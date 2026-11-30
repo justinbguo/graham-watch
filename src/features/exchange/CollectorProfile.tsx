@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 
 import { Centered, CloseButton, Message, Screen, Spinner } from '@/components/ui';
 import { useCollectorProfile } from '@/data/exchange';
+import { closeScreen } from '@/lib/closeScreen';
 import { useOpenTab } from '@/lib/openStack';
 
 import { Collector } from './Collector';
@@ -10,7 +11,7 @@ import { Collector } from './Collector';
 export function CollectorProfile({ userId }: { userId: string }) {
   const { data: author, isPending, error } = useCollectorProfile(userId);
   const openTab = useOpenTab();
-  const close = () => router.back();
+  const close = () => closeScreen(router);
 
   if (isPending) {
     return (

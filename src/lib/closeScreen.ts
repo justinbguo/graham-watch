@@ -5,5 +5,6 @@ export type CloseNavigation = {
 };
 
 export function closeScreen(navigation: CloseNavigation) {
-  navigation.back();
+  if (navigation.canGoBack()) navigation.back();
+  else navigation.replace('/');
 }

@@ -4,6 +4,7 @@ import { CloseButton, Screen } from '@/components/ui';
 import { fullName, useProfile } from '@/data/profile';
 import { useCreateSourcingRequest } from '@/data/sourcing';
 import { RequestComposer } from '@/features/sourcing/RequestComposer';
+import { closeScreen } from '@/lib/closeScreen';
 import { useSession } from '@/providers/session';
 
 export default function NewSourcingRequest() {
@@ -13,7 +14,7 @@ export default function NewSourcingRequest() {
   const authorName = fullName(profile) ?? 'You';
 
   return (
-    <Screen title="New request" action={<CloseButton onPress={() => router.back()} />}>
+    <Screen title="New request" action={<CloseButton onPress={() => closeScreen(router)} />}>
       <RequestComposer
         authorId={userId ?? 'anonymous'}
         authorName={authorName}

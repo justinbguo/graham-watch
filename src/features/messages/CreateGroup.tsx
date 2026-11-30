@@ -7,6 +7,7 @@ import { IconBar, SearchField, searchFieldInset } from '@/components/SearchBar';
 import { Button, Centered, CloseButton, Message, Screen, Spinner } from '@/components/ui';
 import { keys } from '@/data/keys';
 import { useCreateGroup, useSuggestPeople, type PersonSuggestion } from '@/data/messages';
+import { closeScreen } from '@/lib/closeScreen';
 import { useKeyboardLift } from '@/lib/keyboard';
 import { inset, space, type, type Theme } from '@/lib/theme';
 import { useThemedStyles } from '@/providers/theme';
@@ -95,7 +96,7 @@ export function CreateGroup() {
       title="New group chat"
       titleSize="title"
       inSheet
-      leading={<CloseButton edge="start" onPress={() => router.back()} />}
+      leading={<CloseButton edge="start" onPress={() => closeScreen(router)} />}
       action={
         <Button
           label="Create"

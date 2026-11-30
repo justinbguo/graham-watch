@@ -27,6 +27,7 @@ import { useDealSheets } from '@/features/messages/DealSheets';
 import { OfferDealButton } from '@/features/messages/OfferDealButton';
 import { useClaimedDealerShop } from '@/features/seller-hub/claimedShop';
 import { track } from '@/lib/analytics';
+import { closeScreen } from '@/lib/closeScreen';
 import { formatRelativeTime, formatTitle } from '@/lib/format';
 import { useKeyboardLift } from '@/lib/keyboard';
 import { useOpenStack } from '@/lib/openStack';
@@ -122,7 +123,7 @@ export function ConversationScreen({
       onLeaveThread();
       return;
     }
-    router.back();
+    closeScreen(router);
   };
 
   function openWatch(id: string) {

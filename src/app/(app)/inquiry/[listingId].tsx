@@ -7,6 +7,7 @@ import { useOpenMailDraft, useSendInquiry } from '@/data/inquiries';
 import { logEvent } from '@/data/listingEvents';
 import { useListing, usePrimeListing } from '@/data/listings';
 import { DealerSiteButton } from '@/features/listings/DealerSiteButton';
+import { closeScreen } from '@/lib/closeScreen';
 import { statedText } from '@/lib/format';
 import { useOpenStack } from '@/lib/openStack';
 import { inset, size, space, stack, type, type Theme } from '@/lib/theme';
@@ -39,7 +40,7 @@ export default function InquiryScreen() {
       <Screen title="Contact dealer" inSheet>
         <Centered>
           <Message text="That watch is no longer available." tone="error" />
-          <Button label="Close" variant="outline" onPress={() => router.back()} />
+          <Button label="Close" variant="outline" onPress={() => closeScreen(router)} />
         </Centered>
       </Screen>
     );
@@ -53,7 +54,7 @@ export default function InquiryScreen() {
         <Centered>
           <Heading>Inquiry sent</Heading>
           <Message text={`${dealerName} will get your message with a link to this watch.`} />
-          <Button label="Done" onPress={() => router.back()} />
+          <Button label="Done" onPress={() => closeScreen(router)} />
         </Centered>
       </Screen>
     );
@@ -69,7 +70,7 @@ export default function InquiryScreen() {
           <Message
             text={`We filled in an email to ${dealerName}. Send it from your mail app and their reply comes straight to you.`}
           />
-          <Button label="Done" onPress={() => router.back()} />
+          <Button label="Done" onPress={() => closeScreen(router)} />
         </Centered>
       </Screen>
     );
@@ -129,7 +130,7 @@ export default function InquiryScreen() {
             disabled={busy}
             onPress={() => sendInquiry.mutate({ card, message })}
           />
-          <Button label="Cancel" variant="ghost" disabled={busy} onPress={() => router.back()} />
+          <Button label="Cancel" variant="ghost" disabled={busy} onPress={() => closeScreen(router)} />
         </View>
       </KeyboardAvoidingView>
     </Screen>

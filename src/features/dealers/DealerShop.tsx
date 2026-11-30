@@ -9,6 +9,7 @@ import { Centered, CloseButton, Message, Screen, Spinner } from '@/components/ui
 import { dealerPicture } from '@/features/dealers/picture';
 import { useDealerShop } from '@/data/dealers';
 import { useListingMatch } from '@/data/listingMatch';
+import { closeScreen } from '@/lib/closeScreen';
 import { isDemo } from '@/lib/demo';
 import { useMarkDropsSeen } from '@/data/drops';
 import { usePrimeListing } from '@/data/listings';
@@ -46,7 +47,7 @@ export function DealerShop({ dealerId }: { dealerId: string }) {
     return listings.filter((card) => keep.has(card.id));
   }, [listings, filters, match.data]);
   const chosen = activeCount(filters);
-  const close = () => router.back();
+  const close = () => closeScreen(router);
 
   if (isPending || (!isDemo && listings.length > 0 && match.isPending && !match.data)) {
     return (

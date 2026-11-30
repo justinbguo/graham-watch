@@ -12,6 +12,7 @@ import { SearchMorph } from '@/features/search/SearchMorph';
 import { useFilters } from '@/features/filters/provider';
 import { useDebounced } from '@/features/messages/useDebounced';
 import { activeCount } from '@/features/filters/types';
+import { closeScreen } from '@/lib/closeScreen';
 import type { SearchBarRect } from '@/lib/searchLaunch';
 import { takeSearchLaunchRect } from '@/lib/searchLaunch';
 import { useOpenStack } from '@/lib/openStack';
@@ -128,7 +129,7 @@ export default function Search() {
           onPress={() => {
             field.current?.blur();
             if (router.canDismiss()) router.dismiss();
-            else router.back();
+            else closeScreen(router);
           }}
         />
       }
