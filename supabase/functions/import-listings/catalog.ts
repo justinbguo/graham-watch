@@ -330,17 +330,21 @@ export async function syncCatalog(
   );
   const readAt = readStamp(options.readAt);
 
-  const before = await everyRow<{ id: string; external_id: string; content_hash: string }>(
-    (from, to) =>
-      supabase
-        .from('source_items')
-        .select('id, external_id, content_hash')
-        .eq('dealer_id', dealerId)
-        .order('id')
-        .range(from, to)
+  const before = await everyRow<{
+    id: string;
+    external_id: string;
+    content_hash: string;
+    hold_reason: string | null;
+  }>((from, to) =>
+    supabase
+      .from('source_items')
+      .select('id, external_id, content_hash, hold_reason')
+      .eq('dealer_id', dealerId)
+      .order('id')
+      .range(from, to)
   );
 
-  const known = new Map(before.map((row) => [row.external_id, row.content_hash]));
+  const known = new Map(before.map((row) => [row.external_id, row]));
 
   // Either the whole read is pre-typed (the page path types every watch on the
   // way past) or none of it is. Mixing the two would make a ragged payload, and
@@ -368,7 +372,9 @@ export async function syncCatalog(
           content_hash: await contentFingerprint(item),
           available: item.available,
           last_seen_at: readAt,
-          hold_reason: item.holdReason ?? null,
+          hold_reason:
+            item.holdReason ??
+            (known.get(item.externalId)?.hold_reason === 'modern' ? 'modern' : null),
           error: null,
           // publish, applied_hash, photos_hash, listing_id and first_seen_at are
           // omitted on purpose: PostgREST only overwrites the keys it is sent, so
@@ -386,7 +392,7 @@ export async function syncCatalog(
       if (row.hold_reason) continue;
       const previous = known.get(row.external_id);
       if (previous === undefined) added += 1;
-      else if (previous !== row.content_hash) changed += 1;
+      else if (previous.content_hash !== row.content_hash) changed += 1;
     }
 
     const { error } = await supabase

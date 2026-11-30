@@ -2,6 +2,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@^2';
 
 import { ExtractorUnavailable, extractFields } from './extract.ts';
 import { photosFingerprint, refreshGallery, textFingerprint } from './hash.ts';
+import { modernHold } from './modern.ts';
 import { classifyCatalogueItem, fieldsFromSourceItem } from './nonwatch.ts';
 import { copyPhotos } from './photos.ts';
 import { mapPool } from './pool.ts';
@@ -79,6 +80,28 @@ async function hydrate(row: SourceItemRow): Promise<SourceItem> {
   }
 }
 
+async function noteModern(
+  supabase: SupabaseClient,
+  rowId: string
+): Promise<'skipped'> {
+  const noted = await supabase
+    .from('source_items')
+    .update({ hold_reason: 'modern', publish: false })
+    .eq('id', rowId);
+  if (noted.error) console.error('hold note failed', rowId, noted.error.message);
+  return 'skipped';
+}
+
+function storedYear(fields: SourceItemRow['extracted']): number | null {
+  const year = fields?.year;
+  return typeof year === 'number' ? year : null;
+}
+
+function storedText(fields: SourceItemRow['extracted'], key: 'brand' | 'model'): string | null {
+  const value = fields?.[key];
+  return typeof value === 'string' ? value : null;
+}
+
 async function publishOne(
   supabase: SupabaseClient,
   storage: SupabaseClient,
@@ -93,6 +116,10 @@ async function publishOne(
       .eq('id', row.id);
     if (noted.error) console.error('hold note failed', row.id, noted.error.message);
     return 'skipped';
+  }
+
+  if (row.listing_id == null && modernHold({ title: item.title })) {
+    return noteModern(supabase, row.id);
   }
 
   if (item.photoUrls.length < MIN_PHOTOS_PER_LISTING) {
@@ -120,6 +147,18 @@ async function publishOne(
     const read = await extractFields(item.title, item.text, item.sourceUrl);
     if (!read) throw new Error('Nothing on that page read as a watch.');
     fields = { ...read, ...canonicalBrand(read.brand) };
+  }
+
+  if (
+    row.listing_id == null &&
+    modernHold({
+      title: item.title,
+      brand: storedText(fields, 'brand'),
+      model: storedText(fields, 'model'),
+      year: storedYear(fields),
+    })
+  ) {
+    return noteModern(supabase, row.id);
   }
 
   const read = await supabase
