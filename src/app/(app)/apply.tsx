@@ -6,7 +6,6 @@ import { ShopIntake } from '@/features/dealers/ShopIntake';
 import { closeScreen } from '@/lib/closeScreen';
 import { inset, stack } from '@/lib/theme';
 
-/** For a dealer who skipped the shop step at sign-up, or applied and came back. */
 export default function ApplyScreen() {
   return (
     <Screen

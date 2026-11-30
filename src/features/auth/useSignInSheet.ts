@@ -7,11 +7,8 @@ import { useSession } from '@/providers/session';
 import { abandonPendingSave, declinePendingSave, type SignInReason } from './guest';
 
 /**
- * The sign-in sheet's reason, and what closing it means for a held save.
- * Close, Not now, the scrim, and Escape drop the save. Browser back does too,
- * unless this document is unloading: the email link replaces the page, and
- * the next one still needs the watch. Sign-in itself calls `closeScreen`
- * with a stored session, which leaves the hold for settle.
+ * A document unload is not a dismiss. The email link replaces the page, and
+ * the next document still needs the held save.
  */
 export function useSignInSheet(): { reason: SignInReason; dismiss: () => void } {
   const { isSignedIn } = useSession();

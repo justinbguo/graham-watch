@@ -13,12 +13,6 @@ import { inset, stack, type, type Theme } from '@/lib/theme';
 import { useSession } from '@/providers/session';
 import { useThemeContext, useThemedStyles, type ThemePreference } from '@/providers/theme';
 
-// The sheet is this account. Leaving it open after the session ends shows a
-// nameless Account block and hides the deck.
-function leaveAccount() {
-  closeScreen(router);
-}
-
 const APPEARANCE: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'System' },
   { value: 'light', label: 'Light' },
@@ -74,7 +68,7 @@ export default function SettingsScreen() {
           label="Sign out"
           variant="outline"
           onPress={() => {
-            void signOut().then(leaveAccount);
+            void signOut().then(() => closeScreen(router));
           }}
         />
         {remove.error ? <Message text={remove.error.message} /> : null}
@@ -86,7 +80,7 @@ export default function SettingsScreen() {
             const title = 'Delete account?';
             const message =
               'This removes your profile, wishlist, and inquiries. A shop you claimed stays listed and becomes unclaimed.';
-            const confirm = () => remove.mutate(undefined, { onSuccess: leaveAccount });
+            const confirm = () => remove.mutate(undefined, { onSuccess: () => closeScreen(router) });
             // Alert.alert on web is a single OK box; a mouse has no system sheet.
             if (Platform.OS === 'web') {
               if (globalThis.confirm(`${title} ${message}`)) confirm();
