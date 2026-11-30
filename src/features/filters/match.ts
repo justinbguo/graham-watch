@@ -1,3 +1,4 @@
+import { statedText } from '../../lib/format.ts';
 import type { FacetWatch } from '@/lib/models';
 
 // Same constraint as facets.ts: the app tests load this file in Node.
@@ -26,7 +27,10 @@ function inSomeBand(
  */
 export function matchesListing(card: FacetWatch, filters: Filters): boolean {
   const f = toRpcArgs(filters);
-  const text = `${card.brand} ${card.model ?? ''} ${card.reference ?? ''}`.toLowerCase();
+  const text = [statedText(card.brand), statedText(card.model), statedText(card.reference)]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
 
   if (f.p_query && !text.includes(f.p_query.toLowerCase())) return false;
   if (f.p_brands && !f.p_brands.includes(card.brand_key ?? '')) return false;

@@ -24,13 +24,12 @@ Preconditions:
 
 - **Arrival sheet.** After `doctor`, `snapshot` shows `Continue with email`. Do not require a control named `Log in`.
 - **Dismiss.** `click --name "Close"`, then `wait-settle`. Buy is usable and the sheet is gone.
-- **Save.** Switch to card view if the window is wide, then `press ArrowRight`. The sheet appears with the save copy and the same watch is still on top. `click --name "Close"` and it is still on top. Any number of `press ArrowLeft` opens nothing.
+- **Save.** At 1280 the deck is already cards (`Display, one at a time`) unless `graham.grid-columns` is 2–6. Stay there. `press s` would leave the card deck, and arrows on the grid do not save. `press ArrowRight`. The sheet appears with the save copy and the same watch is still on top. `click --name "Close"` and it is still on top. Any number of `press ArrowLeft` opens nothing.
 - **Proof.** `artifacts/<id>/guest-signin.*` with the sign-in sheet or Buy after dismiss.
 
 ## Gotchas
 
 - `up --mode demo` does not show the sheet and does not show `Log in`. Reporting the demo deck as this feature is a miss.
-- Under the tagline the sheet says `Signed-out browsing is recorded, with country and device type only.` The door is still `Continue with email`. That caption is the guest log's notice. The operator Guests screen is in verify-graham's guests feature, not this one.
 - iOS native has no guest deck. Android shows a header `Log in` instead of the web arrival sheet.
 - Closing the save sheet drops the held save. The next save asks again. Passes never ask.
 - Full email OTP completion needs Mailpit or `signin <alias>`. That is a different proof.

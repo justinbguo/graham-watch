@@ -8,8 +8,17 @@ export type GridColumnOption = (typeof GRID_COLUMN_OPTIONS)[number];
 export const DECK_DENSITY_MIN = 1;
 export const DECK_DENSITY_MAX = GRID_COLUMN_OPTIONS[GRID_COLUMN_OPTIONS.length - 1];
 
+export type DeckDisplay = 1 | GridColumnOption;
+
 export function isGridColumnOption(value: number): value is GridColumnOption {
   return (GRID_COLUMN_OPTIONS as readonly number[]).includes(value);
+}
+
+export function parseDeckDisplay(stored: string | null): DeckDisplay | null {
+  const parsed = Number(stored);
+  if (parsed === DECK_DENSITY_MIN) return DECK_DENSITY_MIN;
+  if (isGridColumnOption(parsed)) return parsed;
+  return null;
 }
 
 export function gridColumnsFor(

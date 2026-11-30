@@ -6,7 +6,7 @@ import { Pressable, Text, TextInput, View, type ViewStyle } from 'react-native';
 
 import { CheckMark } from '@/components/CheckRow';
 import type { DealerInventoryItem, ListingPatch } from '@/data/dealers';
-import { formatTitle } from '@/lib/format';
+import { formatTitle, statedText } from '@/lib/format';
 import { HIT_TARGET, radius, size, space, type, type Theme } from '@/lib/theme';
 import { useTheme, useThemedStyles } from '@/providers/theme';
 
@@ -113,9 +113,9 @@ export function SellerListingTableRow({
           <Text style={styles.productTitle} numberOfLines={2}>
             {formatTitle(item)}
           </Text>
-          {item.reference ? (
+          {statedText(item.reference) ? (
             <Text style={styles.productSub} numberOfLines={1}>
-              {item.reference}
+              {statedText(item.reference)}
             </Text>
           ) : null}
         </View>
@@ -123,7 +123,7 @@ export function SellerListingTableRow({
 
       <View style={[styles.cell, styles.brand]}>
         <Text style={styles.cellText} numberOfLines={2}>
-          {item.brand}
+          {statedText(item.brand) ?? 'Unknown watch'}
         </Text>
       </View>
 

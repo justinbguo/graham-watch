@@ -10,7 +10,7 @@ New is the tab of watches the last full nightly refresh sealed onto the deck. Th
 
 ## How to get to it (user POV)
 
-Choose the New tab. A row opens the listing. The count clears, and it is still gone after a reload on Buy. A newer sealed batch brings it back.
+Choose the New tab. Wide web and the phone open the same one-at-a-time deck as Buy. A grid tile opens the listing. The card does not. The count clears, and it is still gone after a reload on Buy. A newer sealed batch brings it back.
 
 ## Driving it with control-graham
 

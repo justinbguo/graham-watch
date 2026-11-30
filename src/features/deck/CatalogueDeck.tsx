@@ -39,7 +39,7 @@ import { filterCacheToken } from '@/features/filters/spec';
 import { activeCount, pressDealer, soleDealer } from '@/features/filters/types';
 import { formatShortDate } from '@/lib/format';
 import { useSaveFlight, type Rect } from '@/features/saved/flight';
-import { isGridColumnOption } from '@/lib/gridColumns';
+import { isGridColumnOption, parseDeckDisplay, type DeckDisplay } from '@/lib/gridColumns';
 import { deckStage, useIsDesktopWeb, useIsWide } from '@/lib/layout';
 import { useOpenStack } from '@/lib/openStack';
 import { setSearchLaunchRect } from '@/lib/searchLaunch';
@@ -140,9 +140,16 @@ export function CatalogueDeck({ source }: { source: 'buy' | 'new' }) {
   const deckOnTop = isNew ? pathname === '/new' : pathname === '/' || pathname === '/index';
   useSignInOnArrival(!isNew && deckOnTop);
 
-  const [view, setView] = useState<DeckView>(isWide ? 'grid' : 'cards');
+  const [view, setView] = useState<DeckView>(() => {
+    if (!isWide || Platform.OS !== 'web') return 'cards';
+    const saved = parseDeckDisplay(
+      typeof localStorage === 'undefined' ? null : localStorage.getItem('graham.grid-columns'),
+    );
+    return saved != null && saved > 1 ? 'grid' : 'cards';
+  });
   usePrefetchDeckPhotos(view === 'cards' ? cards : []);
-  const { columns, columnChoice, choose: chooseColumns } = useDeckColumns();
+  const viewTouched = useRef(false);
+  const { columns, columnChoice, savedDisplay, displayLoaded, chooseDisplay } = useDeckColumns();
   const [lastPass, setLastPass] = useState<DeckCard | null>(null);
   // The card an undo just put back, so it can come in by the edge it left.
   const [returning, setReturning] = useState<string | null>(null);
@@ -283,20 +290,39 @@ export function CatalogueDeck({ source }: { source: 'buy' | 'new' }) {
     [topListing?.id],
   );
 
+  useEffect(() => {
+    if (viewTouched.current || !displayLoaded || !isWide) return;
+    if (savedDisplay != null && savedDisplay > 1) setView('grid');
+  }, [displayLoaded, isWide, savedDisplay]);
+
+  const rememberDisplay = useCallback(
+    (next: DeckDisplay) => {
+      if (!isDesktopWeb) return;
+      chooseDisplay(next);
+    },
+    [chooseDisplay, isDesktopWeb],
+  );
+
   const toggleView = useCallback(() => {
-    setView((current) => (current === 'cards' ? 'grid' : 'cards'));
-  }, []);
+    viewTouched.current = true;
+    const next = view === 'cards' ? 'grid' : 'cards';
+    if (next === 'cards') rememberDisplay(1);
+    else if (isGridColumnOption(columnChoice)) rememberDisplay(columnChoice);
+    setView(next);
+  }, [columnChoice, rememberDisplay, view]);
 
   const chooseDensity = useCallback(
     (next: number) => {
+      viewTouched.current = true;
       if (!isGridColumnOption(next)) {
+        rememberDisplay(1);
         setView('cards');
         return;
       }
-      chooseColumns(next);
+      rememberDisplay(next);
       setView('grid');
     },
-    [chooseColumns],
+    [rememberDisplay],
   );
 
   const loadMore = useCallback(() => {
@@ -351,7 +377,13 @@ export function CatalogueDeck({ source }: { source: 'buy' | 'new' }) {
       ) : null}
       <UndoButton onPress={undo} />
       <FilterMenu surface={filterSurface} count={count} />
-      <ViewToggle value={view} onChange={setView} />
+      <ViewToggle
+        value={view}
+        onChange={(next) => {
+          viewTouched.current = true;
+          setView(next);
+        }}
+      />
       <GiveFeedback placement="header" />
     </>
   );
@@ -603,6 +635,7 @@ export function CatalogueDeck({ source }: { source: 'buy' | 'new' }) {
                 onExpandPhoto={openPhoto}
                 footerReveal={footerReveal}
                 plateHeight={plateHeight}
+                keyboardGuide={onTop && isDesktopWeb}
               />
             );
           })}

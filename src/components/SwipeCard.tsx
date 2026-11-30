@@ -142,6 +142,7 @@ export const SwipeCard = memo(forwardRef<
     footerReveal?: SharedValue<number>;
     /** From the deck stage so every card in the pile shares one photo height. */
     plateHeight?: number | null;
+    keyboardGuide?: boolean;
   }
 >(function SwipeCard(
   {
@@ -157,6 +158,7 @@ export const SwipeCard = memo(forwardRef<
     onPhotoIndexChange,
     footerReveal,
     plateHeight: plateHeightProp,
+    keyboardGuide = false,
   },
   ref
 ) {
@@ -687,7 +689,7 @@ export const SwipeCard = memo(forwardRef<
               }}
               contentContainerStyle={styles.webDetailContent}>
               <View style={styles.body}>
-                <ListingDetails card={card} actions={dealerSite} surface="buy" />
+                <ListingDetails card={card} actions={dealerSite} keyboardGuide={keyboardGuide} surface="buy" />
               </View>
             </Animated.ScrollView>
           </View>
@@ -734,7 +736,7 @@ export const SwipeCard = memo(forwardRef<
               <View style={styles.body}>
                 {/* Pass and save stay the swipe. Opening the dealer's page is
                     how you check the watch, so that button is on the card. */}
-                <ListingDetails card={card} actions={dealerSite} surface="buy" />
+                <ListingDetails card={card} actions={dealerSite} keyboardGuide={keyboardGuide} surface="buy" />
               </View>
             </Animated.ScrollView>
           </>

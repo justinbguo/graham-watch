@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import type { DealerInventoryItem } from '@/data/dealers';
 import { ShopListingMenu } from '@/features/dealers/ShopListingMenu';
-import { formatPrice, formatTitle } from '@/lib/format';
+import { formatPrice, formatTitle, statedText } from '@/lib/format';
 import { radius, space, type, type Theme } from '@/lib/theme';
 import { useThemedStyles } from '@/providers/theme';
 
@@ -31,7 +31,7 @@ export function SellerListingGridTile({
   const photo = item.photos[0]?.url;
   const hidden = item.status === 'hidden';
   const state = item.sold_at ? 'Sold' : hidden ? 'Hidden' : 'Live';
-  const meta = [item.reference, item.sold_at ? null : formatPrice(item), state].filter(Boolean).join(' · ');
+  const meta = [statedText(item.reference), item.sold_at ? null : formatPrice(item), state].filter(Boolean).join(' · ');
 
   return (
     <View style={[styles.tile, hidden && styles.tileHidden]}>

@@ -7,6 +7,7 @@ import { useOpenMailDraft, useSendInquiry } from '@/data/inquiries';
 import { logEvent } from '@/data/listingEvents';
 import { useListing, usePrimeListing } from '@/data/listings';
 import { DealerSiteButton } from '@/features/listings/DealerSiteButton';
+import { statedText } from '@/lib/format';
 import { useOpenStack } from '@/lib/openStack';
 import { inset, size, space, stack, type, type Theme } from '@/lib/theme';
 import { useThemedStyles } from '@/providers/theme';
@@ -87,10 +88,12 @@ export default function InquiryScreen() {
             open('listing/[listingId]', { listingId: card.id }, `/listing/${card.id}`);
           }}
           style={styles.summary}>
-          <Eyebrow>{card.brand}</Eyebrow>
-          <Text style={styles.model}>{card.model ?? 'Unknown model'}</Text>
+          <Eyebrow>{statedText(card.brand) ?? 'Unknown watch'}</Eyebrow>
+          <Text style={styles.model}>{statedText(card.model) ?? 'Unknown model'}</Text>
           <Message text={`Sold by ${card.dealer?.name ?? 'an unlisted dealer'}`} />
-          {card.description ? <Text style={styles.description}>{card.description}</Text> : null}
+          {statedText(card.description) ? (
+            <Text style={styles.description}>{statedText(card.description)}</Text>
+          ) : null}
           <Text style={styles.view}>View watch</Text>
         </Pressable>
 

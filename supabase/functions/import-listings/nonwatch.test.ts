@@ -601,6 +601,121 @@ function expectedFromLabel(row: CsvRow): HoldReason | 'watch' {
   return 'watch';
 }
 
+Deno.test('live junk is held and the watches next to it stay watches', () => {
+  const held = (fields: Parameters<typeof item>[0], reasonName: HoldReason) => {
+    assertEquals(reason(item(fields)), reasonName, fields.title);
+  };
+  const kept = (fields: Parameters<typeof item>[0]) => {
+    assertEquals(reason(item(fields)), 'watch', fields.title);
+  };
+
+  held(
+    { title: 'WBAW? Coffee Mug (Set of 2 or 4)', productType: 'Collectibles' },
+    'not_a_watch',
+  );
+  held(
+    { title: 'Vintage Engagement Ring Platinum 1.03ct', productType: 'Sold Jewelry Collectibles' },
+    'accessory',
+  );
+  held(
+    {
+      title: 'Platinum & 18K YG Wedding Band',
+      productType: 'Vintage Wedding and Engagement Rings',
+    },
+    'accessory',
+  );
+  held(
+    {
+      title: 'Diamond Solitaire Platinum Pendant 1.41ct',
+      productType: 'Vintage and Estate Classic Jewelry',
+    },
+    'accessory',
+  );
+  held({ title: 'Cufflinks 14K Art Deco with Diamonds' }, 'accessory');
+  held(
+    { title: 'TAG Heuer Branded Mini Maglite Torch', productType: 'Vintage Collectibles' },
+    'not_a_watch',
+  );
+  held(
+    {
+      title: "Hand-Painted Snoopy 'Flying Ace' Desktop Statue by Aviva",
+      productType: 'Vintage Collectibles',
+    },
+    'not_a_watch',
+  );
+  held({ title: 'Hand-Painted Pewter Sculpture', productType: 'Vintage Collectibles' }, 'not_a_watch');
+  held(
+    { title: "Eberhard Scafograf 200 'Italian Ad'", productType: 'Vintage Ads' },
+    'not_a_watch',
+  );
+  held({ title: 'Ad Patina Submariner', productType: 'Vintage Ads' }, 'not_a_watch');
+  held({ title: 'Sigma Dial Wide Hat' }, 'accessory');
+  held({ title: 'Vermeil Hallmark Hat' }, 'accessory');
+  held({ title: 'French Case Hallmark Hat', tags: ['hat'] }, 'accessory');
+  held(
+    {
+      title: 'Light Caramel Smooth Calf',
+      text: 'Each piece is a handmade leather strap. Upper: calf. Lining: French calf.',
+    },
+    'strap',
+  );
+  held(
+    {
+      title: 'The Patina',
+      text: "You'll have a totally different strap. Handmade straps. Length: 115/75mm.",
+    },
+    'strap',
+  );
+
+  kept({
+    title: 'Patek Philippe ref 3426 18K YG circa 1970',
+    productType: 'Vintage and Pre-Owned Swiss Watches (Excl. Rolex), Vintage Patek Philippe',
+    text: 'A diamond-set bezel ring and a gilt chapter ring.',
+  });
+  kept({
+    title: '1965 Tudor Submariner Gilt Chapter Ring Dial - Purple Bezel (Ref. 7928)',
+    text: 'Chapter ring dial with diamond hour markers.',
+  });
+  kept({
+    title: "1980's Vintage Cartier Must de Tank Watch - Rare Black 'Diamond' Dial",
+    productType: 'Wristwatch',
+    tags: ['Strap', 'Diamond'],
+    text: 'On a leather strap.',
+  });
+  kept({ title: "Omega Speedmaster Professional 'Snoopy'", productType: 'Watch' });
+  kept({
+    title: '"Ed White" Omega Speedmaster',
+    productType: 'Watch',
+    text: 'Pavel Belyayev helped him strap an EVA backpack to his suit. On Ed White’s wrist was an Omega Speedmaster.',
+  });
+  kept({ title: 'Patek Philippe Sculpture', productType: 'Watch' });
+  kept({ title: 'Patek Philippe Sculpture Ladies', productType: 'Watch' });
+  kept({ title: 'Patek Philippe Sculpture Two-Tone', productType: 'Watch' });
+  kept({ title: '1945 Patek Philippe Top Hat (Ref. 1450)', text: 'Pink dial wristwatch.' });
+  kept({ title: 'Hanhart Swing Stopwatch', productType: 'Stopwatch' });
+  kept({
+    title: "Gucci Tiger's Eye Sautoir Timepiece Necklace",
+    productType: 'Watch',
+  });
+  kept({
+    title: 'Rolex Datejust 16030 Boiler Gauge with Gobbi AD Box and Papers',
+    text: 'Box and papers. Black dial.',
+  });
+  kept({
+    title: '1990s Patek Philippe Golden Ellipse Blue Sigma Dial (Ref. 3848)',
+    text: 'Silvered dial. It comes on a leather strap and pairs with a buckle.',
+  });
+  kept({
+    title: 'Southwest Silver Collection Rolex Air-King circa 1969',
+    productType: 'Southwest Silver Collection',
+    text: 'A 34mm steel Air-King with a gilt dial.',
+  });
+  kept({
+    title: 'Rolex Explorer 1016',
+    productType: 'Jewelry & Watches > Watches, Parts & Accessories > Watches > Wristwatches',
+  });
+});
+
 Deno.test('labeled catalogue rows hold or pass from the title and url', () => {
   const rows = parseCsv(candidatesCsv);
   const misses = rows.filter((row) => {

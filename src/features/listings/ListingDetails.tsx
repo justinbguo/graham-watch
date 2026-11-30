@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 
 import { Divider } from '@/components/ui';
 import { DealerPanel } from '@/features/dealers/DealerPanel';
+import { DeckKeyGuide } from '@/features/deck/DeckKeyGuide';
 import {
   formatBoxAndPapers,
   formatCase,
@@ -10,6 +11,7 @@ import {
   formatMovement,
   formatStated,
   humanize,
+  statedText,
 } from '@/lib/format';
 import type { BuyerEventSurface, DeckCard } from '@/lib/models';
 import { inset, radius, size, space, stack, type, type Theme } from '@/lib/theme';
@@ -65,11 +67,13 @@ export function ListingDetails({
   card,
   actions,
   surface,
+  keyboardGuide = false,
 }: {
   card: DeckCard;
   actions?: ReactNode;
   /** The frame it is in, for the buyer event log. */
   surface: BuyerEventSurface;
+  keyboardGuide?: boolean;
 }) {
   const styles = useThemedStyles(detailsStyles);
 
@@ -86,11 +90,14 @@ export function ListingDetails({
         </View>
       ) : null}
 
-      {card.description ? (
+      {statedText(card.description) ? (
         <View style={styles.about}>
           <Text style={styles.heading}>About this watch</Text>
-          <Text style={styles.description}>{card.description}</Text>
+          <Text style={styles.description}>{statedText(card.description)}</Text>
+          {keyboardGuide ? <DeckKeyGuide /> : null}
         </View>
+      ) : keyboardGuide ? (
+        <DeckKeyGuide />
       ) : null}
 
       <SpecTable card={card} />
@@ -100,7 +107,7 @@ export function ListingDetails({
 
       {card.dealer ? (
         <>
-          {card.sold_at || card.description || actions ? <Divider /> : null}
+          {card.sold_at || statedText(card.description) || actions ? <Divider /> : null}
           <DealerPanel dealer={card.dealer} browse except={card.id} surface={surface} />
         </>
       ) : null}

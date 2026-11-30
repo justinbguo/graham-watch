@@ -1,5 +1,6 @@
 import { matchesListing } from '@/features/filters/match';
 import type { Filters } from '@/features/filters/types';
+import { formatName, statedText } from '@/lib/format';
 import type { PersonName } from '@/lib/personName';
 
 import type {
@@ -256,9 +257,10 @@ const followed = new Set<string>();
  */
 export function demoMailDraft(card: DeckCard, message: string) {
   const name = [DEMO_PROFILE.first_name, DEMO_PROFILE.last_name].filter(Boolean).join(' ');
-  const named = [card.brand, card.model].filter(Boolean).join(' ') || 'a watch';
+  const named = formatName(card) || 'a watch';
   const watch = card.year ? `${card.year} ${named}` : named;
-  const subject = card.reference ? `${watch} (ref. ${card.reference})` : watch;
+  const reference = statedText(card.reference);
+  const subject = reference ? `${watch} (ref. ${reference})` : watch;
   const price =
     card.price_cents === null
       ? 'price on request'
