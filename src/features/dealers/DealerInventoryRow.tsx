@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { Platform, Pressable, Text, View } from 'react-native';
 
 import type { DealerInventoryItem } from '@/data/dealers';
-import { formatPrice, formatTitle } from '@/lib/format';
+import { formatPrice, formatTitle, statedText } from '@/lib/format';
 import { useIsWide } from '@/lib/layout';
 import { ShopListingMenu } from './ShopListingMenu';
 import { HIT_TARGET, inset, radius, size, space, stack, type, type Theme } from '@/lib/theme';
@@ -42,7 +42,7 @@ export function DealerInventoryRow({
   const photo = item.photos[0]?.url;
   const hidden = item.status === 'hidden';
   const state = item.sold_at ? 'Sold' : hidden ? 'Hidden' : 'Live';
-  const subtitle = [item.reference, item.sold_at ? null : formatPrice(item), state]
+  const subtitle = [statedText(item.reference), item.sold_at ? null : formatPrice(item), state]
     .filter(Boolean)
     .join(' · ');
 

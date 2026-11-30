@@ -1,6 +1,7 @@
 import type { DeckCard } from '@/lib/models';
 
 // Node's type stripper, used by the app tests, will not resolve `./match`.
+import { statedText } from '../../lib/format.ts';
 import { matchesListing } from './match.ts';
 import { NO_FILTERS, type Filters } from './types.ts';
 
@@ -44,7 +45,10 @@ const DIMENSIONS: Dimension[] = [
   {
     kind: 'brand',
     clear: (filters) => ({ ...filters, brands: [] }),
-    buckets: (card) => one(card.brand_key, card.brand),
+    buckets: (card) => {
+      const label = statedText(card.brand);
+      return one(label ? card.brand_key : null, label ?? '');
+    },
   },
   {
     kind: 'dealer',

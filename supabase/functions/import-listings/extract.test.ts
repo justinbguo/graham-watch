@@ -4,6 +4,7 @@ import {
   ExtractorUnavailable,
   OPENAI_MAX_ATTEMPTS,
   OPENAI_MAX_DELAY_MS,
+  acceptFields,
   extractFields,
   openAIConcurrencyLimit,
   openAIFailureKind,
@@ -368,6 +369,45 @@ Deno.test('chat completions wait out 429 and 5xx, and fail closed on the key', a
         await pending.catch(() => undefined);
       }
     });
+  } finally {
+    setOpenAIClientForTests(null);
+  }
+});
+
+function chatFields(fields: Record<string, unknown>) {
+  return new Response(
+    JSON.stringify({
+      choices: [{ message: { content: JSON.stringify(fields) } }],
+    }),
+    { status: 200, headers: { 'content-type': 'application/json' } },
+  );
+}
+
+Deno.test('a stand-in brand is not a watch, and null text is dropped from the other fields', async () => {
+  const role = {
+    brand: 'Rolex',
+    model: 'null',
+    reference: 'NULL',
+    caliber: '/null',
+    condition: 'Null',
+    description: 'A gilt dial.',
+  };
+  assertEquals(acceptFields(role as never)?.model, null);
+  assertEquals(acceptFields(role as never)?.reference, null);
+  assertEquals(acceptFields(role as never)?.caliber, null);
+  assertEquals(acceptFields(role as never)?.condition, null);
+  assertEquals(acceptFields(role as never)?.description, 'A gilt dial.');
+  assertEquals(acceptFields({ ...role, brand: 'A. Lange & Söhne' } as never)?.brand, 'A. Lange & Söhne');
+
+  for (const brand of ['null', '/null', '.', '/', 'other', 'Other', 'unknown']) {
+    assertEquals(acceptFields({ brand, model: 'Submariner' } as never), null, brand);
+  }
+
+  setOpenAIClientForTests({
+    fetch: async () => chatFields({ brand: 'null', model: 'null', reference: 'null' }),
+  });
+  try {
+    assertEquals(await extractFields('Mug', 'A mug set.', 'https://shop.example/mug'), null);
   } finally {
     setOpenAIClientForTests(null);
   }

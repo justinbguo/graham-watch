@@ -52,6 +52,8 @@ const ACCESSORY_TAG = new Set([
   'winders',
   'tray',
   'trays',
+  'hat',
+  'hats',
 ]);
 
 function fold(value: string): string {
@@ -82,9 +84,21 @@ function mentionsClock(value: string): boolean {
   return CLOCK_TYPE.test(value.replace(/o['’]clock/gi, ' '));
 }
 
+function catalogueCategories(productType: string | null): string[] {
+  if (!productType?.trim()) return [];
+  const trimmed = productType.trim();
+  if (trimmed.includes('>') || trimmed.includes('/')) {
+    const leaf = catalogueTypeLeaf(trimmed);
+    return leaf ? [leaf] : [];
+  }
+  return trimmed.split(/\s*,\s*/).map((part) => part.trim()).filter(Boolean);
+}
+
 function clockSignal(title: string, productType: string | null, tags: string[]): boolean {
-  const leaf = catalogueTypeLeaf(productType);
-  if (mentionsClock(title) || (leaf && mentionsClock(leaf))) return true;
+  if (mentionsClock(title)) return true;
+  if (catalogueCategories(productType).some((part) => mentionsClock(part) && !/\bwatches?\b/i.test(part))) {
+    return true;
+  }
   return tags.some((tag) => fold(tag) === 'clock' || fold(tag) === 'clocks');
 }
 
@@ -97,9 +111,51 @@ function accessoryTitle(title: string): boolean {
   // A bare "Cap" is a strap end (product type Nato), so that title stays a strap.
   // "capsule" and "captain" are not the word cap.
   if (/\bgift\s+cards?\b/i.test(title)) return true;
-  if (/\b(?:t-?shirts?|shirts?)\b/i.test(title)) return true;
+  if (/\b(?:t-?shirts?|shirts?|hoodies?|sweatshirts?|beanies?|apparel)\b/i.test(title)) return true;
+  if (/\bhats?\b/i.test(title) && !/\btop\s+hats?\b/i.test(title)) return true;
   if (!/^\s*caps?\s*$/i.test(title) && /\bcaps?\b/i.test(title)) return true;
   return false;
+}
+
+function namesTimepiece(value: string): boolean {
+  return (
+    /\b(?:wrist\s*)?watch(?:es)?\b/i.test(value) ||
+    /\btimepieces?\b/i.test(value) ||
+    /\bstop\s*-?\s*watch(?!ing)/i.test(value)
+  );
+}
+
+function advertisementTitle(title: string): boolean {
+  if (/\b(?:advertisements?|adverts?)\b/i.test(title)) return true;
+  const bare = title.trim().replace(/^['"“”‘’]+|['"“”‘’]+$/g, '').trim();
+  if (/^ads?\b/i.test(bare)) return true;
+  if (/\bads?$/i.test(bare)) return true;
+  return false;
+}
+
+function jewelryTitle(title: string, text = ''): boolean {
+  if (/watch|timepiece/i.test(`${title}\n${text}`) || dialNamedInTitle(title)) return false;
+  const cleaned = title.replace(
+    /\b(?:chapter|bezel|tension|rehaut|spring|seal|gasket)\s+rings?\b/gi,
+    ' ',
+  );
+  if (/\b(?:necklaces?|earrings?|lockets?|bangles?|brooches?|cuff\s*links?|pendants?|solitaires?)\b/i.test(cleaned)) {
+    return true;
+  }
+  if (/\bweddings?\s+(?:rings?|bands?|sets?)\b/i.test(cleaned)) return true;
+  if (/\b(?:diamond|platinum|gold)\b[^.\n]{0,48}\b(?:rings?|bands?)\b/i.test(cleaned)) return true;
+  return /\brings?\b/i.test(cleaned);
+}
+
+function collectibleTitle(title: string): boolean {
+  if (namesTimepiece(title)) return false;
+  if (
+    /\bsculptures?\b/i.test(title) &&
+    /\b(?:desktop|pewter|bronze|hand-?painted|resin|ceramic|marble)\b/i.test(title)
+  ) {
+    return true;
+  }
+  return /\b(?:mugs?|statues?|figurines?|torches?|flashlights?|maglites?|bookends?|vases?|lighters?|cake\s+toppers?)\b/i.test(title);
 }
 
 /**
@@ -167,12 +223,33 @@ function pocketPath(sourceUrl: string | undefined): boolean {
   );
 }
 
+function watchAnatomy(value: string): boolean {
+  const stripped = value.replace(/\bwatch\s+straps?\b/gi, ' ');
+  return /\b(?:dials?|movements?|calib(?:er|re)s?|bezels?|crowns?|crystals?|automatics?|chronographs?|timepieces?|wristwatch(?:es)?|watch(?:es)?)\b/i.test(
+    stripped,
+  );
+}
+
+function strapNoun(value: string): boolean {
+  const stripped = value
+    .replace(/\bstrapped\b/gi, ' ')
+    .replace(/\bstrapping\b/gi, ' ')
+    .replace(/\bstrap\b(?=\s+(?:an?|the|his|her|their|its|him|it|me|you|them|on|to|into|up)\b)/gi, ' ');
+  return /\b(?:straps?|bracelets?|bands?)\b/i.test(stripped);
+}
+
+const WORN_ON = /\b(?:on|with|fitted with|attached to|comes with|including|having|original)\b(?:\s+\w+){0,8}\s+(?:an?\s+|the\s+)?(?:\w+\s+){0,3}(?:bracelets?|straps?|bands?)\b/i;
+
 function strapConstruction(title: string, text: string): boolean {
   if (hasYearOrReference(title)) return false;
+  if (watchNamedInTitle(title) || dialNamedInTitle(title) || subNamedInTitle(title)) return false;
+  if (strapWordDescribesWatch(title)) return false;
   const blob = `${title}\n${text}`;
-  const dimensions = /\b\d{2,3}\s*\/\s*\d{2,3}\s*mm\b/i.test(blob);
-  const strapWord = /\b(?:straps?|bracelets?|bands?)\b/i.test(blob);
-  return dimensions && strapWord;
+  if (!strapNoun(blob)) return false;
+  if (/\b\d{2,3}\s*\/\s*\d{2,3}\s*mm\b/i.test(blob)) return true;
+  if (strapNoun(title)) return false;
+  if (WORN_ON.test(text) || watchAnatomy(text)) return false;
+  return strapNoun(text);
 }
 
 function tagReason(tags: string[], title: string): HoldReason | null {
@@ -252,24 +329,38 @@ function holdFromRules(fields: CatalogueFields): CatalogueDecision | null {
   return null;
 }
 
-function holdFromTitle(title: string): CatalogueDecision | null {
-  // A paper ad for a watch is not the watch, even when the title says both
-  // ("1970 Grand Seiko … Dress Watch Advertisement").
-  if (/\badvertisements?\b/i.test(title)) return hold('not_a_watch', 'advertisement-title');
+function holdFromTitle(title: string, text = ''): CatalogueDecision | null {
+  if (advertisementTitle(title)) return hold('not_a_watch', 'advertisement-title');
   if (objetAccessory(title)) return hold('accessory', 'objet-title');
+  if (jewelryTitle(title, text)) return hold('accessory', 'jewelry-title');
+  if (collectibleTitle(title)) return hold('not_a_watch', 'collectible-title');
   if (accessoryTitle(title)) return hold('accessory', 'accessory-title');
   if (strapTitle(title)) return hold('strap', 'strap-title');
   return null;
 }
 
+const JEWELRY_CATEGORY =
+  /\b(?:jewel(?:ry|lery)|engagement|earrings?|necklaces?|lockets?|bangles?|pendants?|cuff\s*links?|brooches?|rings?)\b/i;
+const COLLECTIBLE_CATEGORY =
+  /\b(?:collectibles?|mugs?|statues?|figurines?|torches?|flashlights?|maglites?|ads?|advertisements?|adverts?)\b/i;
+
+function holdFromCategory(part: string): CatalogueDecision | null {
+  if (mentionsClock(part) && !/\bwatches?\b/i.test(part)) return hold('clock', 'clock-type');
+  if (/\bwatches?\b/i.test(part) && !STRAP_TYPE.test(part)) return null;
+  if (JEWELRY_CATEGORY.test(part) && !/\b(?:chapter|bezel|tension|rehaut|spring|seal)\s+rings?\b/i.test(part)) {
+    return hold('accessory', 'jewelry-type');
+  }
+  if (COLLECTIBLE_CATEGORY.test(part)) return hold('not_a_watch', 'collectible-type');
+  if (ACCESSORY_TYPE.test(part)) return hold('accessory', 'accessory-type');
+  if (STRAP_TYPE.test(part)) return hold('strap', 'strap-type');
+  return null;
+}
+
 function holdFromTypeLeaf(productType: string | null): CatalogueDecision | null {
-  const leaf = catalogueTypeLeaf(productType);
-  if (!leaf) return null;
-  // "Watches and Accessories" is a shop's whole shelf, not a claim that this
-  // row is a box or a tool. A leaf that also names a strap still holds.
-  if (/\bwatches?\b/i.test(leaf) && !STRAP_TYPE.test(leaf)) return null;
-  if (ACCESSORY_TYPE.test(leaf)) return hold('accessory', 'accessory-type');
-  if (STRAP_TYPE.test(leaf)) return hold('strap', 'strap-type');
+  for (const part of catalogueCategories(productType)) {
+    const decided = holdFromCategory(part);
+    if (decided) return decided;
+  }
   return null;
 }
 
@@ -285,7 +376,7 @@ export function classifyCatalogueItem(fields: CatalogueFields): CatalogueDecisio
   const ruled = holdFromRules(fields);
   if (ruled) return ruled;
 
-  const titled = holdFromTitle(title);
+  const titled = holdFromTitle(title, text);
   if (titled) return titled;
   if (watchShaped(title, text)) return { decision: 'watch' };
   const typed = holdFromTypeLeaf(productType);

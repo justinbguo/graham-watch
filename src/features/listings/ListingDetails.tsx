@@ -11,6 +11,7 @@ import {
   formatMovement,
   formatStated,
   humanize,
+  statedText,
 } from '@/lib/format';
 import type { BuyerEventSurface, DeckCard } from '@/lib/models';
 import { inset, radius, size, space, stack, type, type Theme } from '@/lib/theme';
@@ -89,10 +90,10 @@ export function ListingDetails({
         </View>
       ) : null}
 
-      {card.description ? (
+      {statedText(card.description) ? (
         <View style={styles.about}>
           <Text style={styles.heading}>About this watch</Text>
-          <Text style={styles.description}>{card.description}</Text>
+          <Text style={styles.description}>{statedText(card.description)}</Text>
           {keyboardGuide ? <DeckKeyGuide /> : null}
         </View>
       ) : keyboardGuide ? (
@@ -106,7 +107,7 @@ export function ListingDetails({
 
       {card.dealer ? (
         <>
-          {card.sold_at || card.description || actions ? <Divider /> : null}
+          {card.sold_at || statedText(card.description) || actions ? <Divider /> : null}
           <DealerPanel dealer={card.dealer} browse except={card.id} surface={surface} />
         </>
       ) : null}

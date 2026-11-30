@@ -7,7 +7,7 @@ import { useUpdateDealerListing } from '@/data/dealers';
 import { dealerListingChanges } from '../../../shared/listingParse';
 import type { WatchCatalogHit } from '@/data/watchCatalog';
 import { Constants } from '@/lib/database';
-import { humanize } from '@/lib/format';
+import { formatTitle, humanize } from '@/lib/format';
 
 import { WatchModelSuggest } from './WatchModelSuggest';
 import type {
@@ -128,7 +128,7 @@ export function ListingEditor({ card, onSaved }: { card: DeckCard; onSaved: () =
       <View style={styles.identity}>
         {photo ? <Image source={{ uri: photo }} style={styles.thumb} contentFit="cover" /> : null}
         <View style={styles.identityCopy}>
-          <Text style={styles.title}>{[card.brand, card.model].filter(Boolean).join(' ')}</Text>
+          <Text style={styles.title}>{formatTitle(card)}</Text>
           <Message text="Photos come from your own site. Refresh from the Deal tab Listings section to pick up new ones." />
           {/* The rule is invisible otherwise, and a dealer who does not know it
               cannot tell a refresh that respected their work from one that got
