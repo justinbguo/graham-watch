@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Centered, CloseButton, Message, Screen } from '@/components/ui';
 import { ImportPreview } from '@/features/dealers/ImportPreview';
 import { useCatalogImport } from '@/features/dealers/import';
+import { closeScreen } from '@/lib/closeScreen';
 
 function param(value: string | string[] | undefined): string | undefined {
   if (Array.isArray(value)) return value[0];
@@ -20,7 +21,7 @@ export default function ImportInventoryScreen() {
       <Screen title="Choose watches" inSheet>
         <Centered>
           <Message text="That import link is missing the shop or the URL." tone="error" />
-          <Button label="Close" variant="outline" onPress={() => router.back()} />
+          <Button label="Close" variant="outline" onPress={() => closeScreen(router)} />
         </Centered>
       </Screen>
     );
@@ -29,9 +30,9 @@ export default function ImportInventoryScreen() {
   return (
     <Screen
       title="Choose watches"
-      action={<CloseButton onPress={() => router.back()} />}
+      action={<CloseButton onPress={() => closeScreen(router)} />}
       inSheet>
-      <ImportPreview picker={picker} onDone={() => router.back()} />
+      <ImportPreview picker={picker} onDone={() => closeScreen(router)} />
     </Screen>
   );
 }

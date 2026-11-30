@@ -9,6 +9,7 @@ import { PhotoZoomEnter } from '@/components/PhotoZoomEnter';
 import { Spinner } from '@/components/ui';
 import { useExposure } from '@/data/listingEvents';
 import { useListing } from '@/data/listings';
+import { closeScreen } from '@/lib/closeScreen';
 import { takePhotoLaunchRect } from '@/lib/photoLaunch';
 import { HIT_TARGET, radius, size, space } from '@/lib/theme';
 
@@ -53,7 +54,7 @@ export default function PhotoViewer() {
         accessibilityRole="button"
         accessibilityLabel="Close"
         hitSlop={space.sm}
-        onPress={() => router.back()}
+        onPress={() => closeScreen(router)}
         style={[styles.close, { top: insets.top + space.sm }]}>
         <MaterialCommunityIcons name="close" size={size.icon} color="#FFFFFF" />
       </Pressable>

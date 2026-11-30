@@ -8,16 +8,10 @@ import { useFacets } from '@/data/search';
 import { AccountName } from '@/features/profile/AccountName';
 import { SubscriptionSettings } from '@/features/subscriptions/SubscriptionSettings';
 import { signOut } from '@/lib/auth';
+import { closeScreen } from '@/lib/closeScreen';
 import { inset, stack, type, type Theme } from '@/lib/theme';
 import { useSession } from '@/providers/session';
 import { useThemeContext, useThemedStyles, type ThemePreference } from '@/providers/theme';
-
-// The sheet is this account. Leaving it open after the session ends shows a
-// nameless Account block and hides the deck.
-function leaveAccount() {
-  if (router.canGoBack()) router.back();
-  else router.replace('/');
-}
 
 const APPEARANCE: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'System' },
@@ -38,7 +32,7 @@ export default function SettingsScreen() {
   );
 
   return (
-    <Screen title="Settings" action={<CloseButton onPress={() => router.back()} />} inSheet>
+    <Screen title="Settings" action={<CloseButton onPress={() => closeScreen(router)} />} inSheet>
       <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.section}>
           <Eyebrow>Account</Eyebrow>
@@ -74,7 +68,7 @@ export default function SettingsScreen() {
           label="Sign out"
           variant="outline"
           onPress={() => {
-            void signOut().then(leaveAccount);
+            void signOut().then(() => closeScreen(router));
           }}
         />
         {remove.error ? <Message text={remove.error.message} /> : null}
@@ -86,7 +80,7 @@ export default function SettingsScreen() {
             const title = 'Delete account?';
             const message =
               'This removes your profile, wishlist, and inquiries. A shop you claimed stays listed and becomes unclaimed.';
-            const confirm = () => remove.mutate(undefined, { onSuccess: leaveAccount });
+            const confirm = () => remove.mutate(undefined, { onSuccess: () => closeScreen(router) });
             // Alert.alert on web is a single OK box; a mouse has no system sheet.
             if (Platform.OS === 'web') {
               if (globalThis.confirm(`${title} ${message}`)) confirm();

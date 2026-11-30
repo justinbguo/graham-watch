@@ -5,6 +5,7 @@ import { Button, Screen } from '@/components/ui';
 import { FilterPanel } from '@/features/filters/FilterPanel';
 import type { Surface } from '@/features/filters/provider';
 import { useFilterMatchCount } from '@/features/filters/useMatchCount';
+import { closeScreen } from '@/lib/closeScreen';
 import { inset, space, type Theme } from '@/lib/theme';
 import { useThemedStyles } from '@/providers/theme';
 
@@ -36,7 +37,7 @@ export default function FilterSheet() {
           label={done}
           onPress={() => {
             if (router.canDismiss()) router.dismiss();
-            else router.back();
+            else closeScreen(router);
           }}
         />
       </View>
