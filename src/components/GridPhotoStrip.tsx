@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { PixelRatio, Platform, Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
+import { displayPhotoUrl } from '@/data/photoUrl';
 import { photoScrollPage } from '@/lib/photoPager';
 import { photoWheelStep } from '@/lib/photoWheel';
 import type { DeckPhoto } from '@/lib/models';
@@ -180,12 +181,14 @@ export function GridPhotoStrip({
         {photos.map((photo, index) =>
           Math.abs(index - page) > 1 ? null : (
             <View key={photo.id} style={{ position: 'absolute', left: index * width, width, height }}>
-              <Image
-                source={{ uri: photo.url }}
-                style={styles.fill}
-                contentFit={contentFit}
-                accessible={false}
-              />
+              {displayPhotoUrl(photo.url, width, PixelRatio.get()) ? (
+                <Image
+                  source={{ uri: displayPhotoUrl(photo.url, width, PixelRatio.get()) }}
+                  style={styles.fill}
+                  contentFit={contentFit}
+                  accessible={false}
+                />
+              ) : null}
             </View>
           ),
         )}

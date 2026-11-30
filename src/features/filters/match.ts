@@ -1,4 +1,4 @@
-import type { DeckCard } from '@/lib/models';
+import type { FacetWatch } from '@/lib/models';
 
 // Same constraint as facets.ts: the app tests load this file in Node.
 import { toRpcArgs, type Filters } from './types.ts';
@@ -24,7 +24,7 @@ function inSomeBand(
  * already holds every watch that shop has for sale, so it filters that list
  * instead of asking again.
  */
-export function matchesListing(card: DeckCard, filters: Filters): boolean {
+export function matchesListing(card: FacetWatch, filters: Filters): boolean {
   const f = toRpcArgs(filters);
   const text = `${card.brand} ${card.model ?? ''} ${card.reference ?? ''}`.toLowerCase();
 

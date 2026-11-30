@@ -47,3 +47,20 @@ export type DeckCard = Listing & {
   photos: DeckPhoto[];
   dealer: DealerIdentity | null;
 };
+
+export type FacetWatch = Pick<
+  DeckCard,
+  | 'brand'
+  | 'brand_key'
+  | 'model'
+  | 'reference'
+  | 'dealer_id'
+  | 'dealer'
+  | 'style'
+  | 'case_material'
+  | 'winding'
+  | 'complications'
+  | 'price_cents'
+  | 'case_size_mm'
+  | 'year'
+>;

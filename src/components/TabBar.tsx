@@ -252,7 +252,7 @@ function Badge({ count }: { count?: number }) {
   return (
     <View style={styles.badge} accessible={false}>
       <Text style={styles.count} numberOfLines={1}>
-        {count > 99 ? '99+' : count}
+        {count}
       </Text>
     </View>
   );

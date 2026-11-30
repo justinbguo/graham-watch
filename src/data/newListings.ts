@@ -64,7 +64,7 @@ async function fetchPage(ids: readonly string[]): Promise<DeckCard[]> {
   return cards.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
 }
 
-function useNewBatch(enabled = true) {
+export function useNewBatch(enabled = true) {
   return useQuery({
     queryKey: keys.newBatch,
     queryFn: fetchBatch,
@@ -111,14 +111,15 @@ export function useNewListings(options?: {
   const batch = useNewBatch(enabled);
   const current = batch.data ?? null;
   const ids = current?.listingIds ?? EMPTY_IDS;
-  const token = filters ? canonicalize(filters).key : '';
+  const canonical = filters ? canonicalize(filters) : null;
+  const specActive = canonical !== null && canonical.key !== '{}';
   const matched = useQuery({
-    queryKey: ['new-match', current?.id ?? 'none', token, ids] as const,
-    enabled: enabled && !isDemo && Boolean(filters) && ids.length > 0,
-    queryFn: () => matchingListingIds(ids, canonicalize(filters ?? {}).spec as Json),
+    queryKey: ['new-match', current?.id ?? 'none', canonical?.key ?? '', ids] as const,
+    enabled: enabled && !isDemo && specActive && ids.length > 0,
+    queryFn: () => matchingListingIds(ids, canonical?.spec as Json),
   });
   const filteredIds = useMemo(() => {
-    if (!filters) return ids;
+    if (!filters || !specActive) return ids;
     if (isDemo) {
       const keep = new Set(
         demo.listings([...ids]).filter((card) => matchesListing(card, filters)).map((card) => card.id),
@@ -128,8 +129,8 @@ export function useNewListings(options?: {
     if (!matched.data) return EMPTY_IDS;
     const keep = new Set(matched.data);
     return ids.filter((id) => keep.has(id));
-  }, [filters, ids, matched.data]);
-  const matchPending = Boolean(filters) && !isDemo && ids.length > 0 && matched.isPending;
+  }, [filters, ids, matched.data, specActive]);
+  const matchPending = specActive && !isDemo && ids.length > 0 && matched.isPending;
 
   const pages = useInfiniteQuery({
     queryKey: keys.newPage(current?.id ?? 'none', filteredIds),

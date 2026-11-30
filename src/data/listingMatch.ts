@@ -5,8 +5,12 @@ import type { Filters } from '@/features/filters/types';
 import type { Json } from '@/lib/database';
 import { supabase } from '@/lib/supabase';
 
+function specIsOpen(spec: Json): boolean {
+  return !!spec && typeof spec === 'object' && !Array.isArray(spec) && Object.keys(spec).length === 0;
+}
+
 export async function matchingListingIds(ids: readonly string[], spec: Json): Promise<string[]> {
-  if (ids.length === 0) return [];
+  if (ids.length === 0 || specIsOpen(spec)) return [...ids];
   const { data, error } = await supabase.rpc('filter_listing_ids', {
     p_ids: [...ids],
     p_spec: spec,

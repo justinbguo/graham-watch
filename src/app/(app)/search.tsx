@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
@@ -10,12 +10,15 @@ import { useSearch } from '@/data/search';
 import { ExploreGrid } from '@/features/search/ExploreGrid';
 import { SearchMorph } from '@/features/search/SearchMorph';
 import { useFilters } from '@/features/filters/provider';
+import { useDebounced } from '@/features/messages/useDebounced';
 import { activeCount } from '@/features/filters/types';
 import type { SearchBarRect } from '@/lib/searchLaunch';
 import { takeSearchLaunchRect } from '@/lib/searchLaunch';
 import { useOpenStack } from '@/lib/openStack';
 import { inset, space, type Theme } from '@/lib/theme';
 import { useThemedStyles } from '@/providers/theme';
+
+const SEARCH_PAUSE = 250;
 
 export { ScreenErrorBoundary as ErrorBoundary } from '@/components/ErrorState';
 
@@ -24,15 +27,19 @@ export default function Search() {
   const open = useOpenStack();
   const primeListing = usePrimeListing();
   const { filters, setOne } = useFilters('search');
+  const [draft, setDraft] = useState(filters.query);
+  const debounced = useDebounced(draft, SEARCH_PAUSE);
+  const search = useSearch(filters);
   const {
     cards: results,
     isPending,
     error,
-    refetch,
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
-  } = useSearch(filters);
+  } = search;
+  const searchRef = useRef(search);
+  searchRef.current = search;
   const { compose } = useLocalSearchParams<{ compose?: string }>();
   const root = useRef<View>(null);
   const field = useRef<TextInput>(null);
@@ -47,10 +54,19 @@ export default function Search() {
     height: rect.height,
   });
 
+  useEffect(() => {
+    setDraft(filters.query);
+  }, [filters.query]);
+
+  useEffect(() => {
+    if (debounced !== filters.query) setOne('query', debounced);
+  }, [debounced, filters.query, setOne]);
+
   useFocusEffect(
     useCallback(() => {
-      void refetch();
-    }, [refetch]),
+      const current = searchRef.current;
+      if (current.isStale && !current.isFetching) void current.refetch();
+    }, []),
   );
 
   useFocusEffect(
@@ -122,8 +138,8 @@ export default function Search() {
             ref={field}
             accessibilityLabel="Search brand, model or reference"
             placeholder=""
-            value={filters.query}
-            onChangeText={(text) => setOne('query', text)}
+            value={draft}
+            onChangeText={setDraft}
             style={fieldReady ? undefined : styles.fieldHidden}
           />
         </View>

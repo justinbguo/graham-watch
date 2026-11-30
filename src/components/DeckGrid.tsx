@@ -232,6 +232,7 @@ export function DeckGrid({
             <ListingTile
               card={item}
               photoShape={isDesktopWeb ? 'swipe' : 'square'}
+              frameWidth={isDesktopWeb ? tileWidth : undefined}
               selected={Platform.OS === 'web' && index === selectedIndex}
               onPress={() => {
                 setSelected(index);

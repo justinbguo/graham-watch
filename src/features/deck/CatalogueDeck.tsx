@@ -118,7 +118,6 @@ export function CatalogueDeck({ source }: { source: 'buy' | 'new' }) {
     setRetainEpoch((n) => n + 1);
   }, []);
   const { slots } = useDeckStack(cards, retainedRef.current);
-  usePrefetchDeckPhotos(cards);
   const { data: counts } = useListingCounts(!isNew);
   const { judge: judgeSwipe } = useJudge(isNew ? 'new' : 'buy');
   const primeListing = usePrimeListing();
@@ -142,6 +141,7 @@ export function CatalogueDeck({ source }: { source: 'buy' | 'new' }) {
   useSignInOnArrival(!isNew && deckOnTop);
 
   const [view, setView] = useState<DeckView>(isWide ? 'grid' : 'cards');
+  usePrefetchDeckPhotos(view === 'cards' ? cards : []);
   const { columns, columnChoice, choose: chooseColumns } = useDeckColumns();
   const [lastPass, setLastPass] = useState<DeckCard | null>(null);
   // The card an undo just put back, so it can come in by the edge it left.

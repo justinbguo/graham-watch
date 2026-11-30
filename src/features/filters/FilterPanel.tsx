@@ -4,7 +4,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { CheckRow } from '@/components/CheckRow';
 import { Field } from '@/components/ui';
 import { useDealerDirectory, useDealerShop } from '@/data/dealers';
-import { useNewListings } from '@/data/newListings';
+import { useNewFilterSheet } from '@/data/newFilterSheet';
 import { useFilterFacets } from '@/data/search';
 import { inset, space, stack, type, type Theme } from '@/lib/theme';
 import { useThemedStyles } from '@/providers/theme';
@@ -57,12 +57,12 @@ export function FilterPanel({
     enabled: surface !== 'shop' && surface !== 'new',
   });
   const shop = useDealerShop(surface === 'shop' ? (dealerId ?? '') : '');
-  const newest = useNewListings({ enabled: surface === 'new', pageAll: surface === 'new' });
+  const newest = useNewFilterSheet(filters, surface === 'new');
   const facets = (
     surface === 'shop'
       ? facetsOf(shop.data?.listings ?? [], filters)
       : surface === 'new'
-        ? facetsOf(newest.state === 'ready' ? newest.cards : [], filters)
+        ? newest.facets
         : catalogue
   ).filter((facet) => facet.value !== UNKNOWN_FACET_VALUE);
   const matched = useFilterMatchCount(surface, dealerId);

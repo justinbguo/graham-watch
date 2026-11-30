@@ -1,4 +1,4 @@
-import type { DeckCard } from '@/lib/models';
+import type { FacetWatch } from '@/lib/models';
 
 // Node's type stripper, used by the app tests, will not resolve `./match`.
 import { matchesListing } from './match.ts';
@@ -27,7 +27,7 @@ type Dimension = {
   kind: string;
   /** This row's population ignores the selection on its own dimension. */
   clear: (filters: Filters) => Filters;
-  buckets: (card: DeckCard) => Bucket[];
+  buckets: (card: FacetWatch) => Bucket[];
 };
 
 function one(value: string | null | undefined, label: string): Bucket[] {
@@ -76,7 +76,7 @@ const DIMENSIONS: Dimension[] = [
   },
 ];
 
-function countDimension(cards: DeckCard[], filters: Filters, dimension: Dimension): ShopFacet[] {
+function countDimension(cards: FacetWatch[], filters: Filters, dimension: Dimension): ShopFacet[] {
   const population = cards.filter((card) => matchesListing(card, dimension.clear(filters)));
   const counts = new Map<string, { label: string; count: number }>();
   for (const card of population) {
@@ -104,7 +104,7 @@ function countDimension(cards: DeckCard[], filters: Filters, dimension: Dimensio
  * material, and winding add up to the watches that survived the other cuts.
  * A watch with two complications is in both of those rows.
  */
-export function facetRows(cards: DeckCard[], filters: Filters = NO_FILTERS): ShopFacet[] {
+export function facetRows(cards: FacetWatch[], filters: Filters = NO_FILTERS): ShopFacet[] {
   return DIMENSIONS.flatMap((dimension) => countDimension(cards, filters, dimension)).sort((a, b) => {
     if (a.kind !== b.kind) return a.kind < b.kind ? -1 : 1;
     if (a.count !== b.count) return b.count - a.count;
@@ -117,11 +117,11 @@ export function facetRows(cards: DeckCard[], filters: Filters = NO_FILTERS): Sho
  * The filter rows for one shop. No dealer row: you are already inside that
  * shop, so a dealer choice can only return everything.
  */
-export function facetsOf(cards: DeckCard[], filters: Filters = NO_FILTERS): ShopFacet[] {
+export function facetsOf(cards: FacetWatch[], filters: Filters = NO_FILTERS): ShopFacet[] {
   return facetRows(cards, filters).filter((facet) => facet.kind !== 'dealer');
 }
 
 /** Deck and search options when there is no `listing_facets_v2` call. */
-export function catalogueFacets(cards: DeckCard[], filters: Filters = NO_FILTERS): ShopFacet[] {
+export function catalogueFacets(cards: FacetWatch[], filters: Filters = NO_FILTERS): ShopFacet[] {
   return facetRows(cards, filters);
 }

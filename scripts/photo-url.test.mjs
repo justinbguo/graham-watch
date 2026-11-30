@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { LISTING_PHOTO_WIDTH, boundDealerPhoto } from '../src/data/photoUrl.ts';
+import {
+  LISTING_PHOTO_WIDTH,
+  boundDealerPhoto,
+  photoWidthFor,
+  sizedPhotoUrl,
+} from '../src/data/photoUrl.ts';
 
 test('a squarespace cover asks for the card width', () => {
   const url = boundDealerPhoto(
@@ -25,6 +30,17 @@ test('a shopify file on the shop domain asks for the card width', () => {
   const parsed = new URL(url);
   assert.equal(parsed.searchParams.get('width'), String(LISTING_PHOTO_WIDTH));
   assert.equal(parsed.searchParams.get('v'), '9');
+});
+
+test('a grid cell asks for a width under the card', () => {
+  assert.equal(photoWidthFor(180, 2), 480);
+  assert.equal(photoWidthFor(480, 2), 960);
+  assert.ok(photoWidthFor(180, 2) < LISTING_PHOTO_WIDTH);
+  const sized = sizedPhotoUrl(
+    'https://images.squarespace-cdn.com/content/v1/abc/photo.jpg?format=1200w',
+    480,
+  );
+  assert.equal(sized, 'https://images.squarespace-cdn.com/content/v1/abc/photo.jpg?format=480w');
 });
 
 test('an unknown dealer file is left untouched', () => {
