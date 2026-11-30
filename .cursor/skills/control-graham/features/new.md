@@ -10,7 +10,7 @@ New is the tab of watches the latest catalogue batch put on the deck. It is not 
 
 ## How to get to it (user POV)
 
-Open the app and choose New. Guests see it too. A row opens the listing. The count clears after the tab is opened, including in demo, where the stored batch id is `demo-batch`.
+Open the app and choose New. Guests see it too. Desktop web opens the same one-at-a-time deck as Buy, including the key guide under the description. A grid tile opens the listing. The card does not. The count clears after the tab is opened, including in demo, where the stored batch id is `demo-batch`.
 
 ## Driving it with control-graham
 

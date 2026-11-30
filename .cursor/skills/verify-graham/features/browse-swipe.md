@@ -1,13 +1,13 @@
 # Browse and swipe
 
-Buy is the deck. A buyer passes or saves a watch. On a wide window the same watches are a grid. A personal score picks the watches, then shops take turns: each shop's best watch, then each shop's next, and inside a shop the brands take turns. Guests on the web can browse and pass as much as they like. A guest's save asks them to sign in.
+Buy is the deck. A buyer passes or saves a watch. Wide web opens on one card at a time. The grid is the other reading of that same queue. A personal score picks the watches, then shops take turns: each shop's best watch, then each shop's next, and inside a shop the brands take turns. Guests on the web can browse and pass as much as they like. A guest's save asks them to sign in.
 
 ## Sub-features
 
 - `deck`: the Buy tab, route `/`.
 - `pass`: swipe left, or the control named `Pass`.
 - `save`: swipe right. The watch lands on the Wishlist.
-- `grid`: at 900px and wider the deck is a grid of tiles. The shop name sits on the photograph. The shop icon is there when the shop has a logo. A missing or failed icon leaves the name alone.
+- `grid`: wide web opens on the one-at-a-time deck unless `graham.grid-columns` is 2–6. Display or `s` reaches the grid. On the grid the shop name sits on the photograph. The shop icon is there when the shop has a logo. A missing or failed icon leaves the name alone.
 - `grid-columns`: on desktop web the rail has one button, `Display, N per row` (N is 2 through 6) or `Display, one at a time` for the card deck. A press steps the count and wraps. A phone has no column picker. At phone width the view button is `Grid` while cards are showing and `One at a time` while the grid is showing. `verify-rank` clicks those phone-width names.
 - `guest-save`: a guest's save opens the sign-in sheet and the card stays. After sign-in that watch is on the Wishlist. Closing the sheet saves nothing.
 - `filters`: the control is `Filters`. The groups run Price, Era, Case size, Dealer, Brand. Dealer is above Brand. The desktop first-run sheet uses this panel with Dealer omitted.
