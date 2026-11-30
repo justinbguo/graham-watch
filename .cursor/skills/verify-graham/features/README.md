@@ -37,7 +37,7 @@ Each feature file starts with an H1 and one paragraph a buyer or dealer would re
 `$CG` is `node .cursor/skills/control-graham/bin/control-graham.mjs`. `$VG` is `node .cursor/skills/verify-graham/control-graham.mjs`. This list is the index. Local recipes are in this directory. Demo recipes are in `control-graham/features`.
 
 - Buy deck. `/`. Demo. `$CG press ArrowLeft`. Demo recipe: [deck-swipe.md](../../control-graham/features/deck-swipe.md). Local recipe: [browse-swipe.md](./browse-swipe.md).
-- Grid. Buy at 1280. Demo. `$CG snapshot`. Recipe: [deck-swipe.md](../../control-graham/features/deck-swipe.md).
+- Grid. Wide web after `$CG press s`, or when `graham.grid-columns` is 2–6. A fresh visit at 1280 is the one-watch deck. Demo. Recipe: [deck-swipe.md](../../control-graham/features/deck-swipe.md).
 - Filters. `Filters`, and `/filters/deck`. Demo for the sheet. `npm run test:filters` for `listing_matches`. The sheet names are in [deck-swipe.md](../../control-graham/features/deck-swipe.md).
 - Search. `/search`. Demo. `$CG fill --name "Search brand, model or reference"`. Recipe: [search.md](../../control-graham/features/search.md).
 - Listing. `/listing/[listingId]`. Demo. Recipe: [listing-detail.md](../../control-graham/features/listing-detail.md).
@@ -56,6 +56,7 @@ Each feature file starts with an H1 and one paragraph a buyer or dealer would re
 - Operator. `npm run operator`. Local. `$VG verify-operator` hits `operator-bot` and does not open the Vite screen. Recipe: [operator.md](./operator.md).
 - Guests. Operator console. Local. The harness does not open the screen. Recipe: [guests.md](./guests.md).
 - Fixture import. `$VG import`. Local only. Hosted refuses `action: "fixture"`.
+- Modern hold. A new catalogue row whose known year is 2000 or later, or whose title, brand, or model matches the modern line list, is stored with `hold_reason` `modern` and is not published. A refresh keeps that hold. The fixture import does not exercise it. Recipe: [operator.md](./operator.md).
 - Import screen. `/import-inventory`. No command opens it.
 - Nightly refresh. `npm run refresh` against the local stack. One shop skips purge and seal. A finished catalogue read writes held and stale `source_items` 100 ids at a time and calls `sync_source_availability` with at most 2000 seen ids. Past that, each slice passes `p_read_complete` false and one last call passes the first id with `p_read_complete` true, so missing watches retire by the shared `last_seen_at` stamp. `npm run test:refresh-chunk` proves the unchunked update is canceled. It needs the local database container and rolls back. The fixture `import` is one watch and does not exercise this.
 - Catalogue audit. `npm run catalogue:audit`. Writes nothing.

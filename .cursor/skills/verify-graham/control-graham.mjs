@@ -2960,7 +2960,6 @@ async function commandVerifyGuestSave(dryRun) {
     await close.waitFor({ state: 'visible', timeout: 20_000 });
     await close.click();
     await page.getByText(/\$[\d,]+/).first().waitFor({ state: 'visible', timeout: 20_000 });
-    await page.keyboard.press('s');
     const first = await topDeckCard(page);
     await shoot(page, files.deck);
     await page.keyboard.press('ArrowRight');

@@ -24,7 +24,7 @@ Preconditions:
 
 - **Arrival sheet.** After `doctor`, `snapshot` shows `Continue with email`. Do not require a control named `Log in`.
 - **Dismiss.** `click --name "Close"`, then `wait-settle`. Buy is usable and the sheet is gone.
-- **Save.** Switch to card view if the window is wide, then `press ArrowRight`. The sheet appears with the save copy and the same watch is still on top. `click --name "Close"` and it is still on top. Any number of `press ArrowLeft` opens nothing.
+- **Save.** A fresh wide window is already the card deck. Do not `press s` first: that toggles to the grid, and `ArrowRight` there selects the next tile instead of saving. `press ArrowRight`. The sheet appears with the save copy and the same watch is still on top. `click --name "Close"` and it is still on top. Any number of `press ArrowLeft` opens nothing.
 - **Proof.** `artifacts/<id>/guest-signin.*` with the sign-in sheet or Buy after dismiss.
 
 ## Gotchas

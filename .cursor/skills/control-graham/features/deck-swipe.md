@@ -8,7 +8,8 @@ Buy shows a deck of watches. On web, ArrowLeft passes and ArrowRight saves. Pass
 - `deck-pass` removes the top watch via ArrowLeft.
 - `deck-save` keeps the top watch via ArrowRight (wishlist side effect covered in wishlist.md).
 - `deck-undo` restores the last pass when Undo is available.
-- `deck-columns` on desktop web is one rail button: `Display, N per row` while the grid is showing (N is 2 through 6), and `Display, one at a time` for the card deck. A press steps the count and wraps.
+- `deck-columns` on desktop web is one rail button: `Display, N per row` while the grid is showing (N is 2 through 6), and `Display, one at a time` for the card deck. A press steps the count and wraps. Choosing 1 stores `graham.grid-columns` as `1`, and the next visit stays on the card deck.
+- `deck-keys` is on the desktop card, under the description, or in that spot when the watch has no description. A snapshot of that card includes `Pass / next watch`, `Save / next watch`, `Photos`, and `Recommendations improve over time.` Those words are not buttons. The grid, a phone-width window, and the listing route do not show them.
 - `deck-filters`: the control `Filters` opens Price, Era, Case size, Dealer, then Brand. Dealer is above Brand.
 - `deck-shop`: the desktop rail heading is Dealers. The button is `<shop>, verified`. A press limits Buy to that shop. A second press on that same shop clears the limit. The deck then shows that shop's name, or the word Dealer, and `All watches`, on the grid and in card view. The label is never the shop id. While that shop is selected the filter control is `Filters, 1 active`. After the second press it is `Filters` again. On the grid, the shop name sits on the photograph, with the shop icon when the shop has a logo. Demo shops have no logo, so the name stands alone.
 
@@ -26,7 +27,7 @@ Preconditions:
 - Buy is the focused tab (`home` if unsure).
 - At least two watches remain (fresh run).
 
-- **Show top watch.** At 1280×900 the one-at-a-time deck is already showing unless `graham.grid-columns` is 2–6. The card names `Omega Speedmaster Professional`. Run `snapshot` and/or `screenshot`. The page names that watch and Buy chrome.
+- **Show top watch.** At 1280×900 the one-at-a-time deck is already showing unless `graham.grid-columns` is 2–6. The card names `Omega Speedmaster Professional`. The key guide is on that card. Run `snapshot` and/or `screenshot`. The page names that watch and Buy chrome. The rail button is `Display, one at a time`.
 - **Pass.** Run `press ArrowLeft`, then `wait-settle`. Snapshot: the previous top title is gone; a different watch is visible (or empty-deck copy if the deck was exhausted).
 - **Save.** From a fresh top card, run `press ArrowRight`, then `wait-settle`. Snapshot: the top card advanced. Wishlist proof belongs in [wishlist.md](./wishlist.md).
 - **Undo pass.** After a pass, run `click --name "Undo, bring back the watch you passed on"` (or `aria-click --role button --name "Undo"`). Snapshot: the passed watch is back on top.
