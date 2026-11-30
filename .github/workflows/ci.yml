@@ -70,6 +70,7 @@ jobs:
           scripts/check-comments.test.mjs
           src/features/filters/deckDealerScope.test.ts
           src/lib/format.test.ts
+          src/lib/leave.test.ts
 
       # Typecheck reads files; it does not resolve the route tree or the asset
       # graph. Deleting a screen that a navigator still registers, or importing
