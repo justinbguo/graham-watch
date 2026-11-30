@@ -17,7 +17,7 @@ Opening a watch from the grid shows its photograph, title, price, and dealer con
 
 Preconditions:
 
-- Demo `doctor` green. Demo is signed in, so there is no arrival sheet. At 1280×900 Buy starts on the grid.
+- Demo `doctor` green. Demo is signed in, so there is no arrival sheet. At 1280×900 Buy starts on the one-at-a-time deck. `press s` once to reach the grid.
 
 - **Open.** From the grid, `aria-click --role button --name "Omega Speedmaster Professional, 1972"` (the title under the photograph). `wait-settle`.
 - **Identity.** `snapshot`: title matches `formatTitle` (e.g. `Omega Speedmaster Professional, 1972`), a price appears, and `View on dealer site` is present.
