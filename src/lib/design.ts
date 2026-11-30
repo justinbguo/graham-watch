@@ -672,10 +672,6 @@ export type LayoutWidth = Exclude<
   | 'messagesPaneShare'
 >;
 
-/**
- * Above this width the deck opens on the grid: there is a mouse and no thumb.
- * Only the starting view — both are reachable at any width.
- */
 export const WIDE_BREAKPOINT = 900;
 
 export const size = {

@@ -26,7 +26,7 @@ Preconditions:
 - Buy is the focused tab (`home` if unsure).
 - At least two watches remain (fresh run).
 
-- **Show top watch.** At 1280×900 the grid is already showing. The first tile is Omega and the second is Seiko 6139 Pogue. Switch to card view with `press s`, or press the Display button until its name is `Display, one at a time`. Run `snapshot` and/or `screenshot`. The page names `Omega Speedmaster Professional` and Buy chrome.
+- **Show top watch.** At 1280×900 the one-at-a-time deck is already showing unless `graham.grid-columns` is 2–6. The card names `Omega Speedmaster Professional`. Run `snapshot` and/or `screenshot`. The page names that watch and Buy chrome.
 - **Pass.** Run `press ArrowLeft`, then `wait-settle`. Snapshot: the previous top title is gone; a different watch is visible (or empty-deck copy if the deck was exhausted).
 - **Save.** From a fresh top card, run `press ArrowRight`, then `wait-settle`. Snapshot: the top card advanced. Wishlist proof belongs in [wishlist.md](./wishlist.md).
 - **Undo pass.** After a pass, run `click --name "Undo, bring back the watch you passed on"` (or `aria-click --role button --name "Undo"`). Snapshot: the passed watch is back on top.
@@ -36,7 +36,7 @@ Preconditions:
 ## Gotchas
 
 - Focus in a text field eats arrow keys (`isTypingTarget`). `home` and click Buy first.
-- Desktop web at the keeper's 1280px viewport starts on the grid. `press s` toggles card and grid. The rail button is `Display, N per row` or `Display, one at a time`. There is no control named `Listings per row`, `Card View`, or `Switch to card view`. On the grid, arrows move selection instead of judging.
+- Desktop web at the keeper's 1280px viewport starts on the one-at-a-time deck unless `graham.grid-columns` is 2–6. `press s` toggles card and grid. The rail button is `Display, one at a time` or `Display, N per row`. There is no control named `Listings per row`, `Card View`, or `Switch to card view`. On the grid, arrows move selection instead of judging. In card view, ArrowLeft passes and ArrowRight saves, and each shows the next watch. ArrowUp and ArrowDown cycle photos.
 - A phone-width window uses `Grid` and `One at a time` instead of Display. That is the verify-graham viewport, not this demo keeper.
 - Demo is signed in, so a save never opens the sign-in sheet. Unsigned web shows the sign-in sheet. Dismiss that with `Close` or `Not now` before arrows. As a guest, `ArrowRight` opens the sheet again and the card stays on top.
 - Demo reload clears passes/saves. Do not use reload as proof of persistence.
