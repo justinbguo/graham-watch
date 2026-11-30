@@ -1639,7 +1639,7 @@ same size, one outline tinted to the bar. See Iconography.
 **A tab may carry a count.** The screen declares it with `tabBarBadge`; the bar draws it
 half on the glyph's top-right corner — `space.xs` out on each side, so it overlaps the way
 a sticker lands rather than floating beside the glyph as a third item in the row — and
-folds it into the spoken label as "Wishlist, 3". Over 99 it reads `99+`.
+folds it into the spoken label as "Wishlist, 3". The digits are the count, including past 99.
 
 The pill is `badge` with `onBadge` numerals — red, white count — on New, Wishlist, and
 Messages alike, idle or active. Red is what every phone uses for "something is waiting for you".

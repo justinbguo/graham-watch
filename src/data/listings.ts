@@ -1,5 +1,4 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Image } from 'expo-image';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 
 import { useGuest } from '@/features/auth/GuestProvider';
@@ -55,7 +54,7 @@ function display(photo: ListingPhoto): DeckPhoto {
 // makes a URL the gateway rejects, and the shop page then says it is gone.
 const FILTER_CHUNK = 80;
 
-async function rowsInChunks<T>(
+export async function rowsInChunks<T>(
   ids: string[],
   load: (ids: string[]) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
 ): Promise<T[]> {
@@ -156,16 +155,6 @@ async function fetchDeckPage(
   }
 
   const rows = data ?? [];
-  const coverUrls = rows.flatMap((row) => {
-    if (!row.cover_storage_path && !row.cover_source_url) return [];
-    return [
-      listingPhotoUrl({
-        storage_path: row.cover_storage_path,
-        source_url: row.cover_source_url ?? '',
-      }),
-    ];
-  });
-  if (coverUrls.length > 0) void Image.prefetch(coverUrls, 'memory-disk');
   return {
     cards: await hydrate(rows.map((row) => row.listing)),
     // One bookmark for the page. Null means there is no next page.

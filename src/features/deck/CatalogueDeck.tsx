@@ -118,7 +118,6 @@ export function CatalogueDeck({ source }: { source: 'buy' | 'new' }) {
     setRetainEpoch((n) => n + 1);
   }, []);
   const { slots } = useDeckStack(cards, retainedRef.current);
-  usePrefetchDeckPhotos(cards);
   const { data: counts } = useListingCounts(!isNew);
   const { judge: judgeSwipe } = useJudge(isNew ? 'new' : 'buy');
   const primeListing = usePrimeListing();
@@ -148,6 +147,7 @@ export function CatalogueDeck({ source }: { source: 'buy' | 'new' }) {
     );
     return saved != null && saved > 1 ? 'grid' : 'cards';
   });
+  usePrefetchDeckPhotos(view === 'cards' ? cards : []);
   const viewTouched = useRef(false);
   const { columns, columnChoice, savedDisplay, displayLoaded, chooseDisplay } = useDeckColumns();
   const [lastPass, setLastPass] = useState<DeckCard | null>(null);

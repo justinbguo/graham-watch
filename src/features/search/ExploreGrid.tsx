@@ -1,6 +1,8 @@
 import { Image } from 'expo-image';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { FlatList, PixelRatio, Pressable, View } from 'react-native';
+
+import { displayPhotoUrl } from '@/data/photoUrl';
 
 import { useListExposures } from '@/data/listingEvents';
 import { formatTitle } from '@/lib/format';
@@ -132,7 +134,9 @@ function Tile({
   onOpen: () => void;
 }) {
   const styles = useThemedStyles(gridStyles);
-  const photo = card.photos[0]?.url;
+  const photo = card.photos[0]?.url
+    ? displayPhotoUrl(card.photos[0].url, span, PixelRatio.get())
+    : undefined;
   const frame = { width: span, height: span };
 
   return (

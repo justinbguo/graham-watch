@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { useCallback, useEffect, useState } from 'react';
 import {
+  PixelRatio,
   Platform,
   Pressable as FramePressable,
   ScrollView,
@@ -8,6 +9,8 @@ import {
   View,
   type LayoutChangeEvent,
 } from 'react-native';
+
+import { displayPhotoUrl } from '@/data/photoUrl';
 
 import { Avatar } from '@/components/Avatar';
 import { GridPhotoStrip } from '@/components/GridPhotoStrip';
@@ -29,6 +32,7 @@ export function ListingTile({
   onPress,
   selected = false,
   photoShape = 'square',
+  frameWidth,
 }: {
   card: DeckCard;
   onPress?: () => void;
@@ -36,6 +40,7 @@ export function ListingTile({
   selected?: boolean;
   /** Desktop web grid: same photograph proportion as the swipe card. */
   photoShape?: 'square' | 'swipe';
+  frameWidth?: number;
 }) {
   const styles = useThemedStyles(tileStyles);
   const specs = formatSpecs(card);
@@ -48,6 +53,7 @@ export function ListingTile({
         dealerLogoUrl={card.dealer?.logo_url}
         selected={selected}
         photoShape={photoShape}
+        frameWidth={frameWidth}
         onPress={onPress}
       />
       {/* Photograph and type open the listing separately so a sideways page
@@ -88,6 +94,7 @@ function TilePhotos({
   dealerLogoUrl,
   selected,
   photoShape,
+  frameWidth,
   onPress,
 }: {
   photos: DeckPhoto[];
@@ -95,20 +102,25 @@ function TilePhotos({
   dealerLogoUrl?: string | null;
   selected: boolean;
   photoShape: 'square' | 'swipe';
+  frameWidth?: number;
   onPress?: () => void;
 }) {
   const styles = useThemedStyles(tileStyles);
   const frameStyle = photoShape === 'swipe' ? styles.frameSwipe : styles.frame;
-  const [width, setWidth] = useState(0);
+  const [measured, setMeasured] = useState(0);
+  const width = frameWidth != null ? frameWidth : measured;
   const frameHeight =
     width > 0 && photoShape === 'swipe' ? width / layout.deckGridPhotoAspect : width;
   const [page, setPage] = useState(0);
   const [dragged, setDragged] = useState(false);
 
+  const frameUrl = (url: string) => displayPhotoUrl(url, width, PixelRatio.get());
+
   useEffect(() => {
     const next = photos[page + 1] ?? photos[1];
-    if (next) void Image.prefetch(next.url);
-  }, [photos, page]);
+    const sized = next ? frameUrl(next.url) : undefined;
+    if (sized) void Image.prefetch(sized);
+  }, [photos, page, width]);
 
   const syncPage = useCallback(
     (offsetX: number) => {
@@ -121,8 +133,9 @@ function TilePhotos({
   );
 
   const onLayout = (event: LayoutChangeEvent) => {
+    if (frameWidth != null) return;
     const next = event.nativeEvent.layout.width;
-    setWidth((current) => (Math.abs(current - next) < 1 ? current : next));
+    setMeasured((current) => (Math.abs(current - next) < 1 ? current : next));
   };
 
   const shop = dealerName ? (
@@ -164,12 +177,14 @@ function TilePhotos({
         onPress={onPress}
         onLayout={onLayout}
         style={frameStyle}>
-        <Image
-          source={{ uri: photos[0].url }}
-          contentFit={photoShape === 'swipe' ? 'cover' : 'contain'}
-          style={styles.fill}
-          accessible={false}
-        />
+        {frameUrl(photos[0].url) ? (
+          <Image
+            source={{ uri: frameUrl(photos[0].url) }}
+            contentFit={photoShape === 'swipe' ? 'cover' : 'contain'}
+            style={styles.fill}
+            accessible={false}
+          />
+        ) : null}
         {shop}
       </FramePressable>
     );
@@ -228,11 +243,13 @@ function TilePhotos({
               onPress?.();
             }}
             style={{ width, height: photoShape === 'swipe' ? frameHeight : width }}>
-            <Image
-              source={{ uri: photo.url }}
-              style={styles.fill}
-              contentFit={photoShape === 'swipe' ? 'cover' : 'contain'}
-            />
+            {frameUrl(photo.url) ? (
+              <Image
+                source={{ uri: frameUrl(photo.url) }}
+                style={styles.fill}
+                contentFit={photoShape === 'swipe' ? 'cover' : 'contain'}
+              />
+            ) : null}
           </FramePressable>
         ))}
       </ScrollView>

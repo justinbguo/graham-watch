@@ -115,7 +115,7 @@ function HeaderTab({ tab }: { tab: HeaderTabModel }) {
         {tab.badge ? (
           <View style={[styles.badge, tab.focused && styles.badgeActive]} accessible={false}>
             <Text style={[styles.badgeCount, tab.focused && styles.badgeCountActive]} numberOfLines={1}>
-              {tab.badge > 99 ? '99+' : tab.badge}
+              {tab.badge}
             </Text>
           </View>
         ) : null}
