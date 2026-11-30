@@ -1,0 +1,126 @@
+import { assertEquals } from 'jsr:@std/assert@1';
+
+import { photosFingerprint, textFingerprint } from './hash.ts';
+import { publishBatch } from './publish.ts';
+import type { SourceItem } from './source.ts';
+
+function watch(title: string, text = 'A wristwatch.'): SourceItem {
+  return {
+    externalId: 'shopify:1',
+    title,
+    text,
+    sourceUrl: 'https://shop.example/products/watch',
+    photoUrls: [1, 2, 3].map((index) => `https://cdn.shop.example/${index}.jpg`),
+    priceCents: 100000,
+    currency: 'USD',
+    available: true,
+  };
+}
+
+function client(queue: Array<Record<string, unknown>>) {
+  const updates: Array<{ table: string; patch: Record<string, unknown> }> = [];
+  const applies: unknown[] = [];
+  const listings = [{ id: 'listing-1', status: 'hidden' }];
+  const supabase = {
+    updates,
+    applies,
+    listings,
+    from(table: string) {
+      const chain = {
+        update(patch: Record<string, unknown>) {
+          updates.push({ table, patch });
+          return chain;
+        },
+        select() {
+          return chain;
+        },
+        eq() {
+          if (table === 'listing_photos') return Promise.resolve({ count: 3, error: null });
+          return Promise.resolve({ error: null });
+        },
+      };
+      return chain;
+    },
+    rpc(name: string, args?: unknown) {
+      if (name === 'pending_source_items') return Promise.resolve({ data: queue, error: null });
+      if (name === 'pending_source_item_count') {
+        return Promise.resolve({ data: [{ pending: 0 }], error: null });
+      }
+      if (name === 'apply_source_item') {
+        applies.push(args);
+        return Promise.resolve({ data: listings[0].id, error: null });
+      }
+      return Promise.resolve({ data: null, error: { message: name } });
+    },
+  };
+  return supabase;
+}
+
+async function row(
+  title: string,
+  fields: { listingId: string | null; year: number | null; text?: string }
+) {
+  const raw = watch(title, fields.text);
+  return {
+    id: 'source-1',
+    provider: 'shopify',
+    source_url: raw.sourceUrl,
+    raw,
+    text_hash: 't',
+    content_hash: 'c',
+    extracted: {
+      brand: 'Omega',
+      model: 'Speedmaster',
+      year: fields.year,
+      price_cents: raw.priceCents,
+      currency: raw.currency,
+    },
+    extracted_hash: await textFingerprint(raw),
+    applied_hash: null,
+    photos_hash: await photosFingerprint(raw.photoUrls),
+    listing_id: fields.listingId,
+  };
+}
+
+Deno.test('a new modern title is held and no listing is created', async () => {
+  const db = client([await row('Tudor Royal 41', { listingId: null, year: null })]);
+  const result = await publishBatch(db as never, db as never, 'dealer-1', 2);
+  assertEquals(result.skipped, 1);
+  assertEquals(result.published, 0);
+  assertEquals(db.applies, []);
+  assertEquals(db.updates.some((update) => update.patch.hold_reason === 'modern' && update.patch.publish === false), true);
+  assertEquals(db.listings[0].status, 'hidden');
+});
+
+Deno.test('a refresh of an existing listing does not hold it or change its status', async () => {
+  const db = client([await row('Tudor Royal 41', { listingId: 'listing-1', year: 2016 })]);
+  const result = await publishBatch(db as never, db as never, 'dealer-1', 2);
+  assertEquals(result.published, 1);
+  assertEquals(result.skipped, 0);
+  assertEquals(db.applies.length, 1);
+  assertEquals(db.updates.some((update) => update.patch.hold_reason != null), false);
+  assertEquals(db.listings[0].status, 'hidden');
+});
+
+Deno.test('a new vintage watch with no year is published', async () => {
+  const db = client([await row('1969 Omega Speedmaster', { listingId: null, year: null })]);
+  const result = await publishBatch(db as never, db as never, 'dealer-1', 2);
+  assertEquals(result.published, 1);
+  assertEquals(db.applies.length, 1);
+  assertEquals(db.updates.some((update) => update.patch.hold_reason === 'modern'), false);
+});
+
+Deno.test('a new watch with a known year of 2005 is held before a listing exists', async () => {
+  const db = client([
+    await row('1969 Omega Speedmaster', {
+      listingId: null,
+      year: 2005,
+      text: 'Serviced in 2024. The description also says Aquis.',
+    }),
+  ]);
+  const result = await publishBatch(db as never, db as never, 'dealer-1', 2);
+  assertEquals(result.skipped, 1);
+  assertEquals(result.published, 0);
+  assertEquals(db.applies, []);
+  assertEquals(db.updates.some((update) => update.patch.hold_reason === 'modern'), true);
+});

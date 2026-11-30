@@ -239,6 +239,26 @@ Deno.test('an 800-watch feed finishes a page at a time and a retry adds nothing'
   assertEquals(db.rows.every((row) => row.available), true);
 });
 
+Deno.test('a refresh keeps a modern hold and does not stamp one onto an existing row', async () => {
+  const db = memory();
+  await syncPage(db, [[watch(1, { title: 'Tudor Royal 41' }), watch(2)]], 1, 10);
+  const royal = db.rows.find((row) => row.external_id === 'shopify:1');
+  const vintage = db.rows.find((row) => row.external_id === 'shopify:2');
+  assertEquals(royal?.hold_reason, null);
+  assertEquals(vintage?.hold_reason, null);
+  if (!royal) throw new Error('missing royal row');
+  royal.hold_reason = 'modern';
+
+  await syncPage(
+    db,
+    [[watch(1, { title: 'Tudor Royal 41' }), watch(2, { title: 'Tudor Royal' })]],
+    1,
+    10,
+  );
+  assertEquals(db.rows.find((row) => row.external_id === 'shopify:1')?.hold_reason, 'modern');
+  assertEquals(db.rows.find((row) => row.external_id === 'shopify:2')?.hold_reason, null);
+});
+
 Deno.test('a shop under the availability chunk still retires in one call', async () => {
   const db = memory();
   await syncPage(db, [[watch(1), watch(2), watch(3)]], 1, 10);
