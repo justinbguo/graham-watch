@@ -4,7 +4,6 @@ A signed-out visitor can browse. Graham records that browsing: which watches the
 
 ## Sub-features
 
-- `sign-in copy`: under the tagline, one caption: `Signed-out browsing is recorded, with country and device type only.`
 - `guest log`: impressions, dwells, passes, undos, dealer clicks, inquiry opens, and filters. A save, unsave, follow, or unfollow stays on the device until sign-in.
 - `guests screen`: heading `Guests` in the operator console. One row per device, last seen first. `Show operators` is off until pressed. An operator row reads `Operator`, then the claimed first name in parentheses when there is one.
 - `this is me`: the button on an unclaimed row. It claims that device for the signed-in operator and does not take a claim that already belongs to someone else.
@@ -12,7 +11,7 @@ A signed-out visitor can browse. Graham records that browsing: which watches the
 
 ## How to get to it (user POV)
 
-The caption is on the sign-in sheet, under the tagline. The Guests screen is the operator console, not a buyer tab. From the repo root, `npm run operator` starts Vite, usually at `http://127.0.0.1:5173`, after `npm run env -- local` has written `operator/.env.local`. Sign in with an operator account. The nav includes Guests, next to Accounts. The empty list says `No guests yet.` The empty detail says `Pick a guest to read what they viewed.`
+The Guests screen is the operator console, not a buyer tab. From the repo root, `npm run operator` starts Vite, usually at `http://127.0.0.1:5173`, after `npm run env -- local` has written `operator/.env.local`. Sign in with an operator account. The nav includes Guests, next to Accounts. The empty list says `No guests yet.` The empty detail says `Pick a guest to read what they viewed.`
 
 ## Driving it with control-graham
 
@@ -22,7 +21,7 @@ Preconditions:
 - The account is in the `operators` table. `seed` does not grant that. `npm run dealers -- operator <email>` does, and it must be the local stack.
 
 - **The harness does not open the operator console or the Guests screen.** There is no `guests` subcommand. Do not report Guests verified because a deck screenshot shows a signed-out visitor.
-- **The sign-in caption is on the buyer app.** `sign-in` in the harness opens that sheet. The caption is the sentence above. A screenshot of the sheet is the proof of the copy, not of the log.
+- **The sign-in sheet has no recording caption.** `sign-in` in the harness opens that sheet. The sheet does not prove the guest log.
 - **Rows are written by `log_guest_events`.** The proof that a guest pass does not change `buyer_taste` or `rank_buy_feed` is `npm run test:rls` on the local stack. The harness does not call that function.
 
 ## Gotchas
