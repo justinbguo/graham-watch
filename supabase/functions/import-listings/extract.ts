@@ -461,6 +461,56 @@ async function complete(
   }
 }
 
+const BRAND_STAND_IN = new Set([
+  'null',
+  'undefined',
+  'nil',
+  'none',
+  'na',
+  'n a',
+  'other',
+  'others',
+  'unknown',
+  'unbranded',
+  'generic',
+  'misc',
+  'miscellaneous',
+  'various',
+  'no brand',
+]);
+
+export function usableBrand(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const folded = trimmed.toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!folded || BRAND_STAND_IN.has(folded)) return null;
+  return trimmed;
+}
+
+function blankText(value: string | null | undefined): string | null {
+  if (value == null) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (/^\/?null$/i.test(trimmed) || /^(?:undefined|nil)$/i.test(trimmed)) return null;
+  if (/^[\s./]+$/.test(trimmed)) return null;
+  return trimmed;
+}
+
+export function acceptFields(fields: ExtractedFields | null | undefined): ExtractedFields | null {
+  const brand = usableBrand(fields?.brand);
+  if (!fields || !brand) return null;
+  return {
+    ...fields,
+    brand,
+    model: blankText(fields.model),
+    reference: blankText(fields.reference),
+    caliber: blankText(fields.caliber),
+    condition: blankText(fields.condition),
+    description: blankText(fields.description),
+  };
+}
+
 /** For pages where we do not know what the listings are. The model finds them. */
 export async function extractListings(
   markdown: string,
@@ -473,7 +523,10 @@ export async function extractListings(
     'watch_listings'
   )) as { listings?: ExtractedListing[] };
 
-  return (parsed.listings ?? []).filter((listing) => Boolean(listing.brand));
+  return (parsed.listings ?? []).flatMap((listing) => {
+    const accepted = acceptFields(listing);
+    return accepted ? [{ ...listing, ...accepted }] : [];
+  });
 }
 
 /**
@@ -492,5 +545,5 @@ export async function extractFields(
     'watch_listing'
   )) as ExtractedFields;
 
-  return fields?.brand ? fields : null;
+  return acceptFields(fields);
 }

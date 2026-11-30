@@ -1,5 +1,5 @@
 import type { DealerInventoryItem } from '@/data/dealers';
-import { formatTitle } from '@/lib/format';
+import { formatTitle, statedText } from '@/lib/format';
 
 export type ListingInventoryFilter = 'all' | 'live' | 'hidden' | 'sold';
 
@@ -23,9 +23,9 @@ function matchesQuery(item: DealerInventoryItem, term: string) {
   if (!term) return true;
   const haystack = [
     formatTitle(item),
-    item.brand,
-    item.model,
-    item.reference,
+    statedText(item.brand),
+    statedText(item.model),
+    statedText(item.reference),
     item.year?.toString(),
   ]
     .filter(Boolean)

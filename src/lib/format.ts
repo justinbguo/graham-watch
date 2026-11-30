@@ -31,9 +31,25 @@ export function totalPrice(cards: Priced[]): { total: string | null; onRequest: 
   return { total: formatPrice({ price_cents: cents, currency: priced[0].currency }), onRequest };
 }
 
-/** "Rolex Datejust". A watch whose model never came through is just its maker. */
-export function formatName(card: Pick<DeckCard, 'brand' | 'model'>) {
-  return [card.brand, card.model].filter(Boolean).join(' ');
+type Named = {
+  brand: string | null;
+  model: string | null;
+  title?: string | null;
+};
+
+export function statedText(value: string | null | undefined): string | null {
+  if (value == null) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (/^\/?null$/i.test(trimmed) || /^(?:undefined|nil)$/i.test(trimmed)) return null;
+  if (/^[\s./]+$/.test(trimmed)) return null;
+  return trimmed;
+}
+
+export function formatName(card: Named) {
+  const name = [statedText(card.brand), statedText(card.model)].filter(Boolean).join(' ');
+  if (name) return name;
+  return statedText(card.title) ?? '';
 }
 
 /**
@@ -47,7 +63,7 @@ export function formatName(card: Pick<DeckCard, 'brand' | 'model'>) {
  * thing anyone asks about a vintage watch, and "1601 · 1968 · 36mm" made a 1968
  * Datejust look like a 2015 one.
  */
-export function formatTitle(card: Pick<DeckCard, 'brand' | 'model' | 'year'>) {
+export function formatTitle(card: Named & Pick<DeckCard, 'year'>) {
   const name = formatName(card) || 'Unknown watch';
   return card.year ? `${name}, ${card.year}` : name;
 }
@@ -58,7 +74,7 @@ export function formatTitle(card: Pick<DeckCard, 'brand' | 'model' | 'year'>) {
  * the table a few lines down and saying it twice reads as filler.
  */
 export function formatSpecs(card: Pick<DeckCard, 'reference' | 'case_size_mm'>) {
-  return [card.reference, formatMillimetres(card.case_size_mm)].filter(Boolean).join(' · ');
+  return [statedText(card.reference), formatMillimetres(card.case_size_mm)].filter(Boolean).join(' · ');
 }
 
 /** "36 mm". The space keeps the number from reading as a reference. */
@@ -72,7 +88,7 @@ export function formatMillimetres(mm: number | null): string | null {
  * on its own, and a row of just "Steel" is still the case.
  */
 export function formatCase(card: Pick<DeckCard, 'case_size_mm' | 'case_material'>): string | null {
-  const material = card.case_material ? humanize(card.case_material) : null;
+  const material = card.case_material ? statedText(humanize(card.case_material)) : null;
   const value = [formatMillimetres(card.case_size_mm), material].filter(Boolean).join(' · ');
   return value || null;
 }
@@ -82,8 +98,8 @@ export function formatCase(card: Pick<DeckCard, 'case_size_mm' | 'case_material'
  * already says "manual" does not need the word again in front of it.
  */
 export function formatMovement(card: Pick<DeckCard, 'winding' | 'caliber'>): string | null {
-  const winding = card.winding ? humanize(card.winding) : null;
-  const caliber = card.caliber?.trim() || null;
+  const winding = card.winding ? statedText(humanize(card.winding)) : null;
+  const caliber = statedText(card.caliber);
   if (winding && caliber && caliber.toLowerCase().includes(winding.toLowerCase())) return caliber;
   const value = [winding, caliber].filter(Boolean).join(' · ');
   return value || null;
@@ -97,7 +113,9 @@ export function formatComplications(
   card: Pick<DeckCard, 'style' | 'complications'>
 ): string | null {
   const style = card.style ? humanize(card.style).toLowerCase() : null;
-  const names = card.complications.map(humanize).filter((name) => name.toLowerCase() !== style);
+  const names = card.complications
+    .map((name) => statedText(humanize(name)))
+    .filter((name): name is string => name != null && name.toLowerCase() !== style);
   return names.length ? names.join(', ') : null;
 }
 
@@ -106,8 +124,7 @@ export function formatComplications(
  * on a vintage watch the difference is the one a buyer is trying to find.
  */
 export function formatStated(value: string | null): string {
-  const trimmed = value?.trim();
-  return trimmed || 'Not stated';
+  return statedText(value) || 'Not stated';
 }
 
 export function formatBoxAndPapers(hasBox: boolean | null, hasPapers: boolean | null): string {

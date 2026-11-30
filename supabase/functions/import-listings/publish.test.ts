@@ -1,5 +1,6 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 
+import { setOpenAIClientForTests } from './extract.ts';
 import { photosFingerprint, textFingerprint } from './hash.ts';
 import { publishBatch } from './publish.ts';
 import type { SourceItem } from './source.ts';
@@ -108,6 +109,33 @@ Deno.test('a new vintage watch with no year is published', async () => {
   assertEquals(result.published, 1);
   assertEquals(db.applies.length, 1);
   assertEquals(db.updates.some((update) => update.patch.hold_reason === 'modern'), false);
+});
+
+Deno.test('a missing brand is held and no listing is created', async () => {
+  setOpenAIClientForTests({
+    fetch: async () =>
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: JSON.stringify({ brand: 'null', model: 'null' }) } }],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+  });
+  try {
+    const queued = await row('1969 Omega Speedmaster', { listingId: null, year: 1969 });
+    queued.extracted_hash = 'stale';
+    const db = client([queued]);
+    const result = await publishBatch(db as never, db as never, 'dealer-1', 2);
+    assertEquals(result.skipped, 1);
+    assertEquals(result.published, 0);
+    assertEquals(db.applies, []);
+    assertEquals(
+      db.updates.some((update) => update.patch.hold_reason === 'not_a_watch' && update.patch.publish === false),
+      true,
+    );
+  } finally {
+    setOpenAIClientForTests(null);
+  }
 });
 
 Deno.test('a new watch with a known year of 2005 is held before a listing exists', async () => {

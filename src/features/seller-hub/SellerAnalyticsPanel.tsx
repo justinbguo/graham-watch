@@ -6,7 +6,7 @@ import { Heading, Message, Spinner } from '@/components/ui';
 import { useDealerTopCustomers, type DealerTopCustomer } from '@/data/dealerAnalytics';
 import type { DealerInventoryItem } from '@/data/dealers';
 import { useDealerWorkspace } from '@/features/dealers/workspace';
-import { formatPrice, formatRelativeTime, formatTitle } from '@/lib/format';
+import { formatPrice, formatRelativeTime, formatTitle, statedText } from '@/lib/format';
 import { useOpenStack } from '@/lib/openStack';
 import { inset, radius, space, stack, type, type Theme } from '@/lib/theme';
 import { useThemedStyles } from '@/providers/theme';
@@ -234,7 +234,7 @@ function ListingRankRow({
       <View style={styles.listingBody}>
         <Text style={styles.rowTitle} numberOfLines={2}>{formatTitle(item)}</Text>
         <Text style={styles.rowSubtitle} numberOfLines={1}>
-          {[item.reference, formatPrice(item)].filter(Boolean).join(' · ')}
+          {[statedText(item.reference), formatPrice(item)].filter(Boolean).join(' · ')}
         </Text>
         <Text style={styles.metricLine}>{metricLabel}</Text>
         <Text style={styles.metricMuted}>

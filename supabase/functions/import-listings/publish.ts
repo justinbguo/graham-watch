@@ -145,7 +145,14 @@ async function publishOne(
   // or a new photograph all reach the deck without one.
   if (!fields || row.extracted_hash !== textHash) {
     const read = await extractFields(item.title, item.text, item.sourceUrl);
-    if (!read) throw new Error('Nothing on that page read as a watch.');
+    if (!read) {
+      const noted = await supabase
+        .from('source_items')
+        .update({ hold_reason: 'not_a_watch', publish: false })
+        .eq('id', row.id);
+      if (noted.error) console.error('hold note failed', row.id, noted.error.message);
+      return 'skipped';
+    }
     fields = { ...read, ...canonicalBrand(read.brand) };
   }
 
