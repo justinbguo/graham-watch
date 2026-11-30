@@ -69,6 +69,7 @@ jobs:
           scripts/dark-shell.test.mjs
           scripts/check-comments.test.mjs
           src/features/filters/deckDealerScope.test.ts
+          src/lib/closeScreen.test.ts
           src/lib/format.test.ts
 
       # Typecheck reads files; it does not resolve the route tree or the asset
