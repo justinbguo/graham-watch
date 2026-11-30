@@ -6,11 +6,12 @@ Opening a watch from the grid shows its photograph, title, price, and dealer con
 
 - `listing-open-from-deck` opens the top watch's detail.
 - `listing-identity` shows brand/model/year consistent with the deck card.
-- `listing-back` returns to Buy with the control named `Close`.
+- `listing-back` leaves with the control named `Close`. Opened from another screen, it goes back. A shared link opens Buy.
 
 ## How to get to it (user POV)
 
 - On the grid, open the listing with the button named for the watch's title (demo: `Omega Speedmaster Professional, 1972`). A tile with one photograph uses `Open listing`. On web, a tile with several photographs uses `Listing photos` on the photograph. Demo fixtures have three photographs, so `Open listing` is not on the demo grid.
+- A shared link opens this screen with nothing under it. Close opens Buy. On unsigned web the arrival sheet then covers that deck.
 - The card deck does not open this screen. Wishlist's photograph does, and that photograph is omitted from the accessibility tree. The row's button is `Message the dealer about <title>`.
 
 ## Driving it with control-graham
@@ -21,7 +22,7 @@ Preconditions:
 
 - **Open.** From the grid, `aria-click --role button --name "Omega Speedmaster Professional, 1972"` (the title under the photograph). `wait-settle`.
 - **Identity.** `snapshot`: title matches `formatTitle` (e.g. `Omega Speedmaster Professional, 1972`), a price appears, and `View on dealer site` is present.
-- **Back.** `aria-click --role button --name "Close"` or `home`. Buy is usable again. There is no control named `Back`.
+- **Back.** `aria-click --role button --name "Close"` or `home`. Buy is usable again. There is no control named `Back`. From the grid, Close returns to that grid. A shared link has nothing under it, so Close opens the buy feed.
 - **Proof.** `artifacts/<id>/listing.*` showing the title on the detail screen.
 
 ## Gotchas
@@ -30,3 +31,4 @@ Preconditions:
 - On the grid the shop name sits on the photograph. The shop icon shows when the shop has a logo. Demo shops have none, so the name stands alone. A failed logo leaves the name alone too.
 - Do not require dealer claim or messaging to pass this feature in demo.
 - Title and price sit on the headline row with `Close`. `View on dealer site` is a link. `Pass` is absent when the listing was opened from search, when it is already saved, or when it is sold. `Add to wishlist` is absent once the watch is saved. The grid recipe above is a fresh unsold watch, so both buttons are there. A watch already saved in this session is no longer a Buy grid button.
+- Pass leaves the same way as Close, after the pass is recorded. A shared link opens Buy. An in-app listing goes back.
