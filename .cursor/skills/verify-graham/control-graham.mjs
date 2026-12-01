@@ -682,7 +682,6 @@ async function commandImport(dryRun) {
       method: 'POST',
       body: { action: 'fixture', dealerId, listings: [fixture] },
     });
-    // Kong returns 502 while the edge runtime is still booting.
     if (result.ok || (result.status !== 502 && result.status !== 503)) break;
     await new Promise((resolve) => setTimeout(resolve, 3000));
   }
