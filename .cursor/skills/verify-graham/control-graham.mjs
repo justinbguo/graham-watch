@@ -674,12 +674,17 @@ async function commandImport(dryRun) {
   const status = requireStack();
   const session = await signIn(status, PEOPLE.dealer);
   const dealerId = await dealerIdOf(status, 'dealer');
-  const result = await api(status.url, '/functions/v1/import-listings', {
-    key: status.anonKey,
-    token: session.accessToken,
-    method: 'POST',
-    body: { action: 'fixture', dealerId, listings: [fixture] },
-  });
+  let result;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    result = await api(status.url, '/functions/v1/import-listings', {
+      key: status.anonKey,
+      token: session.accessToken,
+      method: 'POST',
+      body: { action: 'fixture', dealerId, listings: [fixture] },
+    });
+    if (result.ok || (result.status !== 502 && result.status !== 503)) break;
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+  }
   if (!result.ok) {
     fail(
       'Fixture import failed.',

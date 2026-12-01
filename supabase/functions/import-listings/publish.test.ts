@@ -138,6 +138,53 @@ Deno.test('a missing brand is held and no listing is created', async () => {
   }
 });
 
+Deno.test('a new refinished dial is held and no listing is created', async () => {
+  const db = client([
+    await row('1968 Omega Speedmaster', {
+      listingId: null,
+      year: 1968,
+      text: 'The dial has been expertly refinished.',
+    }),
+  ]);
+  const result = await publishBatch(db as never, db as never, 'dealer-1', 2);
+  assertEquals(result.skipped, 1);
+  assertEquals(result.published, 0);
+  assertEquals(db.applies, []);
+  assertEquals(
+    db.updates.some((update) => update.patch.hold_reason === 'refinished_dial' && update.patch.publish === false),
+    true,
+  );
+});
+
+Deno.test('an original dial that was not refinished is published', async () => {
+  const db = client([
+    await row('1968 Omega Speedmaster', {
+      listingId: null,
+      year: 1968,
+      text: 'original dial, not refinished',
+    }),
+  ]);
+  const result = await publishBatch(db as never, db as never, 'dealer-1', 2);
+  assertEquals(result.published, 1);
+  assertEquals(db.applies.length, 1);
+  assertEquals(db.updates.some((update) => update.patch.hold_reason != null), false);
+});
+
+Deno.test('a refresh of an existing refinished listing does not hold it', async () => {
+  const db = client([
+    await row('1968 Omega Speedmaster', {
+      listingId: 'listing-1',
+      year: 1968,
+      text: 'The dial has been expertly refinished.',
+    }),
+  ]);
+  const result = await publishBatch(db as never, db as never, 'dealer-1', 2);
+  assertEquals(result.published, 1);
+  assertEquals(result.skipped, 0);
+  assertEquals(db.applies.length, 1);
+  assertEquals(db.updates.some((update) => update.patch.hold_reason != null), false);
+});
+
 Deno.test('a new watch with a known year of 2005 is held before a listing exists', async () => {
   const db = client([
     await row('1969 Omega Speedmaster', {

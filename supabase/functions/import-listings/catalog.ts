@@ -37,6 +37,10 @@ const MIN_PHOTOS_IN_CATALOG = 1;
 /** Rows per upsert. Each carries the shop's full prose for one watch. */
 const UPSERT_CHUNK = 100;
 
+function keptCatalogueHold(hold: string | null | undefined): string | null {
+  return hold === 'modern' || hold === 'refinished_dial' ? hold : null;
+}
+
 const AVAILABILITY_CHUNK = 200;
 
 /**
@@ -380,9 +384,7 @@ export async function syncCatalog(
           content_hash: await contentFingerprint(item),
           available: item.available,
           last_seen_at: readAt,
-          hold_reason:
-            item.holdReason ??
-            (known.get(item.externalId)?.hold_reason === 'modern' ? 'modern' : null),
+          hold_reason: item.holdReason ?? keptCatalogueHold(known.get(item.externalId)?.hold_reason),
           error: null,
           // publish, applied_hash, photos_hash, listing_id and first_seen_at are
           // omitted on purpose: PostgREST only overwrites the keys it is sent, so

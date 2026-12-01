@@ -2,6 +2,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@^2';
 
 import { ExtractorUnavailable, extractFields } from './extract.ts';
 import { photosFingerprint, refreshGallery, textFingerprint } from './hash.ts';
+import { refinishedDialHold } from './dial.ts';
 import { modernHold } from './modern.ts';
 import { classifyCatalogueItem, fieldsFromSourceItem } from './nonwatch.ts';
 import { copyPhotos } from './photos.ts';
@@ -80,13 +81,14 @@ async function hydrate(row: SourceItemRow): Promise<SourceItem> {
   }
 }
 
-async function noteModern(
+async function noteHold(
   supabase: SupabaseClient,
-  rowId: string
+  rowId: string,
+  reason: 'modern' | 'refinished_dial',
 ): Promise<'skipped'> {
   const noted = await supabase
     .from('source_items')
-    .update({ hold_reason: 'modern', publish: false })
+    .update({ hold_reason: reason, publish: false })
     .eq('id', rowId);
   if (noted.error) console.error('hold note failed', rowId, noted.error.message);
   return 'skipped';
@@ -118,8 +120,12 @@ async function publishOne(
     return 'skipped';
   }
 
+  if (row.listing_id == null && refinishedDialHold({ title: item.title, text: item.text })) {
+    return noteHold(supabase, row.id, 'refinished_dial');
+  }
+
   if (row.listing_id == null && modernHold({ title: item.title })) {
-    return noteModern(supabase, row.id);
+    return noteHold(supabase, row.id, 'modern');
   }
 
   if (item.photoUrls.length < MIN_PHOTOS_PER_LISTING) {
@@ -165,7 +171,7 @@ async function publishOne(
       year: storedYear(fields),
     })
   ) {
-    return noteModern(supabase, row.id);
+    return noteHold(supabase, row.id, 'modern');
   }
 
   const read = await supabase

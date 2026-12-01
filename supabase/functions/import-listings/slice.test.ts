@@ -242,6 +242,26 @@ Deno.test('an 800-watch feed finishes a page at a time and a retry adds nothing'
   assertEquals(db.rows.every((row) => row.available), true);
 });
 
+Deno.test('a refresh keeps a refinished dial hold and does not stamp one onto an existing row', async () => {
+  const db = memory();
+  await syncPage(db, [[watch(1, { title: '1968 Omega Speedmaster' }), watch(2)]], 1, 10);
+  const altered = db.rows.find((row) => row.external_id === 'shopify:1');
+  const plain = db.rows.find((row) => row.external_id === 'shopify:2');
+  assertEquals(altered?.hold_reason, null);
+  assertEquals(plain?.hold_reason, null);
+  if (!altered) throw new Error('missing altered row');
+  altered.hold_reason = 'refinished_dial';
+
+  await syncPage(
+    db,
+    [[watch(1, { title: '1968 Omega Speedmaster' }), watch(2, { title: '1970 Omega Seamaster' })]],
+    1,
+    10,
+  );
+  assertEquals(db.rows.find((row) => row.external_id === 'shopify:1')?.hold_reason, 'refinished_dial');
+  assertEquals(db.rows.find((row) => row.external_id === 'shopify:2')?.hold_reason, null);
+});
+
 Deno.test('a refresh keeps a modern hold and does not stamp one onto an existing row', async () => {
   const db = memory();
   await syncPage(db, [[watch(1, { title: 'Tudor Royal 41' }), watch(2)]], 1, 10);
