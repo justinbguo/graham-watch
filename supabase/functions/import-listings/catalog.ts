@@ -37,7 +37,7 @@ const MIN_PHOTOS_IN_CATALOG = 1;
 /** Rows per upsert. Each carries the shop's full prose for one watch. */
 const UPSERT_CHUNK = 100;
 
-const AVAILABILITY_CHUNK = 2000;
+const AVAILABILITY_CHUNK = 200;
 
 /**
  * PostgREST returns at most this many rows when the caller does not ask for
@@ -91,17 +91,25 @@ async function syncAvailability(
   complete: boolean
 ) {
   const call = async (part: string[], readComplete: boolean) => {
-    const availability = await supabase.rpc('sync_source_availability', {
-      p_dealer_id: dealerId,
-      p_seen_ids: part,
-      p_read_complete: readComplete,
-    });
-    if (availability.error) throw new Error(availability.error.message);
-    const counts = (availability.data ?? {}) as { retired?: number; relisted?: number };
-    return {
-      retired: Number(counts.retired ?? 0),
-      relisted: Number(counts.relisted ?? 0),
-    };
+    let retired = 0;
+    let relisted = 0;
+    for (let pass = 0; pass < 1000; pass += 1) {
+      const availability = await supabase.rpc('sync_source_availability', {
+        p_dealer_id: dealerId,
+        p_seen_ids: part,
+        p_read_complete: readComplete,
+      });
+      if (availability.error) throw new Error(availability.error.message);
+      const counts = (availability.data ?? {}) as {
+        retired?: number;
+        relisted?: number;
+        pending?: boolean;
+      };
+      retired += Number(counts.retired ?? 0);
+      relisted += Number(counts.relisted ?? 0);
+      if (!counts.pending) return { retired, relisted };
+    }
+    throw new Error('availability sweep did not finish');
   };
 
   if (ids.length <= AVAILABILITY_CHUNK) return call(ids, complete);
@@ -425,6 +433,7 @@ export async function syncCatalog(
       .select('id')
       .eq('dealer_id', dealerId)
       .gte('last_seen_at', readAt)
+      .order('last_seen_at')
       .order('id')
       .range(from, to)
   );
@@ -450,6 +459,7 @@ export async function syncCatalog(
         .eq('dealer_id', dealerId)
         .lt('last_seen_at', readAt)
         .or('available.eq.true,publish.eq.true')
+        .order('last_seen_at')
         .order('id')
         .range(from, to)
     );
