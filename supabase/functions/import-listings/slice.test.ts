@@ -19,10 +19,11 @@ type Row = {
   raw: { title?: string; available?: boolean; holdReason?: string };
 };
 
-function memory() {
+function memory(pendingPasses = 0) {
   const rows: Row[] = [];
   const writes: number[] = [];
   const availability: Array<{ count: number; complete: boolean }> = [];
+  let pendingLeft = pendingPasses;
   return {
     rows,
     writes,
@@ -108,11 +109,13 @@ function memory() {
     rpc(name: string, args?: { p_seen_ids?: string[]; p_read_complete?: boolean }) {
       if (name === 'adopt_existing_listings') return Promise.resolve({ data: 0, error: null });
       if (name === 'sync_source_availability') {
+        const pending = pendingLeft > 0;
+        if (pending) pendingLeft -= 1;
         availability.push({
           count: args?.p_seen_ids?.length ?? 0,
           complete: args?.p_read_complete === true,
         });
-        return Promise.resolve({ data: { retired: 0, relisted: 0 }, error: null });
+        return Promise.resolve({ data: { retired: 0, relisted: 0, pending }, error: null });
       }
       return Promise.resolve({ data: null, error: { message: name } });
     },
@@ -257,6 +260,13 @@ Deno.test('a refresh keeps a modern hold and does not stamp one onto an existing
   );
   assertEquals(db.rows.find((row) => row.external_id === 'shopify:1')?.hold_reason, 'modern');
   assertEquals(db.rows.find((row) => row.external_id === 'shopify:2')?.hold_reason, null);
+});
+
+Deno.test('an availability call that is still pending is repeated until it finishes', async () => {
+  const db = memory(2);
+  await syncPage(db, [[watch(1), watch(2), watch(3)]], 1, 10);
+  assertEquals(db.availability.length, 3);
+  assertEquals(db.availability.every((call) => call.count === 3 && call.complete), true);
 });
 
 Deno.test('a shop under the availability chunk still retires in one call', async () => {

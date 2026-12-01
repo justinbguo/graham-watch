@@ -230,6 +230,207 @@ begin
 end;
 $modern$;
 
+set local statement_timeout = '120s';
+
+insert into public.dealers (id, name, website, permission, created_by)
+values (
+  '22222222-2222-4222-8222-222222222222',
+  'Connoisseur Sized',
+  'https://sized.example',
+  'approved',
+  '5eed0000-0000-4000-8000-000000000001'
+);
+
+insert into public.listings (dealer_id, imported_by, source_url, brand, currency)
+select
+  '22222222-2222-4222-8222-222222222222',
+  '5eed0000-0000-4000-8000-000000000001',
+  'https://sized.test/w/' || g,
+  'Sized',
+  'USD'
+from generate_series(1, 250) as g;
+
+insert into public.source_items (
+  dealer_id, provider, external_id, source_url, raw, text_hash, content_hash,
+  available, publish, hold_reason, listing_id, last_seen_at
+)
+select
+  '22222222-2222-4222-8222-222222222222',
+  'shopify',
+  'sized:' || g,
+  'https://sized.test/w/' || g,
+  jsonb_build_object('body', repeat('x', 400)),
+  't',
+  'c',
+  true,
+  g <= 250,
+  case when g <= 250 then 'strap' else null end,
+  l.id,
+  case when g % 3 = 0 then '2026-11-19T15:22:39Z'::timestamptz else '2026-11-30T18:25:27Z'::timestamptz end
+from generate_series(1, 5214) as g
+left join public.listings l
+  on l.dealer_id = '22222222-2222-4222-8222-222222222222'
+ and l.source_url = 'https://sized.test/w/' || g;
+
+analyze public.source_items;
+
+set local statement_timeout = '8s';
+
+do $plan$
+declare
+  plan text;
+begin
+  execute $q$
+    explain (format json)
+    select id from public.source_items
+    where dealer_id = '22222222-2222-4222-8222-222222222222'
+      and publish
+      and hold_reason is not null
+    order by id
+    limit 1000
+  $q$ into plan;
+  if position('source_items_queued_hold_idx' in plan) = 0 then
+    raise exception 'queued hold page did not use the partial index: %', plan;
+  end if;
+
+  execute $q$
+    explain (format json)
+    select id from public.source_items
+    where dealer_id = '22222222-2222-4222-8222-222222222222'
+      and last_seen_at >= '2026-11-30T18:25:27Z'
+    order by last_seen_at, id
+    limit 1000
+  $q$ into plan;
+  if position('source_items_dealer_seen_idx' in plan) = 0 then
+    raise exception 'seen page did not use the seen index: %', plan;
+  end if;
+
+  perform id
+  from public.source_items
+  where dealer_id = '22222222-2222-4222-8222-222222222222'
+    and publish
+    and hold_reason is not null
+  order by id
+  limit 1000;
+
+  perform id
+  from public.source_items
+  where dealer_id = '22222222-2222-4222-8222-222222222222'
+    and last_seen_at >= '2026-11-30T18:25:27Z'
+  order by last_seen_at, id
+  limit 1000;
+end;
+$plan$;
+
+insert into public.listings (dealer_id, imported_by, source_url, brand, currency)
+values (
+  '22222222-2222-4222-8222-222222222222',
+  '5eed0000-0000-4000-8000-000000000001',
+  'https://sized.test/w/251',
+  'Sized',
+  'USD'
+);
+
+do $adopt$
+declare
+  adopted integer;
+  linked uuid;
+begin
+  adopted := public.adopt_existing_listings('22222222-2222-4222-8222-222222222222');
+  if adopted <> 1 then
+    raise exception 'adopt linked %, expected the one free listing', adopted;
+  end if;
+  select listing_id into linked
+  from public.source_items
+  where dealer_id = '22222222-2222-4222-8222-222222222222'
+    and external_id = 'sized:251';
+  if linked is null then
+    raise exception 'adopt did not store the listing';
+  end if;
+  if (
+    select publish
+    from public.source_items
+    where dealer_id = '22222222-2222-4222-8222-222222222222'
+      and external_id = 'sized:251'
+  ) is not true then
+    raise exception 'adopt did not queue the linked row';
+  end if;
+end;
+$adopt$;
+
+create or replace function public.proof_slow_listing_update()
+returns trigger
+language plpgsql
+as $fn$
+begin
+  perform pg_sleep(0.025);
+  return new;
+end;
+$fn$;
+
+create trigger proof_slow_listing_update
+  before update on public.listings
+  for each row
+  execute function public.proof_slow_listing_update();
+
+create temp table proof_sweep (id serial, body jsonb);
+
+set local statement_timeout = '4s';
+
+insert into proof_sweep (body)
+select public.sync_source_availability(
+  '22222222-2222-4222-8222-222222222222',
+  array[]::uuid[],
+  false
+);
+
+insert into proof_sweep (body)
+select public.sync_source_availability(
+  '22222222-2222-4222-8222-222222222222',
+  array[]::uuid[],
+  false
+);
+
+insert into proof_sweep (body)
+select public.sync_source_availability(
+  '22222222-2222-4222-8222-222222222222',
+  array[]::uuid[],
+  false
+);
+
+set local statement_timeout = '30s';
+
+do $sized$
+declare
+  shop uuid := '22222222-2222-4222-8222-222222222222';
+  first jsonb;
+  third jsonb;
+  withdrawn integer;
+begin
+  select body into first from proof_sweep order by id limit 1;
+  select body into third from proof_sweep order by id offset 2 limit 1;
+  if (first->>'pending')::boolean is not true then
+    raise exception 'a 250-hold shop finished in one availability call: %', first;
+  end if;
+  if (third->>'pending')::boolean then
+    raise exception 'three capped calls left the sweep pending: %', third;
+  end if;
+  select count(*) into withdrawn
+  from public.listings
+  where dealer_id = shop and sold_source = 'not_a_watch';
+  if withdrawn <> 250 then
+    raise exception 'chunked availability withdrew %, expected 250', withdrawn;
+  end if;
+  if (
+    select count(*)
+    from public.listings
+    where dealer_id = shop and status is distinct from 'active'
+  ) <> 0 then
+    raise exception 'withdrawing holds changed listing status';
+  end if;
+end;
+$sized$;
+
 rollback;
 `;
 
