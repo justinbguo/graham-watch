@@ -272,6 +272,8 @@ left join public.listings l
   on l.dealer_id = '22222222-2222-4222-8222-222222222222'
  and l.source_url = 'https://sized.test/w/' || g;
 
+analyze public.source_items;
+
 set local statement_timeout = '8s';
 
 do $plan$
