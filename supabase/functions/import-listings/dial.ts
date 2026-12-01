@@ -33,7 +33,7 @@ const HAND = new Set(['hand', 'hands']);
 
 const RESTORE_BLOCK = new Set(['condition', 'with', 'case', 'bracelet', 'bezel', 'movement']);
 
-const NEGATIVE = new Set(['not', 'never', 'no', 'without', 'nor', 'untouched', 'cannot']);
+const NEGATIVE = new Set(['not', 'never', 'no', 'without', 'nor', 'untouched', 'cannot', 'nothing', 'would']);
 
 const NEGATIVE_PAIR = new Set([
   'no evidence',
@@ -64,6 +64,8 @@ function tokensOf(sentence: string): string[] {
 }
 
 function negated(tokens: string[], at: number): boolean {
+  const previous = at > 0 ? tokens[at - 1] : '';
+  if (previous === 'non' || previous === 'un') return true;
   const window = tokens.slice(Math.max(0, at - 8), at);
   if (window.some((token) => NEGATIVE.has(token))) return true;
   for (let index = 0; index < window.length - 1; index++) {

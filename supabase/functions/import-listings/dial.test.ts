@@ -54,6 +54,8 @@ Deno.test('an original dial, and work that is not the dial, stays publishable', 
     'an unrepainted dial',
     'dials did not refinish well',
     'Nothing has been refinished or relumed, and the surface wear on the case reads as a life',
+    'original non-refinished dial keeping time',
+    'Please inquire if you would like the dial expertly restored',
   ];
   for (const text of kept) {
     assertEquals(refinishedDialHold({ title, text }), false, text);
