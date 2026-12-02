@@ -300,6 +300,24 @@ export const CATALOGUE_RULES: readonly CatalogueRule[] = [
     matches: ({ title, text }) => /\bmovement\s+only\b/i.test(`${title}\n${text}`),
   },
   {
+    id: 'spare-part',
+    reason: 'not_a_watch',
+    enabled: true,
+    matches: ({ title }) =>
+      /\bersatzteil/i.test(title) ||
+      (/\buhrwerk\b/i.test(title) && !/\b(?:herren|damen|armband)uhr\b/i.test(title)),
+  },
+  {
+    id: 'hand-set',
+    reason: 'accessory',
+    enabled: true,
+    matches: ({ title }) =>
+      /\bzeigersatz\b/i.test(title) ||
+      /\bhandsatz\b/i.test(title) ||
+      /\bhand sets?\b/i.test(title) ||
+      /\bset of hands\b/i.test(title),
+  },
+  {
     id: 'pocket-type',
     reason: 'not_a_watch',
     enabled: true,

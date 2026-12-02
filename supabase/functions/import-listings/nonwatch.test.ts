@@ -742,3 +742,20 @@ Deno.test('labeled catalogue rows hold or pass from the title and url', () => {
     [],
   );
 });
+
+Deno.test('German spare parts and hand sets hold, and a watch that mentions its movement does not', () => {
+  assertEquals(reason(item({ title: 'Omega Zeigersatz NOS' })), 'accessory');
+  assertEquals(reason(item({ title: 'Set of hands, dauphine' })), 'accessory');
+  assertEquals(reason(item({ title: 'Handsatz für Kaliber 565' })), 'accessory');
+  assertEquals(reason(item({ title: 'Omega Hand set steel' })), 'accessory');
+  assertEquals(reason(item({ title: 'Ersatzteil Krone Edelstahl – NOS' })), 'not_a_watch');
+  assertEquals(reason(item({ title: 'Omega Uhrwerk Kaliber 565' })), 'not_a_watch');
+  assertEquals(
+    reason(item({ title: 'Omega Seamaster Herrenuhr von 1967', text: 'Das Uhrwerk wurde revidiert.' })),
+    'watch',
+  );
+  assertEquals(
+    reason(item({ title: 'Certina Herrenuhr ca. 1967 - Kaliber 28-16', text: 'Zustand: gut.' })),
+    'watch',
+  );
+});

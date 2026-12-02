@@ -12,6 +12,7 @@ import {
   type SourceItem,
 } from './source.ts';
 import { fetchSquarespaceItems } from './squarespace.ts';
+import { fetchShopwareItems } from './shopware.ts';
 import { fetchWixItems } from './wix.ts';
 import { fetchWooCommerceItems } from './woocommerce.ts';
 
@@ -181,6 +182,13 @@ const ADAPTERS: Record<
     }),
   wix: (url, limit, minPhotos, slice) =>
     fetchWixItems(url, limit, minPhotos, {
+      startPage: slice?.startPage,
+      maxPages: slice?.maxPages,
+      fetchText: slice?.fetchText,
+      pause: slice?.pause,
+    }),
+  shopware: (url, limit, minPhotos, slice) =>
+    fetchShopwareItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
       maxPages: slice?.maxPages,
       fetchText: slice?.fetchText,
