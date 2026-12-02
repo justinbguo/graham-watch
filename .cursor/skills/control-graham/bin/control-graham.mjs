@@ -361,7 +361,7 @@ async function handle(msg) {
   if (op === 'doctor') {
     const title = await page.title();
     const body = await page.locator('body').innerText().catch(() => '');
-    const looksLikeGraham = /Buy|Wishlist|Omega|Rolex|Speedmaster|GRAHAM|Log in|Vintage/i.test(body);
+    const looksLikeGraham = /Buy|Wishlist|Omega|Rolex|Speedmaster|GRAHAM|Log in|Vintage|No watches match/i.test(body);
     return { ok: true, title, url: page.url(), bodySample: body.slice(0, 400), looksLikeGraham };
   }
   if (op === 'home') {
