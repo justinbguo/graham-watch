@@ -1,0 +1,10 @@
+User-agent: *
+
+Allow: /
+
+Disallow: /*?
+
+Allow: /*?p=
+
+Disallow: /account/
+Disallow: /widgets/
