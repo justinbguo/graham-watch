@@ -1049,6 +1049,24 @@ export type Database = {
           },
         ]
       }
+      fx_rates: {
+        Row: {
+          currency: string
+          fetched_on: string
+          usd_per_unit: number
+        }
+        Insert: {
+          currency: string
+          fetched_on: string
+          usd_per_unit: number
+        }
+        Update: {
+          currency?: string
+          fetched_on?: string
+          usd_per_unit?: number
+        }
+        Relationships: []
+      }
       guest_devices: {
         Row: {
           claimed_by: string | null
@@ -1251,6 +1269,7 @@ export type Database = {
           model: string | null
           photo_count: number
           price_cents: number | null
+          price_usd_cents: number | null
           reference: string | null
           sold_at: string | null
           sold_source: string | null
@@ -1284,6 +1303,7 @@ export type Database = {
           model?: string | null
           photo_count?: number
           price_cents?: number | null
+          price_usd_cents?: number | null
           reference?: string | null
           sold_at?: string | null
           sold_source?: string | null
@@ -1317,6 +1337,7 @@ export type Database = {
           model?: string | null
           photo_count?: number
           price_cents?: number | null
+          price_usd_cents?: number | null
           reference?: string | null
           sold_at?: string | null
           sold_source?: string | null
@@ -2163,6 +2184,7 @@ export type Database = {
           model: string | null
           photo_count: number
           price_cents: number | null
+          price_usd_cents: number | null
           reference: string | null
           sold_at: string | null
           sold_source: string | null
@@ -2697,6 +2719,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      refresh_listing_usd_prices: { Args: never; Returns: number }
       register_push_token: {
         Args: { p_platform: string; p_token: string }
         Returns: undefined
@@ -2787,6 +2810,7 @@ export type Database = {
           model: string | null
           photo_count: number
           price_cents: number | null
+          price_usd_cents: number | null
           reference: string | null
           sold_at: string | null
           sold_source: string | null
@@ -2904,6 +2928,10 @@ export type Database = {
         }[]
       }
       url_path: { Args: { p_url: string }; Returns: string }
+      usd_cents: {
+        Args: { p_currency: string; p_price_cents: number }
+        Returns: number
+      }
       verify_application_email: {
         Args: { p_application_id: string; p_code: string }
         Returns: string
