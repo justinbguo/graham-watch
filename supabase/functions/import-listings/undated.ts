@@ -78,10 +78,16 @@ export function textSaysModern(title: string, text?: string | null): boolean {
   return /\b(?:20[0-2]0s|2000's|2010's|2020's)\b/i.test(`${title}\n${text ?? ''}`);
 }
 
+function labeledYear(value: string): number | null {
+  const match = value.match(/^Year:\s*((?:1[7-9]\d{2}|20\d{2}))\s*$/m);
+  return match ? Number(match[1]) : null;
+}
+
 export function quartzHold(input: AgeInput): boolean {
   const value = blob(input);
   if (!/\bquartz\b/i.test(value)) return false;
-  if (typeof input.year === 'number' && Number.isFinite(input.year)) return input.year >= 1980;
+  const year = typeof input.year === 'number' && Number.isFinite(input.year) ? input.year : labeledYear(value);
+  if (year != null) return year >= 1980;
   return !yearBefore1980(value) && !decadeBefore1980(value);
 }
 

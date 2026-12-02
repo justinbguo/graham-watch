@@ -4,10 +4,12 @@ import test from 'node:test';
 import {
   formatMovement,
   formatName,
+  formatPrice,
   formatSpecs,
   formatStated,
   formatTitle,
 } from './format.ts';
+import { formatCents } from './money.ts';
 
 test('null-like listing text is missing on the card and the listing page', () => {
   const card = {
@@ -36,4 +38,11 @@ test('null-like listing text is missing on the card and the listing page', () =>
   assert.equal(formatStated('/'), 'Not stated');
   assert.equal(formatStated(null), 'Not stated');
   assert.equal(formatStated('Light wear'), 'Light wear');
+});
+
+test('a yen listing uses the same hundredths as every other currency', () => {
+  assert.equal(formatPrice({ price_cents: 12_800_000, currency: 'JPY' }), '¥128,000');
+  assert.equal(formatCents(12_800_000, 'JPY'), '128000.00 JPY');
+  assert.equal(formatPrice({ price_cents: 1_599_500, currency: 'USD' }), '$15,995');
+  assert.equal(formatCents(1_599_500), '$15,995.00');
 });
