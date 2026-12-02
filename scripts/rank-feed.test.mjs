@@ -90,6 +90,8 @@ function watchOf(row, photoCount) {
     brandKey: row.brand_key ?? brandKey(row.brand),
     style: row.style,
     priceCents: row.price_cents,
+    priceUsdCents: row.price_usd_cents ?? null,
+    currency: row.currency ?? null,
     createdAtMs: Date.parse(row.created_at),
     dealerId: row.dealer_id,
     photoCount,
