@@ -184,13 +184,15 @@ declare
   modern_listing uuid;
   strap_listing uuid;
   dial_listing uuid;
+  undated_listing uuid;
   stamp timestamptz := '2026-11-26T16:12:17Z';
 begin
   insert into public.listings (dealer_id, imported_by, source_url, brand, currency, status)
   values
     (shop, owner, 'https://chunk-proof.test/modern', 'Tudor', 'USD', 'active'),
     (shop, owner, 'https://chunk-proof.test/strap', 'Strap', 'USD', 'active'),
-    (shop, owner, 'https://chunk-proof.test/dial', 'Omega', 'USD', 'active');
+    (shop, owner, 'https://chunk-proof.test/dial', 'Omega', 'USD', 'active'),
+    (shop, owner, 'https://chunk-proof.test/undated', 'Cartier', 'USD', 'active');
 
   select id into modern_listing
   from public.listings
@@ -201,6 +203,9 @@ begin
   select id into dial_listing
   from public.listings
   where dealer_id = shop and source_url = 'https://chunk-proof.test/dial';
+  select id into undated_listing
+  from public.listings
+  where dealer_id = shop and source_url = 'https://chunk-proof.test/undated';
 
   insert into public.source_items (
     dealer_id, provider, external_id, source_url, raw, text_hash, content_hash,
@@ -221,6 +226,11 @@ begin
       shop, 'shopify', 'dial:1', 'https://chunk-proof.test/dial',
       jsonb_build_object('title', 'Omega Speedmaster'), 't', 'c',
       true, false, 'refinished_dial', dial_listing, stamp
+    ),
+    (
+      shop, 'shopify', 'undated:1', 'https://chunk-proof.test/undated',
+      jsonb_build_object('title', 'Cartier Tank Solo'), 't', 'c',
+      true, false, 'undated', undated_listing, stamp
     );
 
   perform public.sync_source_availability(shop, array[]::uuid[], false);
@@ -236,6 +246,12 @@ begin
   end if;
   if (select sold_at from public.listings where id = dial_listing) is not null then
     raise exception 'a refinished dial hold sold the listing';
+  end if;
+  if (select status from public.listings where id = undated_listing) is distinct from 'active' then
+    raise exception 'an undated hold changed listing status';
+  end if;
+  if (select sold_at from public.listings where id = undated_listing) is not null then
+    raise exception 'an undated hold sold the listing';
   end if;
   if (select sold_source from public.listings where id = strap_listing) is distinct from 'not_a_watch' then
     raise exception 'a strap hold was not withdrawn';

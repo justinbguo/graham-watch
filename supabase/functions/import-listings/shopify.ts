@@ -269,9 +269,10 @@ function productsEndpoint(url: URL): URL {
   );
 }
 
-function pageUrl(endpoint: URL, page: number, pageSize: number): URL {
+function pageUrl(endpoint: URL, page: number, pageSize: number, country: string | null): URL {
   const url = new URL(endpoint);
   url.searchParams.set('limit', String(pageSize));
+  if (country) url.searchParams.set('country', country);
   if (page > 1) url.searchParams.set('page', String(page));
   return url;
 }
@@ -303,7 +304,7 @@ export type ShopifyIO = {
   budgetMs?: number;
 };
 
-type ShopMeta = { currency: string | null; name: string | null };
+type ShopMeta = { currency: string | null; name: string | null; country: string | null };
 
 /**
  * Every Shopify store answers /products.json publicly with titles, prose, prices,
@@ -360,12 +361,17 @@ export async function fetchShopifyItems(
     return transient(second) ? null : second;
   };
 
-  const firstUrl = pageUrl(endpoint, startPage, pageSize);
-  if (!policy.allows(firstUrl)) {
+  const probe = pageUrl(endpoint, startPage, pageSize, null);
+  if (!policy.allows(probe)) {
     throw new CatalogueRefused(
-      `robots.txt does not allow ${firstUrl.pathname}, so this catalogue was not read.`,
+      `robots.txt does not allow ${probe.pathname}, so this catalogue was not read.`,
     );
   }
+  const meta = await shopMeta(base.origin, policy, load);
+  const priced = pageUrl(endpoint, startPage, pageSize, meta.country);
+  const country = meta.country && policy.allows(priced) ? meta.country : null;
+  const currency = (await marketCurrency(base.origin, country, policy, load)) ?? meta.currency;
+  const firstUrl = country ? priced : probe;
   if (!(await take())) {
     throw new CatalogueRefused(budgetRefusal(policy.crawlDelayMs));
   }
@@ -383,7 +389,6 @@ export async function fetchShopifyItems(
   const firstJson = parseJson(firstRetry);
   if (!Array.isArray(firstJson?.products)) return null;
 
-  const meta = await shopMeta(base.origin, policy, load);
   const read: AdapterRead = { items: [], skipped: [], recognized: true, complete: false };
   const seen = new Set<string>();
   let products: Json[] = firstJson.products;
@@ -400,7 +405,7 @@ export async function fetchShopifyItems(
 
     let hitLimit = false;
     for (let index = 0; index < fresh.length; index += 1) {
-      const mapped = mapProduct(fresh[index], base.origin, meta.currency, meta.name);
+      const mapped = mapProduct(fresh[index], base.origin, currency, meta.name);
       keep(read, mapped, minPhotos);
       if (read.items.length >= limit) {
         hitLimit = true;
@@ -420,7 +425,7 @@ export async function fetchShopifyItems(
       return read;
     }
 
-    const nextUrl = pageUrl(endpoint, page + 1, pageSize);
+    const nextUrl = pageUrl(endpoint, page + 1, pageSize, country);
     const next = await load(nextUrl, 'application/json');
     if (stoppedForBudget) {
       read.complete = false;
@@ -507,18 +512,43 @@ function budgetRefusal(crawlDelayMs: number | null): string {
   return `robots.txt asks for a ${seconds}s pause between requests, and that pause does not fit in this catalogue read.`;
 }
 
-/** Currency and the shop's own name. Both live in meta.json, never in products.json. */
+function countryCode(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const code = value.trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(code) ? code : null;
+}
+
+function currencyCode(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const code = value.trim().toUpperCase();
+  return /^[A-Z]{3}$/.test(code) ? code : null;
+}
+
 async function shopMeta(
   origin: string,
   policy: RobotsPolicy,
   load: (url: URL, accept: string) => Promise<TextResponse | null>
 ): Promise<ShopMeta> {
   const url = new URL('/meta.json', origin);
-  if (!policy.allows(url)) return { currency: null, name: null };
+  if (!policy.allows(url)) return { currency: null, name: null, country: null };
   const response = await load(url, 'application/json');
   const meta = parseJson(response);
   return {
-    currency: typeof meta?.currency === 'string' ? meta.currency : null,
+    currency: currencyCode(meta?.currency),
+    country: countryCode(meta?.country),
     name: typeof meta?.name === 'string' && meta.name.trim() ? meta.name.trim() : null,
   };
+}
+
+async function marketCurrency(
+  origin: string,
+  country: string | null,
+  policy: RobotsPolicy,
+  load: (url: URL, accept: string) => Promise<TextResponse | null>
+): Promise<string | null> {
+  const url = new URL('/cart.js', origin);
+  if (country) url.searchParams.set('country', country);
+  if (!policy.allows(url)) return null;
+  const cart = parseJson(await load(url, 'application/json'));
+  return currencyCode(cart?.currency);
 }

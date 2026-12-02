@@ -262,6 +262,26 @@ Deno.test('a refresh keeps a refinished dial hold and does not stamp one onto an
   assertEquals(db.rows.find((row) => row.external_id === 'shopify:2')?.hold_reason, null);
 });
 
+Deno.test('a refresh keeps an undated hold and does not stamp one onto an existing row', async () => {
+  const db = memory();
+  await syncPage(db, [[watch(1, { title: 'Cartier Tank Solo' }), watch(2)]], 1, 10);
+  const solo = db.rows.find((row) => row.external_id === 'shopify:1');
+  const other = db.rows.find((row) => row.external_id === 'shopify:2');
+  assertEquals(solo?.hold_reason, null);
+  assertEquals(other?.hold_reason, null);
+  if (!solo) throw new Error('missing undated row');
+  solo.hold_reason = 'undated';
+
+  await syncPage(
+    db,
+    [[watch(1, { title: 'Cartier Tank Solo' }), watch(2, { title: '1970 Omega Seamaster' })]],
+    1,
+    10,
+  );
+  assertEquals(db.rows.find((row) => row.external_id === 'shopify:1')?.hold_reason, 'undated');
+  assertEquals(db.rows.find((row) => row.external_id === 'shopify:2')?.hold_reason, null);
+});
+
 Deno.test('a refresh keeps a modern hold and does not stamp one onto an existing row', async () => {
   const db = memory();
   await syncPage(db, [[watch(1, { title: 'Tudor Royal 41' }), watch(2)]], 1, 10);
