@@ -4,7 +4,7 @@ Opening a watch from the grid shows its photograph, title, price, and dealer con
 
 ## Sub-features
 
-- `listing-open-from-deck` opens the top watch's detail.
+- `listing-open-from-deck` is the grid. The card keeps the detail on the card. The grid button named for the watch opens this screen.
 - `listing-identity` shows brand/model/year consistent with the deck card.
 - `listing-back` leaves with the control named `Close`. Opened from another screen, it goes back. A shared link opens Buy.
 
