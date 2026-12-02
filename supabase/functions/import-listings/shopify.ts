@@ -362,11 +362,7 @@ export async function fetchShopifyItems(
   };
 
   const probe = pageUrl(endpoint, startPage, pageSize, null);
-  if (!policy.allows(probe)) {
-    throw new CatalogueRefused(
-      `robots.txt does not allow ${probe.pathname}, so this catalogue was not read.`,
-    );
-  }
+  if (!policy.allows(probe)) return null;
   const meta = await shopMeta(base.origin, policy, load);
   const priced = pageUrl(endpoint, startPage, pageSize, meta.country);
   const country = meta.country && policy.allows(priced) ? meta.country : null;
