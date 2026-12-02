@@ -5,6 +5,7 @@ import productHtml from './fixtures/shopware/product.html' with { type: 'text' }
 import robotsTxt from './fixtures/shopware/robots.txt' with { type: 'text' };
 import soldHtml from './fixtures/shopware/sold.html' with { type: 'text' };
 import { policyFromRobotsResponse } from './robots.ts';
+import { adapterItems } from './catalog.ts';
 import {
   fetchShopwareItems,
   parseShopwareListing,
@@ -223,6 +224,34 @@ Deno.test('maxPages 1 reads the shop and maxPages 8 stops after eight products',
   });
   assertEquals(whole?.complete, true);
   assertEquals(whole?.items.length, 9);
+});
+
+Deno.test('Shopify products.json does not claim antique-watches.de', async () => {
+  const calls: string[] = [];
+  const read = await adapterItems(ORIGIN, 5, 1, {
+    maxPages: 1,
+    pause,
+    fetchText: (url) => {
+      calls.push(url.pathname);
+      if (url.pathname === '/products.json') {
+        return Promise.resolve(
+          respond(JSON.stringify({ products: [{ id: 1, title: 'Shopify watch', handle: 'shopify-watch', variants: [{ price: '10.00' }] }] })),
+        );
+      }
+      if (url.pathname === '/robots.txt') return Promise.resolve(respond(robotsTxt));
+      if (url.pathname === '/Herrenuhren/') {
+        return Promise.resolve(
+          respond(`<a data-page="1"></a><div data-product-information="{&quot;id&quot;:&quot;1&quot;,&quot;name&quot;:&quot;Certina&quot;}"><a href="${LIVE}" title="Certina Herrenuhr ca. 1967"></a></div>`),
+        );
+      }
+      if (url.pathname === '/Damenuhren/') return Promise.resolve(respond('<a data-page="1"></a>'));
+      if (url.toString() === LIVE) return Promise.resolve(respond(productHtml));
+      return Promise.resolve({ status: 404, body: '' });
+    },
+  });
+  assertEquals(read?.provider, 'shopware');
+  assertEquals(read?.items[0]?.externalId, 'shopware:16707');
+  assertEquals(calls.includes('/products.json'), false);
 });
 
 Deno.test('another host is not Shopware and is not fetched', async () => {

@@ -4,6 +4,7 @@ import home from './fixtures/select-watch/home.html' with { type: 'text' };
 import omega from './fixtures/select-watch/p780.html' with { type: 'text' };
 import cartier from './fixtures/select-watch/p783.html' with { type: 'text' };
 import quartzOnly from './fixtures/select-watch/quartz-only.html' with { type: 'text' };
+import { adapterItems } from './catalog.ts';
 import { fetchSelectItems, selectYear, selectYen } from './select.ts';
 import type { TextResponse } from './source.ts';
 import { quartzHold, undatedHold } from './undated.ts';
@@ -77,7 +78,7 @@ Deno.test('live cards are fetched and sold, commented, and Rolex cards are not',
   );
   const cartierItem = readResult?.items.find((item) => item.sourceUrl.endsWith('/p783.html'));
   assertEquals(cartierItem?.currency, 'JPY');
-  assertEquals(cartierItem?.priceCents, 420_000);
+  assertEquals(cartierItem?.priceCents, 42_000_000);
   assertEquals(cartierItem?.externalId, 'select:sel-6076');
   assertEquals(quartzHold({ title: cartierItem?.title ?? '', text: cartierItem?.text }), true);
   assertEquals(cartierItem?.available, true);
@@ -86,7 +87,7 @@ Deno.test('live cards are fetched and sold, commented, and Rolex cards are not',
   assertEquals(new Set(photos).size, photos.length);
   assertEquals(photos.every((url) => url.startsWith('https://select-watch.tokyo/images/products/783/')), true);
   const omegaItem = readResult?.items.find((item) => item.sourceUrl.endsWith('/p780.html'));
-  assertEquals(omegaItem?.priceCents, 258_000);
+  assertEquals(omegaItem?.priceCents, 25_800_000);
   assertEquals(omegaItem?.text.includes('1960s'), true);
   assertEquals(omegaItem?.text.includes('Year: 1960'), true);
   assertEquals(quartzHold({ title: omegaItem?.title ?? '', text: omegaItem?.text }), false);
@@ -151,4 +152,31 @@ Deno.test('a 302 robots file still reads the homepage, one page at a time', asyn
   assertEquals(io.calls.includes('/p783.html'), true);
   assertEquals(io.calls.includes('/p780.html'), false);
   assertEquals(readResult?.items.length, 1);
+});
+
+Deno.test('Shopify products.json does not claim select-watch.tokyo', async () => {
+  const calls: string[] = [];
+  const read = await adapterItems('https://select-watch.tokyo/', 5, 1, {
+    maxPages: 1,
+    pause: async () => {},
+    fetchText: async (url) => {
+      calls.push(url.pathname);
+      if (url.pathname === '/robots.txt') return { status: 302, body: '' };
+      if (url.pathname === '/products.json') {
+        return {
+          status: 200,
+          body: JSON.stringify({
+            products: [{ id: 1, title: 'Shopify watch', handle: 'shopify-watch', variants: [{ price: '10.00' }] }],
+          }),
+        };
+      }
+      if (url.pathname === '/') return { status: 200, body: home };
+      if (url.pathname === '/p783.html') return { status: 200, body: cartier };
+      return { status: 404, body: '' };
+    },
+  });
+  assertEquals(read?.provider, 'select');
+  assertEquals(read?.items[0]?.priceCents, 42_000_000);
+  assertEquals(read?.items[0]?.currency, 'JPY');
+  assertEquals(calls.includes('/products.json'), false);
 });

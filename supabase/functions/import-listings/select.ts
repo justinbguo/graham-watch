@@ -191,6 +191,7 @@ function mapDetail(html: string, pageUrl: string, card: Card, minPhotos: number)
   const quartz = saysQuartz(`${title}\n${rows.get('Model') ?? ''}\n${rows.get('Caliber') ?? ''}`);
   const text = catalogueText(rows, descriptionOf(html), year, quartz);
   const photos = gallery(html, pageUrl);
+  const yen = selectYen(html);
   const sku = stockToken(rows.get('Stock No.'));
   const stem = card.href.replace(/\.html$/, '');
   const decision = classifyCatalogueItem({
@@ -228,7 +229,7 @@ function mapDetail(html: string, pageUrl: string, card: Card, minPhotos: number)
     text,
     sourceUrl: pageUrl,
     photoUrls: photos,
-    priceCents: selectYen(html),
+    priceCents: yen == null ? null : yen * 100,
     currency: 'JPY',
     available: detailForSale(html),
     meta,
