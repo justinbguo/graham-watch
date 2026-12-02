@@ -52,6 +52,8 @@ export type RankWatch = {
   brandKey: string;
   style: string | null;
   priceCents: number | null;
+  priceUsdCents?: number | null;
+  currency?: string | null;
   createdAtMs: number;
   dealerId: string;
   photoCount: number;
@@ -66,7 +68,10 @@ export type RankSeed = {
 export type RankTaste = {
   events: readonly RankEvent[];
   /** The watch an event pointed at. A deleted watch is absent and does not score. */
-  watched: ReadonlyMap<string, Pick<RankWatch, 'brandKey' | 'style' | 'priceCents'>>;
+  watched: ReadonlyMap<
+    string,
+    Pick<RankWatch, 'brandKey' | 'style' | 'priceCents' | 'priceUsdCents' | 'currency'>
+  >;
   followedDealerIds: ReadonlySet<string>;
   seed: RankSeed;
   favoriteBrandKeys: readonly string[];
@@ -100,6 +105,15 @@ export function priceBand(cents: number | null): PriceBand | null {
   if (cents < PRICE_BAND_CENTS.low) return 'low';
   if (cents < PRICE_BAND_CENTS.high) return 'mid';
   return 'high';
+}
+
+export function rankUsdCents(
+  watch: Pick<RankWatch, 'priceCents' | 'priceUsdCents' | 'currency'>,
+): number | null {
+  if (watch.priceCents == null) return null;
+  const code = (watch.currency ?? '').trim().toUpperCase();
+  if (code === '' || code === 'USD') return watch.priceCents;
+  return watch.priceUsdCents ?? null;
 }
 
 export function emptySeed(): RankSeed {
@@ -164,7 +178,7 @@ export function tasteWeights(taste: RankTaste): {
       const facet = FACET_WEIGHT[kind];
       add(brand, watch.brandKey, weight);
       add(style, watch.style, facet);
-      add(band, priceBand(watch.priceCents), facet);
+      add(band, priceBand(rankUsdCents(watch)), facet);
     }
   }
   for (const key of taste.favoriteBrandKeys) add(brand, brandKey(key), RANK.brandPick);
@@ -188,7 +202,7 @@ export function scoreWatch(
   followed: ReadonlySet<string>,
   nowMs: number,
 ): number {
-  const band = priceBand(watch.priceCents);
+  const band = priceBand(rankUsdCents(watch));
   return (
     (weights.brand.get(watch.brandKey) ?? 0) +
     (watch.style ? (weights.style.get(watch.style) ?? 0) : 0) +

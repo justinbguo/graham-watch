@@ -2,7 +2,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Platform, Pressable, Text, View, type ViewStyle } from 'react-native';
 
 import { Tag } from '@/features/exchange/Tag';
-import { formatName, formatPrice } from '@/lib/format';
+import { formatBuyerPrice, formatName } from '@/lib/format';
 import type { DeckCard } from '@/lib/models';
 import { HIT_TARGET, inset, scrim, size, space, stack, type, type Theme } from '@/lib/theme';
 import { useTheme, useThemedStyles } from '@/providers/theme';
@@ -31,7 +31,7 @@ export function PhotoCaption({
       </View>
       <View pointerEvents="box-none" style={styles.meta}>
         <View pointerEvents="none" style={styles.metaStart}>
-          <Tag label={formatPrice(card)} tone="money" size="plate" />
+          <Tag label={formatBuyerPrice(card)} tone="money" size="plate" />
           {card.year != null ? (
             <>
               <Text style={styles.sep}> · </Text>

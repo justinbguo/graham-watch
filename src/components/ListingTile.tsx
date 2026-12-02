@@ -16,7 +16,7 @@ import { Avatar } from '@/components/Avatar';
 import { GridPhotoStrip } from '@/components/GridPhotoStrip';
 import { Pressable } from 'react-native-gesture-handler';
 
-import { formatPrice, formatSpecs, formatTitle } from '@/lib/format';
+import { formatBuyerPrice, formatSpecs, formatTitle } from '@/lib/format';
 import type { DeckCard, DeckPhoto } from '@/lib/models';
 import { photoScrollPage } from '@/lib/photoPager';
 import { fieldOutline, layout, listingTile, radius, size, space, type, type Theme } from '@/lib/theme';
@@ -71,7 +71,7 @@ export function ListingTile({
           </View>
           <View style={card.sold_at ? styles.soldBadge : styles.priceBadge}>
             <Text style={card.sold_at ? styles.sold : styles.price} numberOfLines={1}>
-              {card.sold_at ? 'Sold' : formatPrice(card)}
+              {card.sold_at ? 'Sold' : formatBuyerPrice(card)}
             </Text>
           </View>
         </View>

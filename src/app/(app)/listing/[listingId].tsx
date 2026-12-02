@@ -14,7 +14,7 @@ import { ListingDetails } from '@/features/listings/ListingDetails';
 import { PassWatch } from '@/features/listings/PassWatch';
 import { deckStage } from '@/lib/layout';
 import { listingSourceUrl } from '@/lib/listingSource';
-import { formatPrice, formatTitle } from '@/lib/format';
+import { buyerNativePrice, formatBuyerPrice, formatTitle } from '@/lib/format';
 import { leave } from '@/lib/leave';
 import { useOpenStack } from '@/lib/openStack';
 import {
@@ -102,6 +102,8 @@ export default function ListingScreen() {
     );
   }
 
+  const nativePrice = buyerNativePrice(card);
+
   return (
     <Screen width={Platform.OS === 'web' ? stage.width : 'reading'}>
       {/* Outside the scroll, on the close button's line. A name that leaves
@@ -109,7 +111,10 @@ export default function ListingScreen() {
       <View style={styles.headline}>
         <Text style={styles.model} numberOfLines={2}>{formatTitle(card)}</Text>
         <View style={styles.priceRow}>
-          <Text style={styles.price}>{formatPrice(card)}</Text>
+          <View style={styles.priceBlock}>
+            <Text style={styles.price}>{formatBuyerPrice(card)}</Text>
+            {nativePrice ? <Text style={styles.nativePrice}>{nativePrice}</Text> : null}
+          </View>
           <CloseButton onPress={() => leave(router)} />
         </View>
       </View>
@@ -196,12 +201,17 @@ const detailStyles = (theme: Theme) => ({
     alignItems: 'center' as const,
     flexShrink: 0,
   },
+  priceBlock: {
+    alignItems: 'flex-end' as const,
+    marginRight: space.sm - (HIT_TARGET - size.icon),
+  },
   price: {
     ...type.price,
     color: theme.color.text,
-    // The X sits at the end of a 44pt target, so 20 points of that target
-    // fall between the price and the glyph. Cancel them, then leave space.sm.
-    marginRight: space.sm - (HIT_TARGET - size.icon),
+  },
+  nativePrice: {
+    ...type.caption,
+    color: theme.color.inkMuted,
   },
   verdict: {
     alignSelf: 'stretch' as const,

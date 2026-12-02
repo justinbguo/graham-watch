@@ -61,6 +61,8 @@ export type FacetWatch = Pick<
   | 'winding'
   | 'complications'
   | 'price_cents'
+  | 'price_usd_cents'
+  | 'currency'
   | 'case_size_mm'
   | 'year'
 >;

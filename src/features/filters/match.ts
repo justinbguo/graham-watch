@@ -1,4 +1,4 @@
-import { statedText } from '../../lib/format.ts';
+import { buyerUsdCents, statedText } from '../../lib/format.ts';
 import type { FacetWatch } from '@/lib/models';
 
 // Same constraint as facets.ts: the app tests load this file in Node.
@@ -39,7 +39,7 @@ export function matchesListing(card: FacetWatch, filters: Filters): boolean {
   if (f.p_materials && (!card.case_material || !f.p_materials.includes(card.case_material))) return false;
   if (f.p_windings && (!card.winding || !f.p_windings.includes(card.winding))) return false;
   if (f.p_complications && !f.p_complications.every((c) => card.complications.includes(c))) return false;
-  if (!inSomeBand(card.price_cents, f.p_price_mins, f.p_price_maxs)) return false;
+  if (!inSomeBand(buyerUsdCents(card), f.p_price_mins, f.p_price_maxs)) return false;
   if (!inSomeBand(card.case_size_mm, f.p_size_mins, f.p_size_maxs)) return false;
   if (!inSomeBand(card.year, f.p_year_mins, f.p_year_maxs)) return false;
 
