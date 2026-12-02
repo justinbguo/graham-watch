@@ -31,3 +31,4 @@ Preconditions:
 - Search and the deck share catalogue rules in local mode, so a Rolex and a year after 1985 are absent there. Demo search reads the same six fixtures, including the Rolex.
 - The field shows each keystroke at once. The catalogue query runs 250ms after typing stops. `wait-settle` is 1500ms, so it covers that pause. A snapshot in the same instant as `fill` can still show the previous results. Wait until the snapshot shows the grid or `No watches match. Loosen a filter.` before asserting.
 - Filters (`Filters` control) are a separate surface — prove them only when the task names filters.
+- `doctor` still passes on the empty screen. The body text `No watches match` counts as Graham. Leave the miss on screen and run `doctor` before navigating away.
