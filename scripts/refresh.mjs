@@ -37,6 +37,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { OPERATOR_HOSTED, parseEnvFile } from './_env.mjs';
 import { config, describeTarget, request, serviceKey } from './_supabase.mjs';
 import { explainTokenGap, interpretDrops, tokenGapLine } from './drops-refresh.mjs';
+import { fetchFrankfurter } from './fx-rates.mjs';
 import {
   healthReport,
   isSchemaMiss,
@@ -81,6 +82,8 @@ if (dealerId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
 }
 
 console.log(describeTarget());
+
+if (!dealerId) await refreshFxRates();
 
 // stderr is in the log either way. On Actions, the annotation puts the failed
 // shop on the job summary. A plain gateway 503 stays a warning. Any other
@@ -193,6 +196,61 @@ if (!dealerId) {
 const sealed = dealerId ? true : await sealBatch();
 await notifyDrops();
 if (!sealed) process.exit(1);
+
+async function refreshFxRates() {
+  let parsed;
+  try {
+    parsed = await fetchFrankfurter();
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error(`Exchange rates: ${detail}. Keeping the stored table.`);
+    return;
+  }
+  if (!parsed || parsed.rows.length === 0) {
+    console.error('Exchange rates: Frankfurter did not return rates. Keeping the stored table.');
+    return;
+  }
+
+  let saved;
+  try {
+    saved = await request('/rest/v1/fx_rates?on_conflict=currency', {
+      token: key,
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates',
+      body: parsed.rows,
+    });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error(`Exchange rates: could not store ${parsed.date}: ${detail}`);
+    return;
+  }
+  if (!saved.ok) {
+    const detail = saved.body?.message ?? saved.body?.error ?? JSON.stringify(saved.body);
+    console.error(`Exchange rates: could not store ${parsed.date} (${saved.status}): ${detail}`);
+    return;
+  }
+
+  let recomputed;
+  try {
+    recomputed = await request('/rest/v1/rpc/refresh_listing_usd_prices', {
+      token: key,
+      method: 'POST',
+      body: {},
+    });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error(`Exchange rates: could not recompute dollar prices: ${detail}`);
+    return;
+  }
+  if (!recomputed.ok) {
+    const detail = recomputed.body?.message ?? recomputed.body?.error ?? JSON.stringify(recomputed.body);
+    console.error(`Exchange rates: could not recompute dollar prices (${recomputed.status}): ${detail}`);
+    return;
+  }
+
+  const updated = typeof recomputed.body === 'number' ? recomputed.body : 0;
+  console.log(`Exchange rates: ${parsed.rows.length} currencies from ${parsed.date}, ${updated} listing(s) recomputed.`);
+}
 
 async function purgeGuests() {
   let response;

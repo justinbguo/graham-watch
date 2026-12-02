@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { FlatList, Pressable, Text, View } from 'react-native';
 
 import { usePrimeListing, useSaved } from '@/data/listings';
-import { formatPrice, formatTitle } from '@/lib/format';
+import { formatBuyerPrice, formatTitle } from '@/lib/format';
 import { useOpenStack } from '@/lib/openStack';
 import type { DeckCard } from '@/lib/models';
 import { radius, size, space, stack, type, type Theme } from '@/lib/theme';
@@ -67,7 +67,7 @@ function Watch({ card, onPress }: { card: DeckCard; onPress: () => void }) {
       <Text style={styles.title} numberOfLines={2}>
         {title}
       </Text>
-      <Text style={card.sold_at ? styles.sold : styles.price}>{card.sold_at ? 'Sold' : formatPrice(card)}</Text>
+      <Text style={card.sold_at ? styles.sold : styles.price}>{card.sold_at ? 'Sold' : formatBuyerPrice(card)}</Text>
     </Pressable>
   );
 }

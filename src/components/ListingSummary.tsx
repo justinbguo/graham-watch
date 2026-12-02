@@ -1,6 +1,6 @@
 import { Text, View } from 'react-native';
 
-import { formatPrice, formatSpecs, formatTitle } from '@/lib/format';
+import { formatBuyerPrice, formatSpecs, formatTitle } from '@/lib/format';
 import type { DeckCard } from '@/lib/models';
 import { space, type, type Theme } from '@/lib/theme';
 import { useThemedStyles } from '@/providers/theme';
@@ -49,7 +49,7 @@ export function ListingSummary({
   const terms = (
     <Text style={[styles.terms, (dense || compact) && styles.termsDense]} numberOfLines={1}>
       <Text style={card.sold_at ? styles.sold : styles.price}>
-        {card.sold_at ? 'Sold' : formatPrice(card)}
+        {card.sold_at ? 'Sold' : formatBuyerPrice(card)}
       </Text>
       {card.dealer ? (
         <>
