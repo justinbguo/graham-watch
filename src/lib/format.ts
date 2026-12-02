@@ -1,20 +1,57 @@
 import type { DeckCard } from './models';
 
-export function formatPrice(card: Pick<DeckCard, 'price_cents' | 'currency'>) {
-  if (card.price_cents == null) return 'Price on request';
+function formatMoney(cents: number, currency: string): string {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
-    currency: card.currency,
+    currency,
     maximumFractionDigits: 0,
-  }).format(card.price_cents / 100);
+  }).format(cents / 100);
 }
 
-type Priced = Pick<DeckCard, 'price_cents' | 'currency' | 'sold_at'>;
+export function formatPrice(card: Pick<DeckCard, 'price_cents' | 'currency'>) {
+  if (card.price_cents == null) return 'Price on request';
+  return formatMoney(card.price_cents, card.currency);
+}
+
+type BuyerPriced = {
+  price_cents: number | null;
+  currency: string | null;
+  price_usd_cents: number | null;
+};
+
+function currencyCode(currency: string | null): string {
+  return (currency ?? '').trim().toUpperCase();
+}
+
+export function buyerUsdCents(card: BuyerPriced): number | null {
+  if (card.price_cents == null) return null;
+  const code = currencyCode(card.currency);
+  if (code === '' || code === 'USD') return card.price_cents;
+  return card.price_usd_cents;
+}
+
+export function formatBuyerPrice(card: BuyerPriced): string {
+  if (card.price_cents == null) return 'Price on request';
+  const usd = buyerUsdCents(card);
+  if (usd != null) return formatMoney(usd, 'USD');
+  const code = currencyCode(card.currency);
+  if (code === '') return 'Price on request';
+  return formatPrice({ price_cents: card.price_cents, currency: code });
+}
+
+export function buyerNativePrice(card: BuyerPriced): string | null {
+  const code = currencyCode(card.currency);
+  if (code === '' || code === 'USD') return null;
+  if (buyerUsdCents(card) == null) return null;
+  return formatPrice({ price_cents: card.price_cents, currency: code });
+}
+
+type Priced = Pick<DeckCard, 'price_cents' | 'currency' | 'price_usd_cents' | 'sold_at'>;
 
 /**
  * What a list of watches adds up to. Watches priced on request are left out and
  * counted separately, because a total quietly short by one reads as the whole
- * answer. Mixed currencies return no total rather than adding pounds to dollars.
+ * answer.
  *
  * A sold watch is not part of the total either. Its row shows "Sold" where the
  * price used to be, so counting it would leave a sum no visible price explains.
@@ -22,13 +59,14 @@ type Priced = Pick<DeckCard, 'price_cents' | 'currency' | 'sold_at'>;
 export function totalPrice(cards: Priced[]): { total: string | null; onRequest: number } {
   const forSale = cards.filter((card) => card.sold_at == null);
   const priced = forSale.filter((card) => card.price_cents != null);
-  const currencies = new Set(priced.map((card) => card.currency));
   const onRequest = forSale.length - priced.length;
-
-  if (currencies.size !== 1) return { total: null, onRequest };
-
-  const cents = priced.reduce((sum, card) => sum + (card.price_cents ?? 0), 0);
-  return { total: formatPrice({ price_cents: cents, currency: priced[0].currency }), onRequest };
+  let sum = 0;
+  for (const card of priced) {
+    const usd = buyerUsdCents(card);
+    if (usd == null) return { total: null, onRequest };
+    sum += usd;
+  }
+  return { total: formatMoney(sum, 'USD'), onRequest };
 }
 
 type Named = {

@@ -16,7 +16,7 @@ import { matchingListingIds } from './listingMatch';
 import { useNewBatch } from './newListings';
 
 const FACET_COLUMNS =
-  'id, brand, brand_key, model, reference, dealer_id, style, case_material, winding, complications, price_cents, case_size_mm, year' as const;
+  'id, brand, brand_key, model, reference, dealer_id, style, case_material, winding, complications, price_cents, price_usd_cents, currency, case_size_mm, year' as const;
 
 type FacetRow = Pick<
   Listing,
@@ -31,6 +31,8 @@ type FacetRow = Pick<
   | 'winding'
   | 'complications'
   | 'price_cents'
+  | 'price_usd_cents'
+  | 'currency'
   | 'case_size_mm'
   | 'year'
 >;
