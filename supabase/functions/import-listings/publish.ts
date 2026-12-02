@@ -4,6 +4,7 @@ import { ExtractorUnavailable, extractFields } from './extract.ts';
 import { photosFingerprint, refreshGallery, textFingerprint } from './hash.ts';
 import { refinishedDialHold } from './dial.ts';
 import { modernHold } from './modern.ts';
+import { quartzHold, textSaysModern, undatedHold } from './undated.ts';
 import { classifyCatalogueItem, fieldsFromSourceItem } from './nonwatch.ts';
 import { copyPhotos } from './photos.ts';
 import { mapPool } from './pool.ts';
@@ -84,7 +85,7 @@ async function hydrate(row: SourceItemRow): Promise<SourceItem> {
 async function noteHold(
   supabase: SupabaseClient,
   rowId: string,
-  reason: 'modern' | 'refinished_dial',
+  reason: 'modern' | 'refinished_dial' | 'undated',
 ): Promise<'skipped'> {
   const noted = await supabase
     .from('source_items')
@@ -124,8 +125,25 @@ async function publishOne(
     return noteHold(supabase, row.id, 'refinished_dial');
   }
 
-  if (row.listing_id == null && modernHold({ title: item.title })) {
+  if (
+    row.listing_id == null &&
+    (modernHold({ title: item.title }) ||
+      textSaysModern(item.title, item.text) ||
+      quartzHold({ title: item.title, text: item.text, year: storedYear(row.extracted) }))
+  ) {
     return noteHold(supabase, row.id, 'modern');
+  }
+
+  if (
+    row.listing_id == null &&
+    undatedHold({
+      title: item.title,
+      text: item.text,
+      year: storedYear(row.extracted),
+      sourceUrl: item.sourceUrl,
+    })
+  ) {
+    return noteHold(supabase, row.id, 'undated');
   }
 
   if (item.photoUrls.length < MIN_PHOTOS_PER_LISTING) {
@@ -160,6 +178,25 @@ async function publishOne(
       return 'skipped';
     }
     fields = { ...read, ...canonicalBrand(read.brand) };
+  }
+
+  if (
+    row.listing_id == null &&
+    quartzHold({ title: item.title, text: item.text, year: storedYear(fields) })
+  ) {
+    return noteHold(supabase, row.id, 'modern');
+  }
+
+  if (
+    row.listing_id == null &&
+    undatedHold({
+      title: item.title,
+      text: item.text,
+      year: storedYear(fields),
+      sourceUrl: item.sourceUrl,
+    })
+  ) {
+    return noteHold(supabase, row.id, 'undated');
   }
 
   if (
