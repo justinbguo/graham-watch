@@ -211,23 +211,37 @@ async function refreshFxRates() {
     return;
   }
 
-  const saved = await request('/rest/v1/fx_rates?on_conflict=currency', {
-    token: key,
-    method: 'POST',
-    prefer: 'resolution=merge-duplicates',
-    body: parsed.rows,
-  });
+  let saved;
+  try {
+    saved = await request('/rest/v1/fx_rates?on_conflict=currency', {
+      token: key,
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates',
+      body: parsed.rows,
+    });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error(`Exchange rates: could not store ${parsed.date}: ${detail}`);
+    return;
+  }
   if (!saved.ok) {
     const detail = saved.body?.message ?? saved.body?.error ?? JSON.stringify(saved.body);
     console.error(`Exchange rates: could not store ${parsed.date} (${saved.status}): ${detail}`);
     return;
   }
 
-  const recomputed = await request('/rest/v1/rpc/refresh_listing_usd_prices', {
-    token: key,
-    method: 'POST',
-    body: {},
-  });
+  let recomputed;
+  try {
+    recomputed = await request('/rest/v1/rpc/refresh_listing_usd_prices', {
+      token: key,
+      method: 'POST',
+      body: {},
+    });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error(`Exchange rates: could not recompute dollar prices: ${detail}`);
+    return;
+  }
   if (!recomputed.ok) {
     const detail = recomputed.body?.message ?? recomputed.body?.error ?? JSON.stringify(recomputed.body);
     console.error(`Exchange rates: could not recompute dollar prices (${recomputed.status}): ${detail}`);
