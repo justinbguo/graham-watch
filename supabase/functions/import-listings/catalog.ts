@@ -157,6 +157,13 @@ const ADAPTERS: Record<
     slice?: CatalogSlice
   ) => Promise<AdapterRead | null>
 > = {
+  shopware: (url, limit, minPhotos, slice) =>
+    fetchShopwareItems(url, limit, minPhotos, {
+      startPage: slice?.startPage,
+      maxPages: slice?.maxPages,
+      fetchText: slice?.fetchText,
+      pause: slice?.pause,
+    }),
   shopify: (url, limit, minPhotos, slice) =>
     fetchShopifyItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
@@ -182,13 +189,6 @@ const ADAPTERS: Record<
     }),
   wix: (url, limit, minPhotos, slice) =>
     fetchWixItems(url, limit, minPhotos, {
-      startPage: slice?.startPage,
-      maxPages: slice?.maxPages,
-      fetchText: slice?.fetchText,
-      pause: slice?.pause,
-    }),
-  shopware: (url, limit, minPhotos, slice) =>
-    fetchShopwareItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
       maxPages: slice?.maxPages,
       fetchText: slice?.fetchText,

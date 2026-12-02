@@ -357,16 +357,16 @@ Deno.test('a 404 product feed is not Shopify', async () => {
   );
 });
 
-Deno.test('robots.txt is read before the feed, and a disallow is not fetched', async () => {
+Deno.test('robots.txt is read before the feed, and a disallow is not Shopify', async () => {
   const calls: string[] = [];
   const fetchText = async (url: URL): Promise<TextResponse> => {
     calls.push(url.pathname);
     return { status: 200, body: 'User-agent: *\nDisallow: /products.json\n' };
   };
 
-  await assertRejects(
-    () => fetchShopifyItems('https://shop.example', 100, 0, { fetchText, pause: async () => {} }),
-    CatalogueRefused
+  assertEquals(
+    await fetchShopifyItems('https://shop.example', 100, 0, { fetchText, pause: async () => {} }),
+    null,
   );
   assertEquals(calls, ['/robots.txt']);
 });

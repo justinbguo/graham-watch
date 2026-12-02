@@ -1,5 +1,6 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 
+import { adapterItems } from './catalog.ts';
 import listingHtml from './fixtures/shopware/listing.html' with { type: 'text' };
 import productHtml from './fixtures/shopware/product.html' with { type: 'text' };
 import robotsTxt from './fixtures/shopware/robots.txt' with { type: 'text' };
@@ -236,4 +237,34 @@ Deno.test('another host is not Shopware and is not fetched', async () => {
   });
   assertEquals(read, null);
   assertEquals(called, 0);
+});
+
+Deno.test('Disallow /*? does not 502 before Shopware reads the catalogue', async () => {
+  const calls: string[] = [];
+  const read = await adapterItems(ORIGIN, 10, 1, {
+    maxPages: 1,
+    pause,
+    fetchText: (url) => {
+      calls.push(`${url.pathname}${url.search}`);
+      if (url.pathname === '/robots.txt') return Promise.resolve(respond(robotsTxt));
+      if (url.pathname === '/Herrenuhren/') {
+        return Promise.resolve(respond(`
+          <a data-page="1"></a>
+          <div data-product-information="{&quot;id&quot;:&quot;1&quot;,&quot;name&quot;:&quot;Certina&quot;}">
+            <a href="${LIVE}" title="Certina Herrenuhr ca. 1967"></a>
+          </div>
+        `));
+      }
+      if (url.pathname === '/Damenuhren/') return Promise.resolve(respond('<a data-page="1"></a>'));
+      if (url.pathname === '/products.json') {
+        return Promise.resolve(respond('not json', 200));
+      }
+      if (url.toString() === LIVE) return Promise.resolve(respond(productHtml));
+      return Promise.resolve(null);
+    },
+  });
+  assertEquals(read?.provider, 'shopware');
+  assertEquals(read?.items.map((item) => item.externalId), ['shopware:16707']);
+  assertEquals(read?.items[0]?.currency, 'EUR');
+  assertEquals(calls.some((call) => call.startsWith('/products.json')), false);
 });
