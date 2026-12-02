@@ -404,6 +404,39 @@ Deno.test('a crawl-delay that does not fit the read is a refusal, and one that f
   assertEquals(calls, ['/robots.txt']);
 });
 
+Deno.test('a USD product feed is stored as USD when meta.json says JPY', async () => {
+  const calls: string[] = [];
+  const fetchText = async (url: URL): Promise<TextResponse> => {
+    calls.push(`${url.pathname}${url.search}`);
+    if (url.pathname === '/robots.txt') return { status: 200, body: 'User-agent: *\nAllow: /\n' };
+    if (url.pathname === '/meta.json') {
+      return {
+        status: 200,
+        body: JSON.stringify({ currency: 'JPY', country: 'JP', name: 'Shop' }),
+      };
+    }
+    if (url.pathname === '/cart.js') {
+      return { status: 200, body: JSON.stringify({ currency: 'USD' }) };
+    }
+    return {
+      status: 200,
+      body: JSON.stringify({
+        products: [product({ variants: [{ available: true, price: '3765.00', sku: '1' }] })],
+      }),
+    };
+  };
+
+  const read = await fetchShopifyItems('https://shop.example', 10, 0, {
+    fetchText,
+    pause: async () => {},
+    pageSize: 1,
+  });
+
+  assertEquals(read?.items[0]?.currency, 'USD');
+  assertEquals(read?.items[0]?.priceCents, 376_500);
+  assertEquals(calls.some((call) => call.includes('/products.json') && call.includes('country=JP')), true);
+});
+
 Deno.test('a crawl-delay raises the pause, and one meta failure is retried', async () => {
   const fixture = shop([[watch(1, { vendor: "Danny's Vintage Watches", title: '1989 Rolex Datejust' })]], {
     robots: 'User-agent: *\nAllow: /\nCrawl-delay: 2\n',

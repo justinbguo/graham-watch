@@ -59,9 +59,10 @@ function client(queue: Array<Record<string, unknown>>) {
 
 async function row(
   title: string,
-  fields: { listingId: string | null; year: number | null; text?: string }
+  fields: { listingId: string | null; year: number | null; text?: string; sourceUrl?: string }
 ) {
   const raw = watch(title, fields.text);
+  if (fields.sourceUrl) raw.sourceUrl = fields.sourceUrl;
   return {
     id: 'source-1',
     provider: 'shopify',
@@ -182,6 +183,105 @@ Deno.test('a refresh of an existing refinished listing does not hold it', async 
   assertEquals(result.published, 1);
   assertEquals(result.skipped, 0);
   assertEquals(db.applies.length, 1);
+  assertEquals(db.updates.some((update) => update.patch.hold_reason != null), false);
+});
+
+Deno.test('a new undated catalogue row is held and no listing is created', async () => {
+  const titles = [
+    'Frank Muller TransAmerica',
+    'Cartier Tank Solo',
+    'Cartier Ballon Bleu',
+    'Longines Lindbergh GMT',
+    'Chopard Mille Miglia',
+    'Zenith De Luca',
+    'Bulgari cuff',
+    'Notebook 3-pack',
+    'Breguet Classique',
+    'Dunhill Centenary',
+    'HMT Shakti',
+    'Jorg Hysek V-King',
+    'Longines Regatta',
+    'Mercedes-Benz CLK',
+    'Sinn',
+  ];
+  for (const title of titles) {
+    const db = client([await row(title, { listingId: null, year: null })]);
+    const result = await publishBatch(db as never, db as never, 'dealer-1', 2);
+    assertEquals(result.published, 0, title);
+    assertEquals(result.skipped, 1, title);
+    assertEquals(db.applies, [], title);
+    assertEquals(
+      db.updates.some((update) => update.patch.hold_reason === 'undated' && update.patch.publish === false),
+      true,
+      title,
+    );
+  }
+});
+
+Deno.test('undated vintage evidence still publishes', async () => {
+  const titles = [
+    'Omega Speedmaster 1960s',
+    "Wittnauer Tank 70's",
+    'Patek Philippe Calatrava circa 1970',
+    'Heuer Carrera NOS',
+    'Rolex Submariner ref. 5513',
+    'Omega Speedmaster 145.012',
+  ];
+  for (const title of titles) {
+    const db = client([await row(title, { listingId: null, year: null })]);
+    const result = await publishBatch(db as never, db as never, 'dealer-1', 2);
+    assertEquals(result.published, 1, title);
+    assertEquals(db.applies.length, 1, title);
+    assertEquals(db.updates.some((update) => update.patch.hold_reason != null), false, title);
+  }
+});
+
+Deno.test('an all-vintage dealer host publishes an undated title', async () => {
+  const db = client([
+    await row('Submariner', {
+      listingId: null,
+      year: null,
+      sourceUrl: 'https://vintage.example/products/submariner',
+    }),
+  ]);
+  const result = await publishBatch(db as never, db as never, 'dealer-1', 2);
+  assertEquals(result.published, 1);
+  assertEquals(db.applies.length, 1);
+  assertEquals(db.updates.some((update) => update.patch.hold_reason != null), false);
+});
+
+Deno.test('quartz with an unknown year or a year of 1980 or later is held', async () => {
+  const unknown = client([
+    await row('Omega Speedmaster', { listingId: null, year: null, text: 'Stainless steel quartz.' }),
+  ]);
+  const later = client([
+    await row('Omega Speedmaster', { listingId: null, year: 1986, text: 'Quartz movement.' }),
+  ]);
+  assertEquals((await publishBatch(unknown as never, unknown as never, 'dealer-1', 2)).skipped, 1);
+  assertEquals(
+    unknown.updates.some((update) => update.patch.hold_reason === 'modern' && update.patch.publish === false),
+    true,
+  );
+  assertEquals((await publishBatch(later as never, later as never, 'dealer-1', 2)).skipped, 1);
+  assertEquals(
+    later.updates.some((update) => update.patch.hold_reason === 'modern' && update.patch.publish === false),
+    true,
+  );
+});
+
+Deno.test('a quartz watch from before 1980 still publishes', async () => {
+  const db = client([
+    await row('Omega Speedmaster', { listingId: null, year: 1974, text: 'Beta 21 quartz.' }),
+  ]);
+  const result = await publishBatch(db as never, db as never, 'dealer-1', 2);
+  assertEquals(result.published, 1);
+  assertEquals(db.updates.some((update) => update.patch.hold_reason != null), false);
+});
+
+Deno.test('a refresh of an undated title does not hold an existing listing', async () => {
+  const db = client([await row('Cartier Tank Solo', { listingId: 'listing-1', year: null })]);
+  const result = await publishBatch(db as never, db as never, 'dealer-1', 2);
+  assertEquals(result.published, 1);
   assertEquals(db.updates.some((update) => update.patch.hold_reason != null), false);
 });
 
