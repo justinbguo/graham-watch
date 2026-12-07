@@ -59,7 +59,13 @@ function client(queue: Array<Record<string, unknown>>) {
 
 async function row(
   title: string,
-  fields: { listingId: string | null; year: number | null; text?: string; sourceUrl?: string }
+  fields: {
+    listingId: string | null;
+    year: number | null;
+    text?: string;
+    sourceUrl?: string;
+    caseSizeMm?: number | null;
+  }
 ) {
   const raw = watch(title, fields.text);
   if (fields.sourceUrl) raw.sourceUrl = fields.sourceUrl;
@@ -74,6 +80,7 @@ async function row(
       brand: 'Omega',
       model: 'Speedmaster',
       year: fields.year,
+      case_size_mm: fields.caseSizeMm ?? null,
       price_cents: raw.priceCents,
       currency: raw.currency,
     },
@@ -283,6 +290,53 @@ Deno.test('a refresh of an undated title does not hold an existing listing', asy
   const result = await publishBatch(db as never, db as never, 'dealer-1', 2);
   assertEquals(result.published, 1);
   assertEquals(db.updates.some((update) => update.patch.hold_reason != null), false);
+});
+
+Deno.test('a new case under 33mm is held and a 33mm case is published', async () => {
+  const held = ['1968 Omega 31mm', '1968 Omega 32.5mm', '1968 Omega 32,5 mm', '1968 Omega 32x40mm'];
+  for (const title of held) {
+    const db = client([await row(title, { listingId: null, year: 1968 })]);
+    const result = await publishBatch(db as never, db as never, 'dealer-1', 2);
+    assertEquals(result.published, 0, title);
+    assertEquals(result.skipped, 1, title);
+    assertEquals(db.applies, [], title);
+    assertEquals(
+      db.updates.some((update) => update.patch.hold_reason === 'under_33mm' && update.patch.publish === false),
+      true,
+      title,
+    );
+  }
+
+  for (const title of ['1968 Omega 33mm', '1968 Omega 34mm']) {
+    const db = client([await row(title, { listingId: null, year: 1968 })]);
+    const result = await publishBatch(db as never, db as never, 'dealer-1', 2);
+    assertEquals(result.published, 1, title);
+    assertEquals(db.applies.length, 1, title);
+    assertEquals(db.updates.some((update) => update.patch.hold_reason != null), false, title);
+  }
+
+  const strapped = client([
+    await row('1968 Omega 34mm', {
+      listingId: null,
+      year: 1968,
+      text: '20mm strap, 18mm lugs, 41mm lug-to-lug',
+    }),
+  ]);
+  assertEquals((await publishBatch(strapped as never, strapped as never, 'dealer-1', 2)).published, 1);
+  assertEquals(strapped.updates.some((update) => update.patch.hold_reason != null), false);
+
+  const extracted = client([
+    await row('1968 Omega Speedmaster', { listingId: null, year: 1968, caseSizeMm: 31 }),
+  ]);
+  assertEquals((await publishBatch(extracted as never, extracted as never, 'dealer-1', 2)).skipped, 1);
+  assertEquals(
+    extracted.updates.some((update) => update.patch.hold_reason === 'under_33mm' && update.patch.publish === false),
+    true,
+  );
+
+  const refresh = client([await row('1968 Omega 31mm', { listingId: 'listing-1', year: 1968 })]);
+  assertEquals((await publishBatch(refresh as never, refresh as never, 'dealer-1', 2)).published, 1);
+  assertEquals(refresh.updates.some((update) => update.patch.hold_reason != null), false);
 });
 
 Deno.test('a new watch with a known year of 2005 is held before a listing exists', async () => {

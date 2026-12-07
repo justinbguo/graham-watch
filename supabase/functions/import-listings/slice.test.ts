@@ -282,6 +282,26 @@ Deno.test('a refresh keeps an undated hold and does not stamp one onto an existi
   assertEquals(db.rows.find((row) => row.external_id === 'shopify:2')?.hold_reason, null);
 });
 
+Deno.test('a refresh keeps an under 33mm hold and does not stamp one onto an existing row', async () => {
+  const db = memory();
+  await syncPage(db, [[watch(1, { title: '1968 Omega 31mm' }), watch(2)]], 1, 10);
+  const small = db.rows.find((row) => row.external_id === 'shopify:1');
+  const other = db.rows.find((row) => row.external_id === 'shopify:2');
+  assertEquals(small?.hold_reason, null);
+  assertEquals(other?.hold_reason, null);
+  if (!small) throw new Error('missing small row');
+  small.hold_reason = 'under_33mm';
+
+  await syncPage(
+    db,
+    [[watch(1, { title: '1968 Omega 31mm' }), watch(2, { title: '1970 Omega Seamaster' })]],
+    1,
+    10,
+  );
+  assertEquals(db.rows.find((row) => row.external_id === 'shopify:1')?.hold_reason, 'under_33mm');
+  assertEquals(db.rows.find((row) => row.external_id === 'shopify:2')?.hold_reason, null);
+});
+
 Deno.test('a refresh keeps a modern hold and does not stamp one onto an existing row', async () => {
   const db = memory();
   await syncPage(db, [[watch(1, { title: 'Tudor Royal 41' }), watch(2)]], 1, 10);
