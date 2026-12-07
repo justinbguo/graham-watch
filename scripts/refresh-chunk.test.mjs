@@ -1,6 +1,18 @@
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 import { config } from './_supabase.mjs';
+
+const migration = readFileSync(
+  new URL('../supabase/migrations/20261207190000_under_33mm_hold.sql', import.meta.url),
+  'utf8',
+);
+const backfill = migration.slice(migration.indexOf('update public.source_items'));
+const backfillStmt = backfill.slice(0, backfill.indexOf(';') + 1);
+if (!backfillStmt.includes("hold_reason = 'under_33mm'") || backfillStmt.includes('sold_at')) {
+  console.error(backfillStmt);
+  process.exit(1);
+}
 
 if (!config().isLocal) {
   console.error(`Refusing to run: ${config().url} is not the local stack.`);
@@ -462,6 +474,128 @@ begin
   end if;
 end;
 $sized$;
+
+do $floor$
+declare
+  shop uuid := '33333333-3333-4333-8333-333333333333';
+  owner uuid := '5eed0000-0000-4000-8000-000000000001';
+  narrow uuid;
+  half uuid;
+  exact uuid;
+  open uuid;
+  hidden uuid;
+  feed uuid[];
+begin
+  insert into public.dealers (id, name, website, permission, created_by)
+  values (shop, 'Floor Proof', 'https://floor-proof.test', 'approved', owner);
+
+  insert into public.listings (
+    dealer_id, imported_by, source_url, brand, currency, status, year, case_size_mm
+  )
+  values
+    (shop, owner, 'https://floor.test/32', 'Omega', 'USD', 'active', 1968, 32),
+    (shop, owner, 'https://floor.test/32.5', 'Omega', 'USD', 'active', 1968, 32.5),
+    (shop, owner, 'https://floor.test/33', 'Omega', 'USD', 'active', 1968, 33),
+    (shop, owner, 'https://floor.test/open', 'Omega', 'USD', 'active', 1968, null),
+    (shop, owner, 'https://floor.test/hidden', 'Omega', 'USD', 'hidden', 1968, 31);
+
+  select id into narrow from public.listings where source_url = 'https://floor.test/32';
+  select id into half from public.listings where source_url = 'https://floor.test/32.5';
+  select id into exact from public.listings where source_url = 'https://floor.test/33';
+  select id into open from public.listings where source_url = 'https://floor.test/open';
+  select id into hidden from public.listings where source_url = 'https://floor.test/hidden';
+
+  insert into public.listing_photos (listing_id, position, source_url)
+  select listing_id, position, 'https://floor.test/' || listing_id || '/' || position || '.jpg'
+  from (
+    select id as listing_id from public.listings where dealer_id = shop and status = 'active'
+  ) as active
+  cross join generate_series(0, 2) as position;
+
+  if public.listing_for_buyer((select l from public.listings l where l.id = narrow)) then
+    raise exception 'listing_for_buyer kept 32mm';
+  end if;
+  if public.listing_for_buyer((select l from public.listings l where l.id = half)) then
+    raise exception 'listing_for_buyer kept 32.5mm';
+  end if;
+  if not public.listing_for_buyer((select l from public.listings l where l.id = exact)) then
+    raise exception 'listing_for_buyer dropped 33mm';
+  end if;
+  if not public.listing_for_buyer((select l from public.listings l where l.id = open)) then
+    raise exception 'listing_for_buyer dropped a null size';
+  end if;
+  if public.listing_on_deck((select l from public.listings l where l.id = narrow)) then
+    raise exception 'listing_on_deck kept 32mm';
+  end if;
+  if public.listing_on_deck((select l from public.listings l where l.id = half)) then
+    raise exception 'listing_on_deck kept 32.5mm';
+  end if;
+  if not public.listing_on_deck((select l from public.listings l where l.id = exact)) then
+    raise exception 'listing_on_deck dropped 33mm';
+  end if;
+  if not public.listing_on_deck((select l from public.listings l where l.id = open)) then
+    raise exception 'listing_on_deck dropped a null size';
+  end if;
+  if public.listing_matches((select l from public.listings l where l.id = narrow), '{"sizes":["small"]}'::jsonb) then
+    raise exception '33-34mm preset matched 32mm';
+  end if;
+  if not public.listing_matches((select l from public.listings l where l.id = exact), '{"sizes":["small"]}'::jsonb) then
+    raise exception '33-34mm preset missed 33mm';
+  end if;
+
+  select coalesce(array_agg((feed.listing).id), '{}')
+    into feed
+  from public.rank_buy_feed(
+    jsonb_build_object('dealers', jsonb_build_array(shop)),
+    20,
+    null,
+    '{}'::jsonb
+  ) as feed;
+
+  if feed @> array[narrow] or feed @> array[half] then
+    raise exception 'rank_buy_feed returned a case under 33mm: %', feed;
+  end if;
+  if not feed @> array[exact] or not feed @> array[open] then
+    raise exception 'rank_buy_feed dropped 33mm or a null size: %', feed;
+  end if;
+
+  insert into public.source_items (
+    dealer_id, provider, external_id, source_url, raw, text_hash, content_hash,
+    available, publish, hold_reason, listing_id, last_seen_at
+  )
+  values
+    (
+      shop, 'shopify', 'floor:narrow', 'https://floor.test/32',
+      jsonb_build_object('title', '1968 Omega 32mm'), 't', 'c',
+      true, false, 'under_33mm', narrow, '2026-12-07T00:00:00Z'
+    ),
+    (
+      shop, 'shopify', 'floor:hidden', 'https://floor.test/hidden',
+      jsonb_build_object('title', '1968 Omega 31mm'), 't', 'c',
+      true, false, null, hidden, '2026-12-07T00:00:00Z'
+    );
+
+  perform public.sync_source_availability(shop, array[]::uuid[], false);
+  if (select sold_at from public.listings where id = narrow) is not null then
+    raise exception 'an under_33mm hold sold the listing';
+  end if;
+
+  update public.source_items as s
+  set hold_reason = 'under_33mm'
+  from public.listings as l
+  where l.id = s.listing_id
+    and l.case_size_mm < 33
+    and l.status = 'hidden'
+    and s.dealer_id = shop;
+
+  if (select hold_reason from public.source_items where listing_id = hidden) is distinct from 'under_33mm' then
+    raise exception 'hidden sub-33mm source was not held';
+  end if;
+  if (select sold_at from public.listings where id = hidden) is not null then
+    raise exception 'holding a hidden sub-33mm listing set sold_at';
+  end if;
+end;
+$floor$;
 
 rollback;
 `;
