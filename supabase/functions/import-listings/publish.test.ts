@@ -339,6 +339,45 @@ Deno.test('a new case under 33mm is held and a 33mm case is published', async ()
   assertEquals(refresh.updates.some((update) => update.patch.hold_reason != null), false);
 });
 
+Deno.test('a caliber millimetre does not hold a case the dealer sized at 33mm or more', async () => {
+  const sized = client([
+    await row('1950s Omega "30mm Caliber" rare 37mm oversize', {
+      listingId: null,
+      year: 1950,
+      text: 'Model: 30mm Caliber\nCase size: 37.5mm',
+    }),
+  ]);
+  assertEquals((await publishBatch(sized as never, sized as never, 'dealer-1', 2)).published, 1);
+  assertEquals(sized.updates.some((update) => update.patch.hold_reason === 'under_33mm'), false);
+
+  const bare = client([
+    await row('1950s Omega "30mm Caliber"', { listingId: null, year: 1950, text: 'Caliber: 30T2' }),
+  ]);
+  assertEquals((await publishBatch(bare as never, bare as never, 'dealer-1', 2)).published, 1);
+  assertEquals(bare.updates.some((update) => update.patch.hold_reason === 'under_33mm'), false);
+
+  const small = client([await row('1968 Omega 30mm', { listingId: null, year: 1968 })]);
+  assertEquals((await publishBatch(small as never, small as never, 'dealer-1', 2)).skipped, 1);
+  assertEquals(
+    small.updates.some((update) => update.patch.hold_reason === 'under_33mm' && update.patch.publish === false),
+    true,
+  );
+});
+
+Deno.test('a rectangular 22x38mm case is held as under 33mm', async () => {
+  for (const text of ['Case size: 22x38mm', 'Case size: 38x22mm']) {
+    const db = client([await row('1940s Omega rectangular', { listingId: null, year: 1940, text })]);
+    const result = await publishBatch(db as never, db as never, 'dealer-1', 2);
+    assertEquals(result.published, 0, text);
+    assertEquals(result.skipped, 1, text);
+    assertEquals(
+      db.updates.some((update) => update.patch.hold_reason === 'under_33mm' && update.patch.publish === false),
+      true,
+      text,
+    );
+  }
+});
+
 Deno.test('a new watch with a known year of 2005 is held before a listing exists', async () => {
   const db = client([
     await row('1969 Omega Speedmaster', {

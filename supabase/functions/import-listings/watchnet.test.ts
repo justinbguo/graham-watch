@@ -1,6 +1,7 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 
 import { adapterItems } from './catalog.ts';
+import { caseWidthMm } from './caseWidth.ts';
 import { refinishedDialHold } from './dial.ts';
 import homeHtml from './fixtures/watchnet/home.html' with { type: 'text' };
 import itemHtml from './fixtures/watchnet/item.html' with { type: 'text' };
@@ -76,6 +77,35 @@ Deno.test('an item page keeps the with-tax yen, the decade, the case size, and t
   );
   assertEquals(refinishedDialHold({ title: product?.title ?? '', text: product?.text ?? '' }), false);
   assertEquals(modernHold({ title: product?.title ?? '', brand: product?.brand, year: product?.year }), false);
+});
+
+Deno.test('a 30mm caliber in the title yields to the case size field', () => {
+  const html = itemHtml
+    .replace(
+      '1940s Longines Cal.12.68z Stainless Steel 35mm Big Calatrava Silver dial (Mint condition)',
+      '1950s Omega "30mm Caliber" rare 37mm oversize case with Honeycomb dial in S.Steel',
+    )
+    .replace('<td>Round</td>', '<td>30mm Caliber</td>')
+    .replace('<td>35mm</td>', '<td>37.5mm</td>');
+  const product = parseWatchnetItem(html, LIVE);
+  assertEquals(product?.text.includes('Case size: 37.5mm'), true);
+  assertEquals(product?.caseSizeMm, 37.5);
+  assertEquals(caseWidthMm(product?.title ?? '', product?.text), 37.5);
+});
+
+Deno.test('a rectangular case size uses the smaller side', () => {
+  const html = itemHtml
+    .replace(
+      '1940s Longines Cal.12.68z Stainless Steel 35mm Big Calatrava Silver dial (Mint condition)',
+      '1940s Omega rectangular steel',
+    )
+    .replace('<td>35mm</td>', '<td>22x38mm</td>');
+  const wide = parseWatchnetItem(html, LIVE);
+  assertEquals(wide?.caseSizeMm, 22);
+  assertEquals(caseWidthMm(wide?.title ?? '', wide?.text), 22);
+  const tall = parseWatchnetItem(html.replace('<td>22x38mm</td>', '<td>38x22mm</td>'), LIVE);
+  assertEquals(tall?.caseSizeMm, 22);
+  assertEquals(caseWidthMm(tall?.title ?? '', tall?.text), 22);
 });
 
 Deno.test('a specific year and a decimal case size are kept', () => {
