@@ -14,6 +14,9 @@ import {
 import { fetchSelectItems } from './select.ts';
 import { fetchShopwareItems } from './shopware.ts';
 import { fetchWatchnetItems } from './watchnet.ts';
+import { fetchBaseItems } from './base.ts';
+import { fetchEccubeItems } from './eccube.ts';
+import { fetchCareseItems } from './carese.ts';
 import { fetchSquarespaceItems } from './squarespace.ts';
 import { fetchWixItems } from './wix.ts';
 import { fetchWooCommerceItems } from './woocommerce.ts';
@@ -177,6 +180,27 @@ const ADAPTERS: Record<
     }),
   watchnet: (url, limit, minPhotos, slice) =>
     fetchWatchnetItems(url, limit, minPhotos, {
+      startPage: slice?.startPage,
+      maxPages: slice?.maxPages,
+      fetchText: slice?.fetchText,
+      pause: slice?.pause,
+    }),
+  base: (url, limit, minPhotos, slice) =>
+    fetchBaseItems(url, limit, minPhotos, {
+      startPage: slice?.startPage,
+      maxPages: slice?.maxPages,
+      fetchText: slice?.fetchText,
+      pause: slice?.pause,
+    }),
+  eccube: (url, limit, minPhotos, slice) =>
+    fetchEccubeItems(url, limit, minPhotos, {
+      startPage: slice?.startPage,
+      maxPages: slice?.maxPages,
+      fetchText: slice?.fetchText,
+      pause: slice?.pause,
+    }),
+  carese: (url, limit, minPhotos, slice) =>
+    fetchCareseItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
       maxPages: slice?.maxPages,
       fetchText: slice?.fetchText,

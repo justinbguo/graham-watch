@@ -119,6 +119,28 @@ function sentenceHolds(sentence: string): boolean {
   return false;
 }
 
+const JA_REFINISH = ['文字盤再生', '再塗装', 'リダン'] as const;
+
+function japaneseRefinished(value: string): boolean {
+  for (const phrase of JA_REFINISH) {
+    let from = 0;
+    while (from < value.length) {
+      const at = value.indexOf(phrase, from);
+      if (at < 0) break;
+      const before = value.slice(Math.max(0, at - 6), at);
+      const after = value.slice(at + phrase.length, at + phrase.length + 12);
+      const negated =
+        before.includes('未') ||
+        before.includes('非') ||
+        /^(?:ではない|していない|しません|無し|なし)/.test(after);
+      if (!negated) return true;
+      from = at + phrase.length;
+    }
+  }
+  return false;
+}
+
 export function refinishedDialHold({ title, text }: { title: string; text: string }): boolean {
+  if (japaneseRefinished(`${title}\n${text}`)) return true;
   return sentences(title).some(sentenceHolds) || sentences(text).some(sentenceHolds);
 }

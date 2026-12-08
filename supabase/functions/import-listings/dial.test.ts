@@ -26,6 +26,9 @@ Deno.test('a dial that was altered is held', () => {
     'Hands and Dial - Original and have been professionaly refinished',
     'Refinished dials run rampant',
     'Most of these watches long ago lost that second name to a service dial',
+    '文字盤はリダン',
+    '文字盤を再塗装',
+    '文字盤再生済み',
   ];
   for (const text of held) {
     assertEquals(refinishedDialHold({ title, text }), true, text);
@@ -47,6 +50,9 @@ Deno.test('an original dial, and work that is not the dial, stays publishable', 
     'square lume plots',
     'Original, Unrestored and Untouched White Dial',
     'It has not been redialed, relumed, or polished',
+    '再塗装ではない',
+    'リダンなし',
+    '文字盤再生していない',
     'We see no evidence of redial work',
     'no signs of redial or refinishing',
     'which was never sent out to be reprinted',

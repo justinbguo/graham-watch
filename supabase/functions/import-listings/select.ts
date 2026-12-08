@@ -141,7 +141,7 @@ function descriptionOf(html: string): string {
 }
 
 function saysQuartz(value: string): boolean {
-  return /クォーツ|\bquartz\b/i.test(value);
+  return /クォーツ|クオーツ|\bquartz\b/i.test(value);
 }
 
 function catalogueText(rows: Map<string, string>, description: string, year: YearRead, quartz: boolean): string {

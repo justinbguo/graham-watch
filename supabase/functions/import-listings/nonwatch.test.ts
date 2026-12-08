@@ -272,6 +272,10 @@ const JUNK: Array<{ reason: HoldReason; fields: CatalogueFields }> = [
   },
   {
     reason: 'not_a_watch',
+    fields: item({ title: 'セイコー 国鉄 懐中時計', text: '手巻き。' }),
+  },
+  {
+    reason: 'not_a_watch',
     fields: item({
       title: 'Vintage Elgin B.W. Raymond Railroad Pocket Watch',
       productType: 'Jewelry & Watches > Watches, Parts & Accessories > Watches > Pocket Watches',
