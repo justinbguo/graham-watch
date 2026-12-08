@@ -27,6 +27,7 @@ Preconditions:
 
 - The drops count is on the Messages tab. A Profile screenshot that finds `Profile, N` means the move regressed.
 - The portrait is the person's picture. A shop row uses the shop's mark. A missing shop logo does not become the portrait.
+- The saved strip on this screen shows each watch's dollar price. A sold watch says `Sold`.
 - Settings does not list Payment & shipping or Backend. Profile does not show `Do you run a shop listed here?`.
 - `seed` sets `onboarded_at`, so Profile renders instead of onboarding.
 - The Drops proof's buyer must be the account in `--as`. `quiet` may also have an unseen count and must not be the screenshot user for the push proof.
