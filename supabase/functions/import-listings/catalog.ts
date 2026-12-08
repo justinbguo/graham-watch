@@ -41,7 +41,9 @@ const MIN_PHOTOS_IN_CATALOG = 1;
 const UPSERT_CHUNK = 100;
 
 function keptCatalogueHold(hold: string | null | undefined): string | null {
-  return hold === 'modern' || hold === 'refinished_dial' || hold === 'undated' ? hold : null;
+  return hold === 'modern' || hold === 'refinished_dial' || hold === 'undated' || hold === 'under_33mm'
+    ? hold
+    : null;
 }
 
 const AVAILABILITY_CHUNK = 200;

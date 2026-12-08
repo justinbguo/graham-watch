@@ -383,7 +383,7 @@ test.before(async () => {
     winding: 'manual',
     complications: [],
     price_cents: 2_000_000,
-    case_size_mm: 25,
+    case_size_mm: 33,
     year: 1949,
     created_at: at(3),
   });
@@ -503,7 +503,7 @@ test.before(async () => {
     winding: 'manual',
     complications: [],
     price_cents: 100_000,
-    case_size_mm: 32,
+    case_size_mm: 33,
     year: 1962,
     created_at: at(11),
   });

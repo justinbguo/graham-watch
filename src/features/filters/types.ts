@@ -18,7 +18,7 @@ export const PRICE_PRESETS: Preset[] = [
 ];
 
 export const SIZE_PRESETS: Preset[] = [
-  { id: 'small', label: 'Under 34mm', min: null, max: 34 },
+  { id: 'small', label: '33–34mm', min: 33, max: 34 },
   { id: 'mid', label: '34–36mm', min: 34, max: 36 },
   { id: 'large', label: '36–39mm', min: 36, max: 39 },
   { id: 'xlarge', label: '39mm+', min: 39, max: null },

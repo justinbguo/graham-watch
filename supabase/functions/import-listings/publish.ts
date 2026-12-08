@@ -1,5 +1,6 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@^2';
 
+import { caseWidthMm } from './caseWidth.ts';
 import { ExtractorUnavailable, extractFields } from './extract.ts';
 import { photosFingerprint, refreshGallery, textFingerprint } from './hash.ts';
 import { refinishedDialHold } from './dial.ts';
@@ -85,7 +86,7 @@ async function hydrate(row: SourceItemRow): Promise<SourceItem> {
 async function noteHold(
   supabase: SupabaseClient,
   rowId: string,
-  reason: 'modern' | 'refinished_dial' | 'undated',
+  reason: 'modern' | 'refinished_dial' | 'undated' | 'under_33mm',
 ): Promise<'skipped'> {
   const noted = await supabase
     .from('source_items')
@@ -103,6 +104,11 @@ function storedYear(fields: SourceItemRow['extracted']): number | null {
 function storedText(fields: SourceItemRow['extracted'], key: 'brand' | 'model'): string | null {
   const value = fields?.[key];
   return typeof value === 'string' ? value : null;
+}
+
+function storedCaseMm(fields: SourceItemRow['extracted']): number | null {
+  const size = fields?.case_size_mm;
+  return typeof size === 'number' && Number.isFinite(size) ? size : null;
 }
 
 async function publishOne(
@@ -209,6 +215,11 @@ async function publishOne(
     })
   ) {
     return noteHold(supabase, row.id, 'modern');
+  }
+
+  const width = caseWidthMm(item.title, item.text) ?? storedCaseMm(fields);
+  if (row.listing_id == null && width != null && width < 33) {
+    return noteHold(supabase, row.id, 'under_33mm');
   }
 
   const read = await supabase
