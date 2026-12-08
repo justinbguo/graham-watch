@@ -1,4 +1,4 @@
-create table public.fx_rates (
+create table if not exists public.fx_rates (
   currency text primary key,
   usd_per_unit numeric not null,
   fetched_on date not null,
@@ -12,9 +12,9 @@ revoke all on table public.fx_rates from public, anon, authenticated;
 grant select, insert, update on table public.fx_rates to service_role;
 
 alter table public.listings
-  add column price_usd_cents bigint;
+  add column if not exists price_usd_cents bigint;
 
-create function public.usd_cents(p_price_cents bigint, p_currency text)
+create or replace function public.usd_cents(p_price_cents bigint, p_currency text)
 returns bigint
 language sql
 stable
@@ -35,7 +35,7 @@ $$;
 revoke all on function public.usd_cents(bigint, text) from public, anon, authenticated;
 grant execute on function public.usd_cents(bigint, text) to service_role;
 
-create function public.listings_price_usd()
+create or replace function public.listings_price_usd()
 returns trigger
 language plpgsql
 security definer
@@ -49,15 +49,17 @@ $$;
 
 revoke all on function public.listings_price_usd() from public, anon, authenticated, service_role;
 
+drop trigger if exists listings_price_usd on public.listings;
 create trigger listings_price_usd
 before insert or update on public.listings
 for each row execute function public.listings_price_usd();
 
 update public.listings
-set price_usd_cents = price_cents
-where currency is null or currency = 'USD';
+set price_cents = price_cents
+where (currency is null or currency = 'USD')
+  and price_usd_cents is distinct from price_cents;
 
-create function public.refresh_listing_usd_prices()
+create or replace function public.refresh_listing_usd_prices()
 returns integer
 language plpgsql
 security definer
@@ -332,7 +334,7 @@ begin
           from jsonb_array_elements_text(spec -> 'sizes') as wanted(id)
           join (
             values
-              ('small'::text, null::numeric, 34::numeric),
+              ('small'::text, 33::numeric, 34::numeric),
               ('mid', 34, 36),
               ('large', 36, 39),
               ('xlarge', 39, null)
