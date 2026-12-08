@@ -1,3 +1,4 @@
+import { caseMeasurementMm } from './caseWidth.ts';
 import { classifyCatalogueItem } from './nonwatch.ts';
 import { assertCrawlDelay, CatalogueRefused, createPacer, policyFromRobotsResponse } from './robots.ts';
 import {
@@ -185,8 +186,7 @@ export function watchnetYear(raw: string | null | undefined): { year: number | n
 }
 
 function caseSizeMm(raw: string | null | undefined): number | null {
-  const match = (raw ?? '').match(/\d+(?:\.\d+)?/);
-  return match ? Number(match[0]) : null;
+  return caseMeasurementMm(raw ?? '');
 }
 
 function gallery(html: string, pageUrl: string): string[] {
