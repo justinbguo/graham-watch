@@ -13,6 +13,7 @@ import {
 } from './source.ts';
 import { fetchSelectItems } from './select.ts';
 import { fetchShopwareItems } from './shopware.ts';
+import { fetchWatchnetItems } from './watchnet.ts';
 import { fetchSquarespaceItems } from './squarespace.ts';
 import { fetchWixItems } from './wix.ts';
 import { fetchWooCommerceItems } from './woocommerce.ts';
@@ -169,6 +170,13 @@ const ADAPTERS: Record<
     }),
   shopware: (url, limit, minPhotos, slice) =>
     fetchShopwareItems(url, limit, minPhotos, {
+      startPage: slice?.startPage,
+      maxPages: slice?.maxPages,
+      fetchText: slice?.fetchText,
+      pause: slice?.pause,
+    }),
+  watchnet: (url, limit, minPhotos, slice) =>
+    fetchWatchnetItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
       maxPages: slice?.maxPages,
       fetchText: slice?.fetchText,

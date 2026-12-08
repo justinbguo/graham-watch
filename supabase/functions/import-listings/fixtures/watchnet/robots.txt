@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /data_files/
+Disallow: /media/
+Disallow: /maintenance.html
