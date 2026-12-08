@@ -4871,6 +4871,21 @@ console.log('\ncatalogue batches');
   }
 }
 
+console.log('\nexchange rates');
+{
+  const read = await api('/rest/v1/fx_rates?select=*', { token: ANON });
+  check('a guest cannot read exchange rates', read.status >= 400, `got ${read.status}`);
+  const write = await api('/rest/v1/fx_rates', {
+    token: ANON,
+    method: 'POST',
+    prefer: 'return=minimal',
+    body: { currency: 'EUR', usd_per_unit: 1.1, fetched_on: '2026-12-01' },
+  });
+  check('a guest cannot write exchange rates', write.status >= 400, `got ${write.status}`);
+  const buyerRead = await api('/rest/v1/fx_rates?select=*', { token: buyer.token });
+  check('a signed-in buyer cannot read exchange rates', buyerRead.status >= 400, `got ${buyerRead.status}`);
+}
+
 console.log('\nbuyer events');
 {
   const reader = await createUser(`events-${stamp}@example.com`);

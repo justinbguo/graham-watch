@@ -1253,3 +1253,81 @@ test('facets follow the same visibility, swipe, and claimed-shop rules as the co
   );
   assert.equal(Number(rowsAfter.find((row) => row.kind === 'brand' && row.value === '').count), 1);
 });
+
+test('price sort and a price filter compare dollars', async () => {
+  const rates = await api('/rest/v1/fx_rates?on_conflict=currency', {
+    token: service,
+    method: 'POST',
+    prefer: 'resolution=merge-duplicates,return=minimal',
+    body: [
+      { currency: 'JPY', usd_per_unit: 0.01, fetched_on: '2026-12-02' },
+      { currency: 'EUR', usd_per_unit: 1.1, fetched_on: '2026-12-02' },
+    ],
+  });
+  assert.ok(rates.status === 201 || rates.status === 200, JSON.stringify(rates.body));
+
+  const shop = await insertDealer({
+    name: `Contract FX ${stamp}`,
+    website: `https://contract-fx-${stamp}.test`,
+    permission: 'approved',
+    created_by: buyer.id,
+  });
+  const at = '2026-12-01T00:00:00.000Z';
+  const yen = await insertListing({
+    dealer_id: shop.id,
+    imported_by: buyer.id,
+    brand: 'Seiko',
+    model: 'FX',
+    currency: 'JPY',
+    price_cents: 20_000_000,
+    year: 1968,
+    created_at: at,
+  });
+  const dollars = await insertListing({
+    dealer_id: shop.id,
+    imported_by: buyer.id,
+    brand: 'Omega',
+    model: 'FX',
+    currency: 'USD',
+    price_cents: 600_000,
+    year: 1968,
+    created_at: at,
+  });
+  const euro = await insertListing({
+    dealer_id: shop.id,
+    imported_by: buyer.id,
+    brand: 'Heuer',
+    model: 'FX',
+    currency: 'EUR',
+    price_cents: 2_000_000,
+    year: 1968,
+    created_at: at,
+  });
+  const unrated = await insertListing({
+    dealer_id: shop.id,
+    imported_by: buyer.id,
+    brand: 'Zenith',
+    model: 'FX',
+    currency: 'CHF',
+    price_cents: 100_000,
+    year: 1968,
+    created_at: at,
+  });
+
+  assert.equal(Number(yen.price_usd_cents), 200_000);
+  assert.equal(Number(dollars.price_usd_cents), 600_000);
+  assert.equal(Number(euro.price_usd_cents), 2_200_000);
+  assert.equal(unrated.price_usd_cents, null);
+
+  const spec = canonicalize({ dealers: [shop.id] }).spec;
+  const ordered = await pageV2(spec, { sort: 'price_asc' });
+  assert.deepEqual(
+    ordered.map((row) => row.listing.id),
+    [yen.id, dollars.id, euro.id, unrated.id],
+  );
+  const under = await pageV2(canonicalize({ dealers: [shop.id], prices: [{ max: 500_000 }] }).spec);
+  assert.deepEqual(under.map((row) => row.listing.id), [yen.id]);
+  assert.equal(matchesListing(asCard(yen), { ...NO_FILTERS, prices: [{ min: null, max: 500_000 }] }), true);
+  assert.equal(matchesListing(asCard(unrated), { ...NO_FILTERS, prices: [{ min: null, max: 500_000 }] }), false);
+  assert.equal(matchesListing(asCard(dollars), { ...NO_FILTERS, prices: [{ min: null, max: 500_000 }] }), false);
+});

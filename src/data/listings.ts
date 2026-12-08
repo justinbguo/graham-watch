@@ -118,6 +118,8 @@ function asRank(card: DeckCard): RankWatch {
     brandKey: card.brand_key ?? brandKey(card.brand),
     style: card.style,
     priceCents: card.price_cents,
+    priceUsdCents: card.price_usd_cents,
+    currency: card.currency,
     createdAtMs: Date.parse(card.created_at),
     dealerId: card.dealer_id,
     photoCount: card.photos.length,
