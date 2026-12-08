@@ -1,0 +1,32 @@
+{
+  "id": 8554970775900,
+  "title": "Bracelet Cuir Lézard Noir",
+  "handle": "bracelet-lezard-noir",
+  "vendor": "Seconde Vintage",
+  "product_type": "Bracelets de montres",
+  "tags": [
+    "18",
+    "cuir",
+    "noir"
+  ],
+  "body_html": "<h3>Pourquoi choisir ce bracelet ?</h3>\n<ul>\n<li>\n<strong>Cuir de lézard authentique</strong> : texture unique pour un style distingué</li>\n<li>\n<strong>Taille universelle 18mm</strong> : compatible avec la plupart des montres vintage</li>\n<li>\n<strong>Boucle ardillon plaqué or</strong> : finition luxueuse et durable</li>\n<li>\n<strong>Couleur noire intemporelle</strong> : s'accorde avec tous les styles de montres</li>\n<li>\n<strong>Confort optimal</strong> : souplesse et résistance pour un port quotidien</li>\n</ul>\n<h3>Caractéristiques techniques</h3>\n<ul>\n<li>Matière : Cuir de lézard véritable</li>\n<li>Largeur d'entrecornes : 18mm</li>\n<li>Couleur : Noir</li>\n<li>Boucle : Ardillon en acier plaqué or</li>\n<li>Poids : 5g</li>\n</ul>\n<p>Chez <strong>Seconde Vintage</strong>, nous sélectionnons avec soin chaque accessoire pour accompagner vos montres d'exception. Ce bracelet est prêt à expédier et donnera une seconde vie à votre montre préférée.</p>",
+  "images": [
+    {
+      "src": "https://cdn.shopify.com/s/files/1/0623/3735/1927/files/25B36BB2-6608-40DE-81F0-A3D70FBAA9BA.jpg?v=1788013871"
+    },
+    {
+      "src": "https://cdn.shopify.com/s/files/1/0623/3735/1927/files/A48FAD93-85EE-4E23-BA57-4E47EFAF9D4E.jpg?v=1788013826"
+    },
+    {
+      "src": "https://cdn.shopify.com/s/files/1/0623/3735/1927/files/3B979D36-8828-4FF0-81CC-CBAA0AE53D0F.jpg?v=1788013836"
+    }
+  ],
+  "variants": [
+    {
+      "id": 47135778931036,
+      "price": "29.99",
+      "available": true,
+      "sku": "92"
+    }
+  ]
+}

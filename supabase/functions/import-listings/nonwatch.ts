@@ -225,7 +225,7 @@ function pocketPath(sourceUrl: string | undefined): boolean {
 
 function watchAnatomy(value: string): boolean {
   const stripped = value.replace(/\bwatch\s+straps?\b/gi, ' ');
-  return /\b(?:dials?|movements?|calib(?:er|re)s?|bezels?|crowns?|crystals?|automatics?|chronographs?|timepieces?|wristwatch(?:es)?|watch(?:es)?)\b/i.test(
+  return /\b(?:dials?|cadrans?|movements?|mouvements?|calib(?:er|re)s?|bezels?|crowns?|crystals?|automatics?|chronographs?|timepieces?|wristwatch(?:es)?|watch(?:es)?|bo[iî]tiers?)\b/i.test(
     stripped,
   );
 }
