@@ -83,9 +83,15 @@ function labeledYear(value: string): number | null {
   return match ? Number(match[1]) : null;
 }
 
+function saysQuartz(value: string): boolean {
+  const movement = value.match(/^Movement:\s*(.+)$/m)?.[1];
+  const target = movement ?? value;
+  return /\bquartz\b/i.test(target) || target.includes('クォーツ') || target.includes('クオーツ');
+}
+
 export function quartzHold(input: AgeInput): boolean {
   const value = blob(input);
-  if (!/\bquartz\b/i.test(value)) return false;
+  if (!saysQuartz(value)) return false;
   const year = typeof input.year === 'number' && Number.isFinite(input.year) ? input.year : labeledYear(value);
   if (year != null) return year >= 1980;
   return !yearBefore1980(value) && !decadeBefore1980(value);

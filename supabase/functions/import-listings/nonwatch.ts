@@ -204,7 +204,7 @@ function strapWordDescribesWatch(title: string): boolean {
 }
 
 function pocketTitle(title: string): boolean {
-  return /\bpocket\s*watch/i.test(title) || /\bpocketwatch/i.test(title);
+  return /\bpocket\s*watch/i.test(title) || /\bpocketwatch/i.test(title) || title.includes('懐中時計');
 }
 
 function pocketPath(sourceUrl: string | undefined): boolean {
