@@ -10,7 +10,7 @@ Buy is the deck. A buyer passes or saves a watch. Wide web opens on one card at 
 - `grid`: wide web opens on the one-at-a-time deck unless `graham.grid-columns` is 2–6. Display or `s` reaches the grid. On the grid the shop name sits on the photograph. The shop icon is there when the shop has a logo. A missing or failed icon leaves the name alone.
 - `grid-columns`: on desktop web the rail has one button, `Display, N per row` (N is 2 through 6) or `Display, one at a time` for the card deck. A press steps the count and wraps. A phone has no column picker. At phone width the view button is `Grid` while cards are showing and `One at a time` while the grid is showing. `verify-rank` clicks those phone-width names.
 - `guest-save`: a guest's save opens the sign-in sheet and the card stays. After sign-in that watch is on the Wishlist. Closing the sheet saves nothing.
-- `filters`: the control is `Filters`. The groups run Price, Era, Case size, Dealer, Brand. Dealer is above Brand. The small Case size preset is `33–34mm` and matches a stored width from 33 through 34. The desktop first-run sheet uses this panel with Dealer omitted.
+- `filters`: the control is `Filters`. The groups run Price, Era, Case size, Dealer, Brand. Dealer is above Brand. Price presets are `Under $5k`, `$5k–15k`, `$15k–50k`, and `$50k+`. They compare `listings.price_usd_cents`. A USD shop price is that amount. The small Case size preset is `33–34mm` and matches a stored width from 33 through 34. The desktop first-run sheet uses this panel with Dealer omitted.
 - `shop-scope`: on desktop web the rail lists shops under the tools. The heading is Dealers. The button is `<shop>, verified`. A press limits the deck to that shop. A second press on that same shop clears the limit. The deck then shows that shop's name, or the word Dealer, and the button `All watches`, on the grid and in card view. The label is never the shop id. While that shop is selected the filter control is `Filters, 1 active`. After the second press it is `Filters` again.
 - `events`: a pass, a save, an undo, an unsave, and a dealer click each flush to `log_buyer_events` immediately. Rank reads those rows. An undo takes the pass back off the score and adds no weight of its own.
 - `feedback`: a link named `Feedback` on the phone header and the desktop rail, and on New as well as Buy. It opens an X message compose. Do not send it. It is not an inquiry. The web sign-in sheet does not include it.
@@ -32,6 +32,7 @@ Preconditions:
 ## Gotchas
 
 - `screenshot /` signs in as the named user, then waits for the line `N watches available`. A web guest sees the sign-in sheet first, so the email door can already be visible.
+- A card shows the dollar price. The listing shows that same amount, and the shop's own price under it when the currency is not USD and a rate exists. A missing rate shows the shop price only.
 - Demo mode (`EXPO_PUBLIC_DEMO=1`) never hits this stack. Do not export the web build with that variable set.
 - A claimed shop is hidden from the dealer's own deck. Test Bench's watches stay visible to `buyer`. Importing a watch does not hide it.
 - A signed-in pass or save is a row in `swipes`, so a later fetch does not return that watch. A guest's pass is not stored, so a new session shows that watch again.
