@@ -23,6 +23,7 @@ export const color = {
   accent: '#17140F',
   onAccent: '#FBF9F5',
   danger: '#9A2B20',
+  saved: '#D93025',
   onBar: 'rgba(255, 255, 255, 0.55)',
   onBarActive: '#FFFFFF',
   badge: '#D93025',
@@ -180,7 +181,6 @@ export const controlText = {
 export const layout = {
   reading: 560,
   feed: 1600,
-  wishlist: 520,
   card: 480,
   desktopColumnShare: 1,
   /** The glyph column on a wide window: one tab wide, plus air either side. */
@@ -198,6 +198,7 @@ export const feed = {
   columnGap: space.md,
   rowGap: space.xl,
   photoAspect: 4 / 5,
+  saveIcon: 24,
 } as const;
 
 export const size = {

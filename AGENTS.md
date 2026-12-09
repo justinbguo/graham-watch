@@ -30,7 +30,7 @@ Expo Router lives in `src/app`. Tabs are in `src/app/(app)/(tabs)/_layout.tsx`.
 Two tabs, left to right on a phone:
 
 - **Buy** (`index`). Every watch on the catalogue under one heading per Pacific day, newest day first: Today, Yesterday, then e.g. Monday, Dec 7. Inside a day, one shop's watches sit together, shops in `dealer_id` order, newest first inside a shop. Nothing ranks it. `src/data/feed.ts` calls `buyer_feed` 48 rows a page, passing the last card's four sort keys as the cursor. The client does not sort. Four cards across at 1024 wide, three at 768, two below. A card shows the whole photo, the maker, the reference (or model), the year, and the price, and opens the dealer's page in a new tab.
-- **Wishlist** (`saved`). A placeholder until device saves land.
+- **Wishlist** (`saved`). The same grid with no day headings, newest save first. Saved ids live on the device (`graham.saved` through `src/lib/secureStorage.ts`), never in the database. A sold or hidden watch drops out because the anon read no longer returns it. The tab badge is the count shown. The heart in a card's top-right corner saves or removes a watch without opening the dealer.
 
 No route signs anyone in, and no route reads a session. The Supabase client is anon only (`src/lib/supabase.ts`). The app opens light, with no theme setting. A path that is not a screen shows `+not-found` ("This page is not on Graham.").
 
@@ -38,7 +38,7 @@ Desktop web puts the tab bar on top (`useIsDesktopWeb`). A wide window that is n
 
 ## Who does what
 
-**Buyer.** Opens the app and scrolls Buy. A card press opens the dealer's page. There is no sign-in, profile, message, or shop page.
+**Buyer.** Opens the app and scrolls Buy. A card press opens the dealer's page. The heart saves a watch to Wishlist on this device. There is no sign-in, profile, message, or shop page.
 
 **Dealer.** Nothing in the app. A shop reaches the catalogue when an operator publishes it (`dealers.permission`).
 

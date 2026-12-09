@@ -3,6 +3,7 @@ import { Tabs } from 'expo-router';
 
 import { BuyTabIcon } from '@/components/BuyTabIcon';
 import { TabBar } from '@/components/TabBar';
+import { useSavedWatches } from '@/data/saved';
 import { useIsDesktopWeb, useIsWide } from '@/lib/layout';
 import { size } from '@/lib/design';
 import { useTheme } from '@/providers/theme';
@@ -11,6 +12,7 @@ export default function TabsLayout() {
   const isDesktopWeb = useIsDesktopWeb();
   const isWide = useIsWide();
   const theme = useTheme();
+  const savedCount = useSavedWatches().watches.length;
 
   return (
     <Tabs
@@ -31,6 +33,7 @@ export default function TabsLayout() {
         name="saved"
         options={{
           title: 'Wishlist',
+          tabBarBadge: savedCount || undefined,
           tabBarIcon: ({ color }) => (
             <MaterialCommunityIcons name="heart-outline" size={size.tabIcon} color={color} />
           ),
