@@ -16,28 +16,22 @@
  * the same filter skips it.
  *
  * After a full run that exits 0, unclaimed guest rows older than 180 days
- * are purged, then the watches it put on the deck are sealed into one
- * catalogue batch for the New tab, then drops go out. A one-shop run does
- * not purge and does not seal.
+ * are purged. A one-shop run does not purge.
  *
- * Exits 0 when every shop finished or was skipped, or the only shop failures
- * are a plain gateway 503 or a statement timeout, and the purge succeeded,
- * the seal succeeded, and the notify-drops call succeeded. The loop still
- * attempts every shop after a failure. A plain gateway 503 is a warning. A
- * statement timeout on one shop is a warning too. Exits 1 when any other
- * shop failed, the request itself failed (missing secret, rejected cron
- * secret, OpenAI key), every shop failed, the purge failed, the seal
- * failed, or notify-drops errored. Nobody to notify is not
- * an error. An empty catalogue, missing photos, or a week with nothing new
- * does not change the exit code.
+ * Exits 0 when every shop finished or was skipped, a plain gateway 503 is the
+ * only shop failure, and the purge succeeded. The loop still attempts every
+ * shop after a failure. A plain gateway 503 is a warning. Exits 1 when any
+ * other shop failed, the request itself
+ * failed (missing secret, rejected cron secret, OpenAI key), every shop
+ * failed, or the purge failed. A statement timeout on one shop is a warning.
+ * An empty catalogue, missing photos, or a week
+ * with nothing new does not change the exit code.
  */
 
-import { randomUUID } from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
 
 import { OPERATOR_HOSTED, parseEnvFile } from './_env.mjs';
 import { config, describeTarget, request, serviceKey } from './_supabase.mjs';
-import { explainTokenGap, interpretDrops, tokenGapLine } from './drops-refresh.mjs';
 import { fetchFrankfurter } from './fx-rates.mjs';
 import {
   healthReport,
@@ -74,7 +68,6 @@ if (!secret) {
 
 const key = serviceKey();
 const { url, anonKey } = config();
-const batchId = randomUUID();
 const dealerId = process.argv.slice(2).find((arg) => !arg.startsWith('-')) ?? null;
 
 if (dealerId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(dealerId)) {
@@ -185,15 +178,10 @@ if (exitCode !== 0) {
   process.exit(exitCode);
 }
 
-// A one-shop run is not the nightly sweep, so it leaves the guest log and the New tab alone.
 if (!dealerId) {
   const purged = await purgeGuests();
   if (!purged) process.exit(1);
 }
-
-const sealed = dealerId ? true : await sealBatch();
-await notifyDrops();
-if (!sealed) process.exit(1);
 
 async function refreshFxRates() {
   let parsed;
@@ -273,108 +261,6 @@ async function purgeGuests() {
   const removed = typeof response.body === 'number' ? response.body : 0;
   console.log(`Guest log: purged ${removed} unclaimed event(s) older than 180 days.`);
   return true;
-}
-
-async function sealBatch() {
-  let response;
-  try {
-    response = await request('/rest/v1/rpc/seal_catalogue_batch', {
-      token: key,
-      method: 'POST',
-      body: { p_batch_id: batchId },
-    });
-  } catch (error) {
-    response = { ok: false, status: 0, body: { message: error instanceof Error ? error.message : String(error) } };
-  }
-
-  const row = Array.isArray(response.body) ? response.body[0] : null;
-  if (!response.ok || !row) {
-    const detail = response.body?.message ?? response.body?.error ?? JSON.stringify(response.body);
-    const line = `New tab: could not seal batch ${batchId} (${response.status}): ${detail}`;
-    console.error(line);
-    annotation('error', 'CatalogueBatch', line);
-    return false;
-  }
-
-  console.log(
-    row.created
-      ? `New tab: ${row.listing_count} watch(es) sealed (batch ${batchId}).`
-      : `New tab: batch ${batchId} was already sealed with ${row.listing_count} watch(es).`
-  );
-  return true;
-}
-
-// The catalogue rows are already written. This still fails the job when the
-// drop call itself fails, so a 404 or a rejected secret is not a green night.
-// A successful call that selected nobody stays green and says why.
-async function notifyDrops() {
-  let status = 0;
-  let parsed = null;
-  try {
-    const response = await fetch(`${url}/functions/v1/notify-drops`, {
-      method: 'POST',
-      headers: {
-        apikey: anonKey,
-        Authorization: `Bearer ${key}`,
-        'Content-Type': 'application/json',
-        'x-graham-cron-secret': secret,
-      },
-      body: '{}',
-      signal: AbortSignal.timeout(60_000),
-    });
-    status = response.status;
-    const text = await response.text();
-    try {
-      parsed = text ? JSON.parse(text) : null;
-    } catch {
-      parsed = text;
-    }
-  } catch (error) {
-    parsed = error instanceof Error ? error.message : 'Drops were not sent.';
-  }
-
-  const outcome = interpretDrops(status, parsed);
-  for (const line of outcome.lines) {
-    if (outcome.fail) console.error(line);
-    else console.log(line);
-  }
-  if (outcome.fail) {
-    annotation('error', 'Drops', outcome.lines[0]);
-    process.exit(1);
-  }
-
-  if (outcome.warn) {
-    const notable =
-      outcome.lines.find((line) => line.startsWith('Skipped:')) ??
-      outcome.lines.find((line) => line.startsWith('Push tokens:')) ??
-      outcome.lines[0];
-    annotation('warning', 'Drops', notable);
-  }
-
-  if (!outcome.needsGap) return;
-  try {
-    await logTokenGap();
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : 'Could not explain the empty drop.';
-    console.error(detail);
-    annotation('warning', 'Drops', detail);
-  }
-}
-
-async function logTokenGap() {
-  const follows = await request('/rest/v1/dealer_follows?select=user_id', { token: key });
-  const tokens = await request('/rest/v1/device_push_tokens?select=user_id', { token: key });
-  if (!follows.ok || !tokens.ok) {
-    const detail = 'Could not explain the empty drop. The follow and token counts were not readable.';
-    console.error(detail);
-    annotation('warning', 'Drops', detail);
-    return;
-  }
-  const followIds = Array.isArray(follows.body) ? follows.body.map((row) => row.user_id) : [];
-  const tokenIds = Array.isArray(tokens.body) ? tokens.body.map((row) => row.user_id) : [];
-  const line = tokenGapLine(explainTokenGap(followIds, tokenIds));
-  console.log(line);
-  annotation('warning', 'Drops', line);
 }
 
 function stepSummary(markdown) {

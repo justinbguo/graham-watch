@@ -64,7 +64,10 @@ function main() {
   if (/^0+$/.test(base)) return;
   let diff = '';
   try {
-    diff = execFileSync('git', ['diff', '-U0', base, 'HEAD'], { encoding: 'utf8' });
+    diff = execFileSync('git', ['diff', '-U0', '--diff-filter=d', base, 'HEAD'], {
+      encoding: 'utf8',
+      maxBuffer: 256 * 1024 * 1024,
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     process.stderr.write(`check:comments could not diff ${base} against HEAD\n${message}\n`);

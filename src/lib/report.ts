@@ -1,7 +1,5 @@
 import { Platform } from 'react-native';
 
-import { isDemo } from './demo';
-
 /**
  * JavaScript crashes, posted to Sentry when a DSN is set.
  *
@@ -36,7 +34,7 @@ function eventId(): string {
 }
 
 export function captureException(error: unknown, extra?: { fatal?: boolean }) {
-  if (!parsed || isDemo) return;
+  if (!parsed) return;
 
   const isError = error instanceof Error;
   const message = (isError ? error.message : String(error ?? 'Unknown error')).slice(0, 2000);
@@ -85,7 +83,7 @@ type GlobalHandler = (error: unknown, isFatal?: boolean) => void;
 
 /** Install once, before the first screen. A missing or unparseable DSN does nothing. */
 export function installErrorReporter() {
-  if (installed || !parsed || isDemo) return;
+  if (installed || !parsed) return;
   installed = true;
 
   const utils = (

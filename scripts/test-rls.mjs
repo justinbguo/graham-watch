@@ -4873,33 +4873,6 @@ console.log('\ndrops');
   );
 }
 
-console.log('\ncatalogue batches');
-{
-  for (const [who, token] of [
-    ['a guest', ANON],
-    ['a signed-in stranger', buyer.token],
-  ]) {
-    const latest = await api('/rest/v1/rpc/latest_catalogue_batch', { token, method: 'POST', body: {} });
-    check(
-      `${who} can read the latest batch`,
-      latest.status === 200 && Array.isArray(latest.body),
-      `got ${latest.status} ${JSON.stringify(latest.body)}`,
-    );
-
-    for (const table of ['catalogue_batches', 'catalogue_batch_listings']) {
-      const read = await api(`/rest/v1/${table}?select=*`, { token });
-      check(`${who} cannot select ${table}`, read.status >= 400, `got ${read.status}`);
-    }
-
-    const seal = await api('/rest/v1/rpc/seal_catalogue_batch', {
-      token,
-      method: 'POST',
-      body: { p_batch_id: crypto.randomUUID() },
-    });
-    check(`${who} cannot seal a batch`, seal.status >= 400, `got ${seal.status}`);
-  }
-}
-
 console.log('\nexchange rates');
 {
   const read = await api('/rest/v1/fx_rates?select=*', { token: ANON });
@@ -5504,20 +5477,10 @@ console.log('\nguest activity');
     }),
   );
 
-  const tasteOf = () => api('/rest/v1/rpc/buyer_taste', { token: buyer.token, method: 'POST', body: {} });
-  const feedOf = () =>
-    api('/rest/v1/rpc/rank_buy_feed', { token: buyer.token, method: 'POST', body: { p_limit: 1 } });
-  const tasteBefore = await tasteOf();
-  const feedBefore = await feedOf();
   const landed = await logGuest(ANON, key, [watchEvent('dealer_click'), watchEvent('pass')]);
-  const tasteAfter = await tasteOf();
-  const feedAfter = await feedOf();
   check(
-    "a guest dealer click and pass leave that account's taste and feed unchanged",
-    landed.status === 200 &&
-      landed.body === 2 &&
-      JSON.stringify(tasteAfter.body) === JSON.stringify(tasteBefore.body) &&
-      JSON.stringify(feedAfter.body) === JSON.stringify(feedBefore.body),
+    'a guest dealer click and pass land as two rows',
+    landed.status === 200 && landed.body === 2,
     `landed ${landed.status} ${JSON.stringify(landed.body)}`,
   );
 
@@ -5907,6 +5870,115 @@ await (async () => {
         await fetch(`${URL}/auth/v1/admin/users/${user.id}`, { method: 'DELETE', headers: admin });
       }
     }
+  }
+})();
+
+console.log('\nbuyer feed');
+await (async () => {
+  const serviceHeaders = {
+    apikey: SERVICE,
+    Authorization: `Bearer ${SERVICE}`,
+    'Content-Type': 'application/json',
+    Prefer: 'return=representation',
+  };
+  const admin = { apikey: SERVICE, Authorization: `Bearer ${SERVICE}` };
+  const createdShops = [];
+  const feedUser = await createUser(`feed-importer-${stamp}@example.com`);
+
+  const insertShop = async (permission) => {
+    const response = await fetch(`${URL}/rest/v1/dealers?select=id`, {
+      method: 'POST',
+      headers: serviceHeaders,
+      body: JSON.stringify({ name: `Feed ${permission} ${stamp}`, website: `https://feed-${permission}-${stamp}-${createdShops.length}.test`, permission, created_by: feedUser.id }),
+    });
+    const body = await response.json();
+    if (!response.ok) throw new Error(`dealer ${response.status} ${JSON.stringify(body)}`);
+    createdShops.push(body[0].id);
+    return body[0].id;
+  };
+
+  const watch = async (dealerId, createdAt, extra = {}) => {
+    const response = await fetch(`${URL}/rest/v1/listings?select=id,dealer_id,created_at,pacific_day`, {
+      method: 'POST',
+      headers: serviceHeaders,
+      body: JSON.stringify({ dealer_id: dealerId, imported_by: feedUser.id, brand: 'Omega', model: 'Seamaster', year: 1970, created_at: createdAt, ...extra }),
+    });
+    const body = await response.json();
+    if (!response.ok) throw new Error(`listing ${response.status} ${JSON.stringify(body)}`);
+    const status = await attachGallery(body[0].id);
+    if (status < 200 || status >= 300) throw new Error(`photos ${status}`);
+    return body[0];
+  };
+
+  const feed = (cursor, limit) => api('/rest/v1/rpc/buyer_feed', { method: 'POST', body: { ...cursor, p_limit: limit } });
+  const cursorOf = (row) => ({ p_after_day: row.day, p_after_dealer: row.dealer_id, p_after_at: row.created_at, p_after_id: row.id });
+  const micros = (at) => BigInt(Date.parse(at)) * 1000n + BigInt((at.match(/\.\d{3}(\d{0,3})/)?.[1] ?? '').padEnd(3, '0'));
+  const tuple = (a, b) =>
+    (a.day > b.day ? -1 : a.day < b.day ? 1 : 0) ||
+    (a.dealer_id < b.dealer_id ? -1 : a.dealer_id > b.dealer_id ? 1 : 0) ||
+    (micros(a.created_at) > micros(b.created_at) ? -1 : micros(a.created_at) < micros(b.created_at) ? 1 : 0) ||
+    (a.id > b.id ? -1 : a.id < b.id ? 1 : 0);
+
+  try {
+    const shops = [await insertShop('approved'), await insertShop('approved')].sort();
+    const pending = await insertShop('pending');
+    const day = '1999-06-15T19:00:00.000Z';
+    const sameInstant = '1999-06-15T18:00:00.000Z';
+    const fixture = [
+      await watch(shops[0], day),
+      await watch(shops[0], sameInstant),
+      await watch(shops[0], sameInstant),
+      await watch(shops[0], '1999-06-15T08:00:00.000Z'),
+      await watch(shops[1], '1999-06-15T20:00:00.000Z'),
+      await watch(shops[1], '1999-06-16T06:30:00.000Z'),
+      await watch(shops[0], '1999-06-14T12:00:00.000Z'),
+      await watch(shops[1], '1999-06-14T13:00:00.000Z'),
+    ];
+    const sold = await watch(shops[0], day, { sold_at: day });
+    const unapproved = await watch(pending, day);
+    check(
+      'pacific_day is the Pacific date of created_at',
+      fixture[5].pacific_day === '1999-06-15' && fixture[3].pacific_day === '1999-06-15',
+      JSON.stringify(fixture.map((row) => row.pacific_day)),
+    );
+
+    const start = { p_after_day: '1999-06-16', p_after_dealer: 'ffffffff-ffff-ffff-ffff-ffffffffffff', p_after_at: day, p_after_id: shops[0] };
+    const whole = await feed(start, 200);
+    const firstPage = await feed({}, 200);
+    check('anon reads the buyer feed', whole.status === 200 && Array.isArray(firstPage.body) && firstPage.body.length > 0, `${whole.status} ${JSON.stringify(whole.body)?.slice(0, 160)}`);
+
+    const ours = new Set(fixture.map((row) => row.id));
+    const leaked = [...(whole.body ?? []), ...(firstPage.body ?? [])].filter((row) => row.id === sold.id || row.id === unapproved.id);
+    check('the feed never shows a sold watch or an unapproved shop', leaked.length === 0, JSON.stringify(leaked));
+
+    const expected = [...fixture].map((row) => ({ ...row, day: row.pacific_day })).sort(tuple).map((row) => row.id);
+    const seen = (whole.body ?? []).filter((row) => ours.has(row.id)).map((row) => row.id);
+    check('the feed orders by day desc, shop, newest, id', JSON.stringify(seen) === JSON.stringify(expected), `${JSON.stringify(seen)} vs ${JSON.stringify(expected)}`);
+
+    const ordered = (firstPage.body ?? []).every((row, index, rows) => index === 0 || tuple(rows[index - 1], row) < 0);
+    check('the live feed is strictly in tuple order', ordered);
+
+    const paged = [];
+    let cursor = start;
+    for (let page = 0; page < 10 && paged.filter((id) => ours.has(id)).length < fixture.length; page += 1) {
+      const result = await feed(cursor, 3);
+      if (!Array.isArray(result.body) || result.body.length === 0) break;
+      paged.push(...result.body.map((row) => row.id));
+      cursor = cursorOf(result.body.at(-1));
+    }
+    const pagedOurs = paged.filter((id) => ours.has(id));
+    check(
+      'pages of three split a shop and still skip and repeat nothing',
+      JSON.stringify(pagedOurs) === JSON.stringify(expected) && new Set(paged).size === paged.length,
+      `${JSON.stringify(pagedOurs)} vs ${JSON.stringify(expected)}`,
+    );
+  } catch (error) {
+    check('the buyer feed fixture seeded', false, error instanceof Error ? error.message : String(error));
+  } finally {
+    for (const id of createdShops) {
+      await fetch(`${URL}/rest/v1/dealers?id=eq.${id}`, { method: 'DELETE', headers: admin });
+    }
+    await fetch(`${URL}/auth/v1/admin/users/${feedUser.id}`, { method: 'DELETE', headers: admin });
   }
 })();
 

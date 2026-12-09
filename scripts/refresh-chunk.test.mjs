@@ -484,7 +484,6 @@ declare
   exact uuid;
   open uuid;
   hidden uuid;
-  feed uuid[];
 begin
   insert into public.dealers (id, name, website, permission, created_by)
   values (shop, 'Floor Proof', 'https://floor-proof.test', 'approved', owner);
@@ -541,22 +540,6 @@ begin
   end if;
   if not public.listing_matches((select l from public.listings l where l.id = exact), '{"sizes":["small"]}'::jsonb) then
     raise exception '33-34mm preset missed 33mm';
-  end if;
-
-  select coalesce(array_agg((feed.listing).id), '{}')
-    into feed
-  from public.rank_buy_feed(
-    jsonb_build_object('dealers', jsonb_build_array(shop)),
-    20,
-    null,
-    '{}'::jsonb
-  ) as feed;
-
-  if feed @> array[narrow] or feed @> array[half] then
-    raise exception 'rank_buy_feed returned a case under 33mm: %', feed;
-  end if;
-  if not feed @> array[exact] or not feed @> array[open] then
-    raise exception 'rank_buy_feed dropped 33mm or a null size: %', feed;
   end if;
 
   insert into public.source_items (

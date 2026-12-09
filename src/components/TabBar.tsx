@@ -28,7 +28,7 @@ import {
   type,
   type Theme,
   type ThemeColors,
-} from '@/lib/theme';
+} from '@/lib/design';
 import { useTheme, useThemedStyles } from '@/providers/theme';
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
@@ -39,8 +39,6 @@ export type Tab = {
   focused: boolean;
   badge?: number;
   accessibilityLabel?: string;
-  /** Save-flight lands on the Wishlist control. */
-  flightTarget?: boolean;
   renderIcon: (color: string) => ReactNode;
   onPress: () => void;
   onLongPress: () => void;
@@ -70,7 +68,6 @@ export function TabBar({ state, descriptors, navigation }: TabBarProps) {
       focused,
       badge: typeof options.tabBarBadge === 'number' ? options.tabBarBadge : undefined,
       accessibilityLabel: options.tabBarAccessibilityLabel,
-      flightTarget: route.name === 'saved',
       renderIcon: (color) => options.tabBarIcon?.({ focused, color, size: size.tabIcon }) ?? null,
       onPress: () => {
         const event = navigation.emit({
