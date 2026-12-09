@@ -78,6 +78,27 @@ async function fetchFeedPage(cursor: Cursor | null): Promise<FeedWatch[]> {
   return (data as Row[]).map(toFeedWatch);
 }
 
+const SAVED_COLUMNS =
+  'id, dealer_id, brand, model, reference, year, price_cents, price_usd_cents, currency, source_url, created_at, day:pacific_day, listing_photos(source_url, storage_path)' as const;
+
+type SavedRow = Omit<Row, 'photo_url' | 'photo_path'> & {
+  listing_photos: { source_url: string; storage_path: string | null }[];
+};
+
+export async function fetchFeedWatches(ids: readonly string[]): Promise<FeedWatch[]> {
+  if (ids.length === 0) return [];
+  const { data, error } = await supabase
+    .from('listings')
+    .select(SAVED_COLUMNS)
+    .in('id', [...ids])
+    .order('position', { referencedTable: 'listing_photos', ascending: true })
+    .limit(1, { referencedTable: 'listing_photos' });
+  if (error) throw error;
+  return (data as SavedRow[]).map(({ listing_photos: [photo], ...row }) =>
+    toFeedWatch({ ...row, photo_url: photo?.source_url ?? null, photo_path: photo?.storage_path ?? null }),
+  );
+}
+
 export function useFeed() {
   return useInfiniteQuery({
     queryKey: ['feed'],

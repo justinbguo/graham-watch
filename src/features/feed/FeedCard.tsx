@@ -8,6 +8,7 @@ import { openExternal } from '@/lib/openExternal';
 import { useThemedStyles } from '@/providers/theme';
 
 import { FeedPhoto } from './FeedPhoto';
+import { SaveHeart } from './SaveHeart';
 
 function webLink(watch: FeedWatch): object {
   if (Platform.OS !== 'web') return {};
@@ -18,15 +19,7 @@ function webLink(watch: FeedWatch): object {
   };
 }
 
-export function FeedCard({
-  watch,
-  width,
-  surface,
-}: {
-  watch: FeedWatch;
-  width: number;
-  surface: GuestSurface;
-}) {
+export function FeedCard({ watch, width, surface }: { watch: FeedWatch; width: number; surface: GuestSurface }) {
   const styles = useThemedStyles(cardStyles);
   const frame = { width, height: width / feed.photoAspect };
   const maker = statedText(watch.brand) ?? '';
@@ -41,32 +34,36 @@ export function FeedCard({
   };
 
   return (
-    <Pressable
-      testID="feed-card"
-      accessibilityRole="link"
-      accessibilityLabel={label}
-      onPress={open}
-      style={{ width }}
-      {...webLink(watch)}>
-      <View style={[styles.frame, frame]}>
-        {photoUri ? <FeedPhoto key={photoUri} uri={photoUri} frame={frame} /> : null}
+    <View style={{ width }}>
+      <Pressable
+        testID="feed-card"
+        accessibilityRole="link"
+        accessibilityLabel={label}
+        onPress={open}
+        {...webLink(watch)}>
+        <View style={[styles.frame, frame]}>
+          {photoUri ? <FeedPhoto key={photoUri} uri={photoUri} frame={frame} /> : null}
+        </View>
+        <Text testID="feed-card-maker" numberOfLines={1} style={styles.maker}>
+          {maker}
+        </Text>
+        <Text testID="feed-card-reference" numberOfLines={1} style={styles.line}>
+          {line}
+        </Text>
+        <Text numberOfLines={1} style={styles.meta}>
+          {watch.year != null ? (
+            <>
+              <Text testID="feed-card-year">{watch.year}</Text>
+              {' · '}
+            </>
+          ) : null}
+          <Text testID="feed-card-price">{price}</Text>
+        </Text>
+      </Pressable>
+      <View style={styles.save}>
+        <SaveHeart id={watch.id} />
       </View>
-      <Text testID="feed-card-maker" numberOfLines={1} style={styles.maker}>
-        {maker}
-      </Text>
-      <Text testID="feed-card-reference" numberOfLines={1} style={styles.line}>
-        {line}
-      </Text>
-      <Text numberOfLines={1} style={styles.meta}>
-        {watch.year != null ? (
-          <>
-            <Text testID="feed-card-year">{watch.year}</Text>
-            {' · '}
-          </>
-        ) : null}
-        <Text testID="feed-card-price">{price}</Text>
-      </Text>
-    </Pressable>
+    </View>
   );
 }
 
@@ -75,6 +72,11 @@ const cardStyles = (theme: Theme) => ({
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
     backgroundColor: theme.color.surface,
+  },
+  save: {
+    position: 'absolute' as const,
+    top: 0,
+    right: 0,
   },
   maker: {
     ...type.labelStrong,
