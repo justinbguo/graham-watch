@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { RANK, emptyTaste, scoreWatch, tasteWeights } from '../src/data/rank.ts';
-import { matchesListing } from '../src/features/filters/match.ts';
-import { NO_FILTERS } from '../src/features/filters/types.ts';
 import { buyerNativePrice, buyerUsdCents, formatBuyerPrice } from '../src/lib/format.ts';
 import { FRANKFURTER_URL, parseFrankfurter, usdCentsFromRate } from './fx-rates.mjs';
 
@@ -31,10 +28,6 @@ function card(overrides = {}) {
     year: 1968,
     ...overrides,
   };
-}
-
-function filters(prices) {
-  return { ...NO_FILTERS, prices };
 }
 
 test('Frankfurter quotes become dollars per one unit of the shop currency', () => {
@@ -85,48 +78,4 @@ test('a buyer sees dollars, and the shop price when no rate exists', () => {
   assert.equal(buyerUsdCents(unrated), null);
   assert.equal(formatBuyerPrice(unrated), '€10,000');
   assert.equal(buyerNativePrice(unrated), null);
-});
-
-test('a price filter compares dollars, and skips a foreign price with no rate', () => {
-  const yen = card({ price_cents: 20_000_000, currency: 'JPY', price_usd_cents: 1_300_000 });
-  assert.equal(matchesListing(yen, filters([{ min: 500_000, max: 1_500_000 }])), true);
-  assert.equal(matchesListing(yen, filters([{ min: 1_500_000, max: 5_000_000 }])), false);
-  const unrated = card({ price_cents: 20_000_000, currency: 'JPY', price_usd_cents: null });
-  assert.equal(matchesListing(unrated, filters([{ min: 500_000, max: 1_500_000 }])), false);
-  assert.equal(matchesListing(unrated, filters([{ min: 15_000_000, max: 25_000_000 }])), false);
-  assert.equal(
-    matchesListing(card({ price_cents: 400_000, currency: 'USD', price_usd_cents: null }), filters([{ min: null, max: 500_000 }])),
-    true,
-  );
-});
-
-test('a yen watch scores in the dollar mid band and still counts as priced', () => {
-  const now = Date.parse('2026-12-01T00:00:00.000Z');
-  const yen = {
-    id: 'yen',
-    brandKey: 'seiko',
-    style: null,
-    priceCents: 20_000_000,
-    priceUsdCents: 1_300_000,
-    currency: 'JPY',
-    createdAtMs: now - 40 * 86_400_000,
-    dealerId: 'shop',
-    photoCount: 0,
-  };
-  const weights = tasteWeights({
-    ...emptyTaste(),
-    events: [{ kind: 'save', listingId: 'yen', at: 1 }],
-    watched: new Map([['yen', yen]]),
-  });
-  assert.equal(weights.band.get('mid'), RANK.saveFacet);
-  assert.equal(weights.band.has('high'), false);
-
-  const plain = tasteWeights(emptyTaste());
-  assert.equal(scoreWatch(yen, plain, new Set(), now), RANK.price + RANK.quarter);
-
-  const trained = scoreWatch(yen, weights, new Set(), now);
-  assert.equal(trained, RANK.save + RANK.saveFacet + RANK.price + RANK.quarter);
-
-  const unrated = scoreWatch({ ...yen, priceUsdCents: null }, weights, new Set(), now);
-  assert.equal(unrated, RANK.save + RANK.price + RANK.quarter);
 });

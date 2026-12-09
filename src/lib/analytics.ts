@@ -1,6 +1,5 @@
 import { Platform } from 'react-native';
 
-import { isDemo } from './demo';
 import { secureStorage } from './secureStorage';
 
 /**
@@ -21,7 +20,6 @@ const ANON_KEY = 'graham.analytics.id';
 type Properties = Record<string, string | number | boolean>;
 
 let anonId: string | null = null;
-let signedInId: string | null = null;
 let loading: Promise<void> | null = null;
 
 function randomId(): string {
@@ -70,31 +68,11 @@ async function send(event: string, properties: Properties | undefined, distinctI
   });
 }
 
-/** Tie later events to the signed-in account, including ones sent before sign-in. */
-export function identify(userId: string) {
-  if (!KEY || isDemo || signedInId === userId) return;
-  signedInId = userId;
-  void (async () => {
-    await ready();
-    // Wait for the stored anon id. Reading it before ready() resolves aliases
-    // nothing, and the pre-signup events stay detached from the account.
-    if (anonId && anonId !== userId) {
-      await send('$identify', { $anon_distinct_id: anonId }, userId).catch(() => undefined);
-    }
-  })();
-}
-
-/** Call on sign-out so the next person on this phone is not the previous account. */
-export function resetIdentity() {
-  signedInId = null;
-}
-
 export function track(event: string, properties?: Properties) {
-  if (!KEY || isDemo) return;
+  if (!KEY) return;
   void (async () => {
     await ready();
-    const distinctId = signedInId ?? anonId;
-    if (!distinctId) return;
-    await send(event, properties, distinctId).catch(() => undefined);
+    if (!anonId) return;
+    await send(event, properties, anonId).catch(() => undefined);
   })();
 }

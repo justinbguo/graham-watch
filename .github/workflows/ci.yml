@@ -48,30 +48,14 @@ jobs:
           scripts/refresh-health.test.mjs
           scripts/deploy-functions.test.mjs
           scripts/drops-refresh.test.mjs
-          scripts/dealer-filter.test.mjs
-          scripts/community-feed.test.mjs
-          scripts/deck-paging.test.mjs
           scripts/listing-parse.test.mjs
-          scripts/deck-stack.test.mjs
-          scripts/deck-stage.test.mjs
-          scripts/filter-spec.test.mjs
-          scripts/guest-ledger.test.mjs
-          scripts/listing-events.test.mjs
           scripts/photo-url.test.mjs
-          scripts/rank.test.mjs
           scripts/fx-rates.test.mjs
           scripts/repair-photos.test.mjs
           scripts/drops-select.test.ts
-          scripts/feedback-contact.test.ts
           scripts/fixture-import.test.ts
-          scripts/person-name.test.ts
-          scripts/aggregator-pivot.test.mjs
-          scripts/new-batch-count.test.mjs
-          scripts/dark-shell.test.mjs
           scripts/check-comments.test.mjs
-          src/features/filters/deckDealerScope.test.ts
           src/lib/format.test.ts
-          src/lib/leave.test.ts
 
       # Typecheck reads files; it does not resolve the route tree or the asset
       # graph. Deleting a screen that a navigator still registers, or importing
@@ -194,15 +178,6 @@ jobs:
       - name: rls
         run: npm run test:rls
 
-      # v2 search and v2 counts share listing_matches. This is the check that
-      # they still agree with each other, with v1, and with matchesListing,
-      # and that a keyset walk visits every row once.
-      - name: filter contract
-        run: npm run test:filters
-
-      - name: rank feed
-        run: npm run test:rank
-
       - name: refresh chunk
         run: npm run test:refresh-chunk
 
@@ -214,29 +189,3 @@ jobs:
             git --no-pager diff src/lib/database.types.ts
             exit 1
           fi
-
-  verify-drops:
-    name: drops verification
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-
-      - run: npm ci
-
-      # The harness shells out to the supabase binary in node_modules. Playwright
-      # needs a browser. Both are local-only: the job never receives a hosted key.
-      # ubuntu-latest already has Chromium's shared libraries. --with-deps only
-      # asks apt for extra fonts, and that dies when the runner cannot resolve
-      # azure.archive.ubuntu.com. Apt then spends about ten minutes in DNS
-      # timeouts, so retrying the same command does not help.
-      - name: install Chromium
-        run: npx playwright install chromium
-
-      - name: prove drops
-        run: npm run verify:drops

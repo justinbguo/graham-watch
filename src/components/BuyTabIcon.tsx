@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import type { ColorValue } from 'react-native';
 
-import { size } from '@/lib/theme';
+import { size } from '@/lib/design';
 
 const MARK = require('../../assets/watch.svg');
 /** Heavier stroke when this tab is on — MCI outlines read thicker at full white. */
