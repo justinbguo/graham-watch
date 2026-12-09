@@ -189,3 +189,35 @@ jobs:
             git --no-pager diff src/lib/database.types.ts
             exit 1
           fi
+
+  verify-feed:
+    name: feed verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      # --with-deps asks apt for fonts and stalls about ten minutes when the runner cannot resolve azure.archive.ubuntu.com.
+      - name: install Chromium
+        run: npx playwright install chromium
+
+      - name: start
+        run: node .cursor/skills/verify-graham/control-graham.mjs up
+
+      - name: prove the feed
+        run: npm run verify:feed
+
+      - name: upload verdict and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: feed-verification
+          path: artifacts/verify-graham/feed/
+          if-no-files-found: warn

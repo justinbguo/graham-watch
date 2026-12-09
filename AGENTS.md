@@ -83,7 +83,7 @@ Code is `supabase/functions`. `verify_jwt` stays on for every function except `o
 
 | Workflow | When | Jobs |
 | --- | --- | --- |
-| `CI` (`.github/workflows/ci.yml`) | Push to `main`, and every pull request | `app` (`check:comments`, typecheck, web export, planner tests), `operator ui`, `edge functions` (`deno check` on all seven, then `deno test`), `database` (migrations, `test:rls`, `test:refresh-chunk`, generated types) |
+| `CI` (`.github/workflows/ci.yml`) | Push to `main`, and every pull request | `app` (`check:comments`, typecheck, web export, planner tests), `operator ui`, `edge functions` (`deno check` on all seven, then `deno test`), `database` (migrations, `test:rls`, `test:refresh-chunk`, generated types), `feed verification` (`up`, then `npm run verify:feed`) |
 | `Catalogue refresh` | Cron `0 6 * * *`, and manual | `npm run refresh` against hosted |
 | `Deploy edge functions` | Push to `main` that touches `supabase/functions/**`, `supabase/config.toml`, `scripts/deploy-functions.mjs`, or the workflow file. Manual deploys every function. | Ships every function when any function source, a shared folder, config, the deploy script, or the workflow changes. A test-only change ships nothing. Does not apply migrations. |
 
@@ -109,7 +109,7 @@ GitHub Actions secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_URL`, `SUPABASE_ANON_
 
 ## Verification
 
-`.cursor/skills/verify-graham/control-graham.mjs` drives the local stack. One local stack, project id `graham-watch`, API `http://127.0.0.1:54321`, web `http://127.0.0.1:8091`. Read `.cursor/skills/verify-graham/SKILL.md` and `features/README.md` before driving a feature. The hosted project is out of bounds for that harness.
+`npm run verify:feed` proves Buy and Wishlist on one local stack (project id `graham-watch`, API `http://127.0.0.1:54321`), after `node .cursor/skills/verify-graham/control-graham.mjs up`. It seeds a 30-day catalogue and checks, signed out at 1440×900, 1280×720, and 390×844, that the first paint is one Pacific-day grid in shop order, each card shows the whole photo and opens the dealer page, nothing offers sign-in, and two saves are the Wishlist, newest first. The `feed verification` CI job runs it and uploads the verdict and screenshots. The harness refuses the hosted project. Its commands are in `.cursor/skills/verify-graham/SKILL.md`.
 
 ## Comments and docs
 
