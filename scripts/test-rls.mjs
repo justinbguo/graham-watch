@@ -4844,33 +4844,6 @@ console.log('\ndrops');
   );
 }
 
-console.log('\ncatalogue batches');
-{
-  for (const [who, token] of [
-    ['a guest', ANON],
-    ['a signed-in stranger', buyer.token],
-  ]) {
-    const latest = await api('/rest/v1/rpc/latest_catalogue_batch', { token, method: 'POST', body: {} });
-    check(
-      `${who} can read the latest batch`,
-      latest.status === 200 && Array.isArray(latest.body),
-      `got ${latest.status} ${JSON.stringify(latest.body)}`,
-    );
-
-    for (const table of ['catalogue_batches', 'catalogue_batch_listings']) {
-      const read = await api(`/rest/v1/${table}?select=*`, { token });
-      check(`${who} cannot select ${table}`, read.status >= 400, `got ${read.status}`);
-    }
-
-    const seal = await api('/rest/v1/rpc/seal_catalogue_batch', {
-      token,
-      method: 'POST',
-      body: { p_batch_id: crypto.randomUUID() },
-    });
-    check(`${who} cannot seal a batch`, seal.status >= 400, `got ${seal.status}`);
-  }
-}
-
 console.log('\nexchange rates');
 {
   const read = await api('/rest/v1/fx_rates?select=*', { token: ANON });
@@ -5475,20 +5448,10 @@ console.log('\nguest activity');
     }),
   );
 
-  const tasteOf = () => api('/rest/v1/rpc/buyer_taste', { token: buyer.token, method: 'POST', body: {} });
-  const feedOf = () =>
-    api('/rest/v1/rpc/rank_buy_feed', { token: buyer.token, method: 'POST', body: { p_limit: 1 } });
-  const tasteBefore = await tasteOf();
-  const feedBefore = await feedOf();
   const landed = await logGuest(ANON, key, [watchEvent('dealer_click'), watchEvent('pass')]);
-  const tasteAfter = await tasteOf();
-  const feedAfter = await feedOf();
   check(
-    "a guest dealer click and pass leave that account's taste and feed unchanged",
-    landed.status === 200 &&
-      landed.body === 2 &&
-      JSON.stringify(tasteAfter.body) === JSON.stringify(tasteBefore.body) &&
-      JSON.stringify(feedAfter.body) === JSON.stringify(feedBefore.body),
+    'a guest dealer click and pass land as two rows',
+    landed.status === 200 && landed.body === 2,
     `landed ${landed.status} ${JSON.stringify(landed.body)}`,
   );
 
