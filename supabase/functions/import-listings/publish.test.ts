@@ -2,7 +2,7 @@ import { assertEquals } from 'jsr:@std/assert@1';
 
 import { setOpenAIClientForTests } from './extract.ts';
 import { photosFingerprint, textFingerprint } from './hash.ts';
-import { publishBatch } from './publish.ts';
+import { publishBatch, queuePublish } from './publish.ts';
 import type { SourceItem } from './source.ts';
 
 function watch(title: string, text = 'A wristwatch.'): SourceItem {
@@ -391,4 +391,49 @@ Deno.test('a new watch with a known year of 2005 is held before a listing exists
   assertEquals(result.published, 0);
   assertEquals(db.applies, []);
   assertEquals(db.updates.some((update) => update.patch.hold_reason === 'modern'), true);
+});
+
+Deno.test('queuePublish writes a shop in id lists of at most 100', async () => {
+  const ids = Array.from({ length: 250 }, (_, index) => `id-${index}`);
+  const written: string[][] = [];
+  const supabase = {
+    from(table: string) {
+      if (table !== 'source_items') throw new Error(table);
+      const chain = {
+        select() {
+          return chain;
+        },
+        eq() {
+          return chain;
+        },
+        is() {
+          return chain;
+        },
+        order() {
+          return chain;
+        },
+        range(from: number, to: number) {
+          return Promise.resolve({
+            data: ids.slice(from, to + 1).map((id) => ({ id })),
+            error: null,
+          });
+        },
+        update() {
+          return chain;
+        },
+        in(_column: string, values: string[]) {
+          written.push(values);
+          return Promise.resolve({ error: null });
+        },
+      };
+      return chain;
+    },
+  };
+
+  await queuePublish(supabase as never, 'dealer-1');
+  const flat = written.flat();
+  assertEquals(flat.length, ids.length);
+  assertEquals(new Set(flat).size, ids.length);
+  assertEquals(written.every((chunk) => chunk.length <= 100), true);
+  assertEquals(written.length > 1, true);
 });
