@@ -179,7 +179,7 @@ export const controlText = {
  */
 export const layout = {
   reading: 560,
-  feed: 1280,
+  feed: 1600,
   wishlist: 520,
   card: 480,
   desktopColumnShare: 1,
