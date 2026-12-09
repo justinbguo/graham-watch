@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
 import { feedPhotoUrl, type FeedWatch } from '@/data/feed';
@@ -8,7 +9,10 @@ import { openExternal } from '@/lib/openExternal';
 import { useThemedStyles } from '@/providers/theme';
 
 import { FeedPhoto } from './FeedPhoto';
+import { photoLayout } from './rows';
 import { SaveHeart } from './SaveHeart';
+
+const measuredAspects = new Map<string, number>();
 
 function webLink(watch: FeedWatch): object {
   if (Platform.OS !== 'web') return {};
@@ -21,12 +25,19 @@ function webLink(watch: FeedWatch): object {
 
 export function FeedCard({ watch, width, surface }: { watch: FeedWatch; width: number; surface: GuestSurface }) {
   const styles = useThemedStyles(cardStyles);
-  const frame = { width, height: width / feed.photoAspect };
+  const photoKey = watch.photo?.sourceUrl ?? '';
+  const [aspect, setAspect] = useState(() => measuredAspects.get(photoKey) ?? feed.placeholderAspect);
+  const { frame, photo } = photoLayout(width, aspect, feed);
   const maker = statedText(watch.brand) ?? '';
   const line = statedText(watch.reference) ?? statedText(watch.model) ?? '';
   const price = formatBuyerPrice(watch);
   const label = [maker, line, watch.year, price].filter(Boolean).join(', ');
   const photoUri = watch.photo ? feedPhotoUrl(watch.photo, width) : null;
+
+  const measure = (next: number) => {
+    measuredAspects.set(photoKey, next);
+    setAspect(next);
+  };
 
   const open = () => {
     logDealerOpen(watch, surface);
@@ -42,7 +53,7 @@ export function FeedCard({ watch, width, surface }: { watch: FeedWatch; width: n
         onPress={open}
         {...webLink(watch)}>
         <View style={[styles.frame, frame]}>
-          {photoUri ? <FeedPhoto key={photoUri} uri={photoUri} frame={frame} /> : null}
+          {photoUri ? <FeedPhoto key={photoUri} uri={photoUri} box={photo} onAspect={measure} /> : null}
         </View>
         <Text testID="feed-card-maker" numberOfLines={1} style={styles.maker}>
           {maker}

@@ -1,12 +1,8 @@
 import { Image } from 'expo-image';
-import { useState } from 'react';
-import { PixelRatio } from 'react-native';
 
-import { fitPhoto, type Size } from './rows';
+import type { Size } from './rows';
 
-export function FeedPhoto({ uri, frame }: { uri: string; frame: Size }) {
-  const [natural, setNatural] = useState<Size | null>(null);
-  const box = natural ? fitPhoto(frame, natural, PixelRatio.get()) : frame;
+export function FeedPhoto({ uri, box, onAspect }: { uri: string; box: Size; onAspect: (aspect: number) => void }) {
   return (
     <Image
       testID="feed-card-photo"
@@ -15,7 +11,9 @@ export function FeedPhoto({ uri, frame }: { uri: string; frame: Size }) {
       cachePolicy="disk"
       transition={0}
       accessible={false}
-      onLoad={(event) => setNatural({ width: event.source.width, height: event.source.height })}
+      onLoad={({ source }) => {
+        if (source.width && source.height) onAspect(source.width / source.height);
+      }}
       style={box}
     />
   );
