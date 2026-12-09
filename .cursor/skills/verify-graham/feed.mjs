@@ -1106,8 +1106,8 @@ async function loadCatalogue(deps, status) {
 }
 
 function safeLabel(label) {
-  const clean = String(label || 'before').toLowerCase().replace(/[^a-z0-9-]/g, '');
-  return clean || 'before';
+  const clean = String(label || 'after').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  return clean || 'after';
 }
 
 function listenerCommand(port) {

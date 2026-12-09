@@ -64,7 +64,7 @@
     "operator": "cd operator && { test -d node_modules || npm install; } && npm run dev",
     "studio": "cd studio && { test -d node_modules || pnpm install; } && pnpm dev",
     "test:rls": "GRAHAM_TARGET=local node scripts/test-rls.mjs",
-    "verify:feed": "node .cursor/skills/verify-graham/control-graham.mjs verify-feed --label before",
+    "verify:feed": "node .cursor/skills/verify-graham/control-graham.mjs verify-feed",
     "test:refresh-chunk": "GRAHAM_TARGET=local node scripts/refresh-chunk.test.mjs",
     "mock:users": "node scripts/mock-users.mjs",
     "import": "node scripts/import.mjs",
