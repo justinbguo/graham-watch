@@ -36,8 +36,9 @@ nobody follows.
 - Any background behind an icon-only control. The glyph is the control; it gets
   a `HIT_TARGET` box of empty space and colour for state.
 - A shadow anywhere but the phone tab dock (`shadow.card`).
-- A cropped feed photo, one drawn larger than its file at the screen's pixel
-  ratio, or a photo URL that asks for a height or a crop. Width only.
+- A cropped feed photo, one narrower than its card, bars around a photo inside
+  the 1:2 to 3:1 range, or a photo URL that asks for a height or a crop. Width
+  only.
 - A dealer name, condition, or spec on a feed card. Maker, reference, year,
   price.
 - A capsule on anything you do not press. `radius.full` is for a control with
