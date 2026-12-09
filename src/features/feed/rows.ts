@@ -1,4 +1,4 @@
-export type Dated = { id: string; createdAt: string };
+export type Dated = { id: string; day: string };
 
 export type Size = { width: number; height: number };
 
@@ -6,33 +6,42 @@ export type FeedRow<T extends Dated> =
   | { kind: 'day'; key: string; label: string }
   | { kind: 'cards'; key: string; watches: T[] };
 
-function localDay(date: Date): string {
-  return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+const CATALOGUE_ZONE = 'America/Los_Angeles';
+const DAY_MS = 86_400_000;
+
+export function catalogueToday(now: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: CATALOGUE_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
 }
 
-function daysBetween(earlier: Date, later: Date): number {
-  const start = new Date(earlier.getFullYear(), earlier.getMonth(), earlier.getDate());
-  const end = new Date(later.getFullYear(), later.getMonth(), later.getDate());
-  return Math.round((end.getTime() - start.getTime()) / 86_400_000);
+function dayStart(day: string): Date {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, date));
 }
 
-export function dayLabel(iso: string, now: Date): string {
-  const date = new Date(iso);
-  const ago = daysBetween(date, now);
+export function dayLabel(day: string, today: string): string {
+  const date = dayStart(day);
+  const now = dayStart(today);
+  const ago = Math.round((now.getTime() - date.getTime()) / DAY_MS);
   if (ago === 0) return 'Today';
   if (ago === 1) return 'Yesterday';
   return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'UTC',
     weekday: 'long',
-    month: 'long',
+    month: 'short',
     day: 'numeric',
-    ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+    ...(date.getUTCFullYear() === now.getUTCFullYear() ? {} : { year: 'numeric' }),
   }).format(date);
 }
 
 export function feedRows<T extends Dated>(
   watches: readonly T[],
   columns: number,
-  options: { days: boolean; now: Date },
+  options: { days: boolean; today: string },
 ): FeedRow<T>[] {
   const rows: FeedRow<T>[] = [];
   let day: string | null = null;
@@ -46,11 +55,10 @@ export function feedRows<T extends Dated>(
   };
   for (const watch of watches) {
     if (options.days) {
-      const next = localDay(new Date(watch.createdAt));
-      if (next !== day) {
+      if (watch.day !== day) {
         close();
-        day = next;
-        rows.push({ kind: 'day', key: `day:${next}`, label: dayLabel(watch.createdAt, options.now) });
+        day = watch.day;
+        rows.push({ kind: 'day', key: `day:${watch.day}`, label: dayLabel(watch.day, options.today) });
       }
     }
     run.push(watch);

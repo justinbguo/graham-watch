@@ -7,7 +7,7 @@ import { feed, inset, layout, space, type, type Theme } from '@/lib/design';
 import { useThemedStyles } from '@/providers/theme';
 
 import { FeedCard } from './FeedCard';
-import { feedColumns, feedRows, type FeedRow } from './rows';
+import { catalogueToday, feedColumns, feedRows, type FeedRow } from './rows';
 
 export function FeedGrid({
   watches,
@@ -28,7 +28,7 @@ export function FeedGrid({
   const columns = feedColumns(listWidth, feed);
   const cardWidth = Math.floor((contentWidth - feed.columnGap * (columns - 1)) / columns);
   const rows = useMemo(
-    () => (listWidth ? feedRows(watches, columns, { days, now: new Date() }) : []),
+    () => (listWidth ? feedRows(watches, columns, { days, today: catalogueToday(new Date()) }) : []),
     [watches, columns, days, listWidth],
   );
 

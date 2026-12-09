@@ -1,35 +1,41 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { dayLabel, feedColumns, feedRows, fitPhoto } from './rows.ts';
+import { catalogueToday, dayLabel, feedColumns, feedRows, fitPhoto } from './rows.ts';
 
-const now = new Date(2026, 11, 9, 15, 0);
+const today = '2026-12-09';
 
-function at(daysAgo: number, hour: number, id: string) {
-  const date = new Date(2026, 11, 9 - daysAgo, hour);
-  return { id, createdAt: date.toISOString() };
+function on(day: string, id: string) {
+  return { id, day };
 }
 
+test('the catalogue day is the Pacific date, wherever the viewer is', () => {
+  assert.equal(catalogueToday(new Date('2026-12-10T07:59:00Z')), '2026-12-09');
+  assert.equal(catalogueToday(new Date('2026-12-10T08:00:00Z')), '2026-12-10');
+  assert.equal(catalogueToday(new Date('2026-07-01T06:59:00Z')), '2026-06-30');
+});
+
 test('a day is named Today, Yesterday, then its weekday and date', () => {
-  assert.equal(dayLabel(new Date(2026, 11, 9, 0, 5).toISOString(), now), 'Today');
-  assert.equal(dayLabel(new Date(2026, 11, 8, 23, 59).toISOString(), now), 'Yesterday');
-  assert.equal(dayLabel(new Date(2026, 11, 7, 9).toISOString(), now), 'Monday, December 7');
-  assert.equal(dayLabel(new Date(2025, 11, 31, 9).toISOString(), now), 'Wednesday, December 31, 2025');
+  assert.equal(dayLabel('2026-12-09', today), 'Today');
+  assert.equal(dayLabel('2026-12-08', today), 'Yesterday');
+  assert.equal(dayLabel('2026-12-07', today), 'Monday, Dec 7');
+  assert.equal(dayLabel('2025-12-31', today), 'Wednesday, Dec 31, 2025');
+  assert.equal(dayLabel('2026-03-08', '2026-03-09'), 'Yesterday');
 });
 
 test('watches split into day headings and rows of the column count', () => {
-  const watches = [at(0, 14, 'a'), at(0, 12, 'b'), at(0, 9, 'c'), at(1, 20, 'd'), at(3, 8, 'e')];
-  const rows = feedRows(watches, 2, { days: true, now });
+  const watches = [on('2026-12-09', 'a'), on('2026-12-09', 'b'), on('2026-12-09', 'c'), on('2026-12-08', 'd'), on('2026-12-06', 'e')];
+  const rows = feedRows(watches, 2, { days: true, today });
   assert.deepEqual(
     rows.map((row) => (row.kind === 'day' ? row.label : row.watches.map((watch) => watch.id).join(''))),
-    ['Today', 'ab', 'c', 'Yesterday', 'd', 'Sunday, December 6', 'e'],
+    ['Today', 'ab', 'c', 'Yesterday', 'd', 'Sunday, Dec 6', 'e'],
   );
   assert.equal(new Set(rows.map((row) => row.key)).size, rows.length);
 });
 
 test('without days the rows run straight through', () => {
-  const watches = [at(0, 14, 'a'), at(1, 12, 'b'), at(2, 9, 'c')];
-  const rows = feedRows(watches, 2, { days: false, now });
+  const watches = [on('2026-12-09', 'a'), on('2026-12-08', 'b'), on('2026-12-07', 'c')];
+  const rows = feedRows(watches, 2, { days: false, today });
   assert.deepEqual(
     rows.map((row) => row.kind),
     ['cards', 'cards'],

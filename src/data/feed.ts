@@ -8,9 +8,6 @@ const PAGE_SIZE = 48;
 const PHOTO_BUCKET = 'listing-photos';
 const PHOTO_PIXEL_RATIO = 2;
 
-const FEED_COLUMNS =
-  'id, dealer_id, brand, model, reference, year, price_cents, price_usd_cents, currency, source_url, created_at, listing_photos(source_url, storage_path, position)' as const;
-
 type Row = {
   id: string;
   dealer_id: string;
@@ -23,7 +20,9 @@ type Row = {
   currency: string | null;
   source_url: string;
   created_at: string;
-  listing_photos: { source_url: string; storage_path: string | null; position: number }[];
+  day: string;
+  photo_url: string | null;
+  photo_path: string | null;
 };
 
 export type FeedPhoto = { sourceUrl: string; storagePath: string | null };
@@ -40,13 +39,13 @@ export type FeedWatch = {
   currency: string | null;
   sourceUrl: string;
   createdAt: string;
+  day: string;
   photo: FeedPhoto | null;
 };
 
-type Cursor = { createdAt: string; id: string };
+type Cursor = { p_after_day: string; p_after_dealer: string; p_after_at: string; p_after_id: string };
 
 function toFeedWatch(row: Row): FeedWatch {
-  const first = [...row.listing_photos].sort((a, b) => a.position - b.position)[0];
   return {
     id: row.id,
     dealerId: row.dealer_id,
@@ -59,7 +58,8 @@ function toFeedWatch(row: Row): FeedWatch {
     currency: row.currency,
     sourceUrl: row.source_url,
     createdAt: row.created_at,
-    photo: first ? { sourceUrl: first.source_url, storagePath: first.storage_path } : null,
+    day: row.day,
+    photo: row.photo_url ? { sourceUrl: row.photo_url, storagePath: row.photo_path } : null,
   };
 }
 
@@ -73,20 +73,7 @@ export function feedPhotoUrl(photo: FeedPhoto, displayPx: number): string {
 }
 
 async function fetchFeedPage(cursor: Cursor | null): Promise<FeedWatch[]> {
-  let query = supabase
-    .from('listings')
-    .select(FEED_COLUMNS)
-    .order('created_at', { ascending: false })
-    .order('id', { ascending: false })
-    .order('position', { referencedTable: 'listing_photos', ascending: true })
-    .limit(1, { referencedTable: 'listing_photos' })
-    .limit(PAGE_SIZE);
-  if (cursor) {
-    query = query.or(
-      `created_at.lt."${cursor.createdAt}",and(created_at.eq."${cursor.createdAt}",id.lt.${cursor.id})`,
-    );
-  }
-  const { data, error } = await query;
+  const { data, error } = await supabase.rpc('buyer_feed', { ...cursor, p_limit: PAGE_SIZE });
   if (error) throw error;
   return (data as Row[]).map(toFeedWatch);
 }
@@ -96,9 +83,10 @@ export function useFeed() {
     queryKey: ['feed'],
     queryFn: ({ pageParam }) => fetchFeedPage(pageParam),
     initialPageParam: null as Cursor | null,
-    getNextPageParam: (page) => {
+    getNextPageParam: (page): Cursor | undefined => {
       const last = page.at(-1);
-      return page.length < PAGE_SIZE || !last ? undefined : { createdAt: last.createdAt, id: last.id };
+      if (page.length < PAGE_SIZE || !last) return undefined;
+      return { p_after_day: last.day, p_after_dealer: last.dealerId, p_after_at: last.createdAt, p_after_id: last.id };
     },
   });
 }
