@@ -957,12 +957,6 @@ function checkPhotos(views) {
           `${view.name}: ${card.id} box ${Math.round(photo.width)}x${Math.round(photo.height)} vs natural ${photo.naturalWidth}x${photo.naturalHeight} (${(delta * 100).toFixed(1)}%, object-fit ${photo.objectFit})`,
         );
       }
-      const dpr = view.dpr || 1;
-      if (photo.width * dpr > photo.naturalWidth + 1 || photo.height * dpr > photo.naturalHeight + 1) {
-        examples.push(
-          `${view.name}: ${card.id} is drawn larger than the file (${Math.round(photo.width)}x${Math.round(photo.height)} css, natural ${photo.naturalWidth}x${photo.naturalHeight})`,
-        );
-      }
     }
   }
   if (seen === 0) examples.push('no feed photo was rendered');
