@@ -1,9 +1,9 @@
 /**
- * A one-watch Shopify catalogue plus the chat-completion shape publish expects.
+ * Feed photos, a dealer page, and the chat-completion shape publish expects.
  *
- * The edge runtime reaches this container by name. Hosted import still calls
- * the shop's own feed and api.openai.com. This stand-in exists so a local
- * proof can run that same path without a fixture body.
+ * verify-feed runs it on 127.0.0.1:8799. verify-publish-resume runs it in a
+ * container the edge runtime reaches by name, so publish never calls
+ * api.openai.com.
  */
 
 import { createServer } from 'node:http';
@@ -85,24 +85,6 @@ const listing = {
   description: 'A proof watch published through the catalogue path.',
 };
 
-const products = {
-  products: [
-    {
-      id: 9001,
-      title: 'Live Door',
-      handle: 'live-door',
-      vendor: 'Catalog Proof',
-      product_type: 'Watch',
-      body_html: '<p>A 1968 proof watch with three photographs.</p>',
-      published_at: '2026-11-07T00:00:00Z',
-      variants: [{ price: '1000.00', available: true, sku: 'CAT-1' }],
-      images: [1, 2, 3].map((position) => ({
-        src: `http://graham-catalog-shop:8799/photos/${position}.jpg`,
-      })),
-    },
-  ],
-};
-
 function send(response, status, type, body) {
   response.writeHead(status, { 'content-type': type });
   response.end(body);
@@ -110,18 +92,6 @@ function send(response, status, type, body) {
 
 createServer((request, response) => {
   const url = new URL(request.url ?? '/', 'http://graham-catalog-shop:8799');
-  if (url.pathname === '/robots.txt') {
-    send(response, 200, 'text/plain', 'User-agent: *\nAllow: /\n');
-    return;
-  }
-  if (url.pathname === '/products.json') {
-    send(response, 200, 'application/json', JSON.stringify(products));
-    return;
-  }
-  if (url.pathname === '/meta.json') {
-    send(response, 200, 'application/json', JSON.stringify({ currency: 'USD', name: 'Catalog Proof' }));
-    return;
-  }
   if (url.pathname.startsWith('/photos/')) {
     const name = url.pathname.slice('/photos/'.length);
     const feed = FEED_PHOTOS[name];
