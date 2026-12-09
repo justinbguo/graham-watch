@@ -22,7 +22,7 @@ Preconditions:
 
 - **The harness does not open the operator console or the Guests screen.** There is no `guests` subcommand. Do not report Guests verified because a deck screenshot shows a signed-out visitor.
 - **The sign-in sheet has no recording caption.** `sign-in` in the harness opens that sheet. The sheet does not prove the guest log.
-- **Rows are written by `log_guest_events`.** The proof that a guest pass does not change `buyer_taste` or `rank_buy_feed` is `npm run test:rls` on the local stack. The harness does not call that function.
+- **Rows are written by `log_guest_events`.** The proof that a guest pass does not change a buyer's feed is `npm run test:rls` on the local stack. The harness does not call that function.
 
 ## Gotchas
 

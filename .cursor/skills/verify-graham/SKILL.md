@@ -24,7 +24,7 @@ node .cursor/skills/verify-graham/control-graham.mjs up
 
 `up` is ready when stdout is JSON with `"ok": true`, `"ready": true`, and `"url": "http://127.0.0.1:54321"`. That means `supabase start` applied migrations and `supabase/seed.sql` on a new database, a dealers read succeeded, the push capture container is on the Supabase network, and `.env.local` points the app at that stack. A health check that returns before the dealers read is not ready. `up` waits for the read.
 
-`supabase start` does not migrate a database that already exists. A volume left from an older checkout can still answer a dealers read while Buy says `rank_buy_feed` is missing. Reset that local database with `supabase db reset --local` and run `up` again. Never pass `--linked` or a hosted database URL.
+`supabase start` does not migrate a database that already exists. A volume left from an older checkout can still answer a dealers read while Buy says `buyer_feed` is missing. Reset that local database with `supabase db reset --local` and run `up` again. Never pass `--linked` or a hosted database URL.
 
 `up` starts the database, auth, API, mailpit, and edge runtime. It does not start Studio, realtime, imgproxy, logflare, vector, or postgres-meta. The database CI job still starts the full stack. Verification does not need those services.
 
@@ -60,7 +60,7 @@ Drive only when all of these hold:
 
 ## Drive
 
-The harness is `control-graham`. Stdout is one JSON object. Progress is on stderr. `--dry-run` prints the plan and changes nothing. It is honored on `up`, `seed`, `seed-feed`, `sign-in`, `follow`, `import`, `notify-drops`, `web`, `tour`, `reset-proof`, `cleanup`, `verify-drops`, `verify-feed`, `verify-operator`, `verify-operator-catalog`, `verify-publish-resume`, `verify-rank`, `verify-new-badge`, and `verify-guest-save`.
+The harness is `control-graham`. Stdout is one JSON object. Progress is on stderr. `--dry-run` prints the plan and changes nothing. It is honored on `up`, `seed`, `seed-feed`, `sign-in`, `follow`, `import`, `notify-drops`, `web`, `tour`, `reset-proof`, `cleanup`, `verify-drops`, `verify-feed`, `verify-operator`, `verify-operator-catalog`, `verify-publish-resume`, and `verify-guest-save`.
 
 ```bash
 node .cursor/skills/verify-graham/control-graham.mjs doctor
@@ -83,8 +83,6 @@ node .cursor/skills/verify-graham/control-graham.mjs verify-feed --label before
 node .cursor/skills/verify-graham/control-graham.mjs verify-operator
 node .cursor/skills/verify-graham/control-graham.mjs verify-operator-catalog
 node .cursor/skills/verify-graham/control-graham.mjs verify-publish-resume
-node .cursor/skills/verify-graham/control-graham.mjs verify-rank
-node .cursor/skills/verify-graham/control-graham.mjs verify-new-badge
 node .cursor/skills/verify-graham/control-graham.mjs verify-guest-save
 node .cursor/skills/verify-graham/control-graham.mjs cleanup
 ```

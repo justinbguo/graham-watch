@@ -43,7 +43,6 @@ Each feature file starts with an H1 and one paragraph a buyer or dealer would re
 - Search. `/search`. Demo. `$CG fill --name "Search brand, model or reference"`. Recipe: [search.md](../../control-graham/features/search.md).
 - Listing. `/listing/[listingId]`. Demo. Close on a shared link opens Buy. Recipe: [listing-detail.md](../../control-graham/features/listing-detail.md).
 - Wishlist. `/saved`. The header chip is `N watches · $total` in dollars. Demo. Recipe: [wishlist.md](../../control-graham/features/wishlist.md).
-- New. `/new`. Local. `$VG verify-new-badge`. Demo badge is a different batch. Local recipe: [new.md](./new.md). Demo recipe: [new.md](../../control-graham/features/new.md).
 - Guest sheet. Local, before sign-in. Demo does not show it. Recipe: [guest-signin.md](../../control-graham/features/guest-signin.md).
 - Feedback. Buy and New. Demo. Do not send the message. Recipe: [feedback.md](../../control-graham/features/feedback.md).
 - Onboarding. Desktop sheet on Buy. Phone `/onboarding`. Local, new mailbox. `seed` accounts skip it. Recipe: [onboarding.md](./onboarding.md).
@@ -52,13 +51,12 @@ Each feature file starts with an H1 and one paragraph a buyer or dealer would re
 - Shop page. `/dealer/[dealerId]`. Local. Recipe: [dealer-shops.md](./dealer-shops.md).
 - Shop editor. Profile and the Deal tab. Local. Recipe: [dealer-shop.md](./dealer-shop.md).
 - Follow and Drops. `/dealer/[dealerId]`, `/drops`. Local. `npm run verify:drops`. Recipe: [drops.md](./drops.md).
-- Ranking. `rank_buy_feed` then `shop_mix`. The price band is the stored dollar amount: under $5,000, under $15,000, and $15,000 and over. A null dollar amount has no band. Local. `$VG verify-rank` and `npm run test:rank`.
 - Shop mix report. `npm run report:shop-mix`. Reads only.
 - Operator. `npm run operator`. Local. `$VG verify-operator` hits `operator-bot` and does not open the Vite screen. Recipe: [operator.md](./operator.md).
 - Guests. Operator console. Local. The harness does not open the screen. Recipe: [guests.md](./guests.md).
 - Fixture import. `$VG import`. Local only. Hosted refuses `action: "fixture"`.
 - Import screen. `/import-inventory`. No command opens it.
-- Nightly refresh. `npm run refresh` against the local stack. A full run fetches ECB rates from Frankfurter, upserts `fx_rates`, and calls `refresh_listing_usd_prices` before the shop loop. A failed fetch keeps the stored rates and does not fail the job. One shop skips purge, seal, and that rate fetch. A finished catalogue read writes held and stale `source_items` 100 ids at a time and calls `sync_source_availability` with at most 200 seen ids. Each call retires at most 100 missing listings and withdraws at most 100 holds whose reason is not modern, refinished_dial, undated, or under_33mm, and the caller repeats that call while `pending` is true. Those four holds stay unsold. Past 200 seen ids, each slice passes `p_read_complete` false and one last call passes the first id with `p_read_complete` true, so missing watches retire by the shared `last_seen_at` stamp. `npm run test:refresh-chunk` proves the unchunked update is canceled. It needs the local database container and rolls back. The fixture `import` is one watch and does not exercise this.
+- Nightly refresh. `npm run refresh` against the local stack. A full run fetches ECB rates from Frankfurter, upserts `fx_rates`, and calls `refresh_listing_usd_prices` before the shop loop. A failed fetch keeps the stored rates and does not fail the job. One shop skips purge and that rate fetch. A finished catalogue read writes held and stale `source_items` 100 ids at a time and calls `sync_source_availability` with at most 200 seen ids. Each call retires at most 100 missing listings and withdraws at most 100 holds whose reason is not modern, refinished_dial, undated, or under_33mm, and the caller repeats that call while `pending` is true. Those four holds stay unsold. Past 200 seen ids, each slice passes `p_read_complete` false and one last call passes the first id with `p_read_complete` true, so missing watches retire by the shared `last_seen_at` stamp. `npm run test:refresh-chunk` proves the unchunked update is canceled. It needs the local database container and rolls back. The fixture `import` is one watch and does not exercise this.
 - Catalogue audit. `npm run catalogue:audit`. Writes nothing.
 - Claim. `/apply` and `claim-dealer`. No command sends the code.
 - Community and Messages. `/community`, `/messages`. Local. Pause banner is expected.
