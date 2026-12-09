@@ -28,7 +28,7 @@ export function Screen({
   width = 'reading',
   inTabs = false,
   children,
-}: PropsWithChildren<{ title?: string; width?: LayoutWidth; inTabs?: boolean }>) {
+}: PropsWithChildren<{ title?: string; width?: LayoutWidth | 'window'; inTabs?: boolean }>) {
   const styles = useThemedStyles(screenStyles);
   const isWide = useIsWide();
   const isDesktopWeb = useIsDesktopWeb();
@@ -40,7 +40,7 @@ export function Screen({
   const showTitle = Boolean(title && !inDesktopColumn);
 
   const column = (
-    <View style={[styles.column, inDesktopColumn ? styles.columnDesktop : null, { maxWidth: layout[width] }]}>
+    <View style={[styles.column, inDesktopColumn ? styles.columnDesktop : null, width === 'window' ? null : { maxWidth: layout[width] }]}>
       {showTitle ? (
         <View style={styles.header}>
           <Text style={styles.title}>{title}</Text>

@@ -179,6 +179,7 @@ export const controlText = {
  */
 export const layout = {
   reading: 560,
+  feed: 1280,
   wishlist: 520,
   card: 480,
   desktopColumnShare: 1,
@@ -190,6 +191,14 @@ export const layout = {
 export type LayoutWidth = Exclude<keyof typeof layout, 'desktopColumnShare' | 'rail' | 'desktopHeader'>;
 
 export const WIDE_BREAKPOINT = 900;
+
+export const feed = {
+  fourAcross: 1024,
+  threeAcross: 768,
+  columnGap: space.md,
+  rowGap: space.xl,
+  photoAspect: 4 / 5,
+} as const;
 
 export const size = {
   headerLogo: 36,
