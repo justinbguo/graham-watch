@@ -24,7 +24,7 @@ node .cursor/skills/verify-graham/control-graham.mjs up
 
 `up` is ready when stdout is JSON with `"ok": true`, `"ready": true`, and `"url": "http://127.0.0.1:54321"`. That means `supabase start` applied migrations and `supabase/seed.sql` on a new database, a dealers read succeeded, the push capture container is on the Supabase network, and `.env.local` points the app at that stack. A health check that returns before the dealers read is not ready. `up` waits for the read.
 
-`supabase start` does not migrate a database that already exists. A volume left from an older checkout can still answer a dealers read while Buy says `rank_buy_feed` is missing. Reset that local database with `supabase db reset --local` and run `up` again. Never pass `--linked` or a hosted database URL.
+`supabase start` does not migrate a database that already exists. A volume left from an older checkout can still answer a dealers read while Buy says `buyer_feed` is missing. Reset that local database with `supabase db reset --local` and run `up` again. Never pass `--linked` or a hosted database URL.
 
 `up` starts the database, auth, API, mailpit, and edge runtime. It does not start Studio, realtime, imgproxy, logflare, vector, or postgres-meta. The database CI job still starts the full stack. Verification does not need those services.
 
@@ -141,7 +141,7 @@ Standards for a proof:
 - The push mock is the production boundary. `notify-drops` already posts to Expo's URL. Locally that URL is a capture server. Confirm the capture file received the payload. An empty capture with `sent: 1` is a failure, not a pass.
 - `--dry-run` does not open a socket to the function and does not start Docker. Trust that only after you see `"dryRun": true` and no new rows.
 
-The one proven flow is Drops. The map lists the other features so a later run can cover them. Do not report those as verified because Drops passed.
+The buyer app is Buy and Wishlist. It has no sign-in, Messages, or Drops screen. `verify-drops` still drives that old tour, so the screen assertions fail. The `notify-drops` function is still on the local stack and the nightly refresh does not call it. Do not report the rest of the map as verified because a function call returned.
 
 ## Cleanup
 

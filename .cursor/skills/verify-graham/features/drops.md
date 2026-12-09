@@ -1,6 +1,6 @@
 # Follow and Drops
 
-A buyer follows a shop. A watch that shop lists after the follow shows up in Messages, with an unseen count on that tab, and, when the buyer has a push token, as one notification. A follower with no token is skipped and the reason is counted.
+The buyer app has no Follow control, no Messages tab, and no `/drops` screen. `notify-drops` is still a local function. The nightly refresh does not call it. `verify-drops` still signs in and opens Messages, so that tour cannot pass.
 
 ## Sub-features
 
