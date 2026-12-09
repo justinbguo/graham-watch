@@ -464,7 +464,19 @@ function pointLocalApp(deps) {
 }
 
 function readSlice() {
-  return [...document.querySelectorAll('[data-testid="feed-day"], [data-testid="feed-card"]')].map((node) => {
+  const lists = [...document.querySelectorAll('[data-testid="feed-list"]')];
+  const shown = lists.filter((node) => {
+    for (let current = node; current; current = current.parentElement) {
+      const style = getComputedStyle(current);
+      if (style.display === 'none' || style.visibility === 'hidden' || current.getAttribute('aria-hidden') === 'true') {
+        return false;
+      }
+    }
+    const rect = node.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  });
+  const root = shown.at(-1) ?? document;
+  return [...root.querySelectorAll('[data-testid="feed-day"], [data-testid="feed-card"]')].map((node) => {
     if (node.getAttribute('data-testid') === 'feed-day') {
       return { kind: 'day', text: node.textContent.trim() };
     }
@@ -538,42 +550,68 @@ function blocker(grid) {
   return hit ? `covering text: ${hit}` : '';
 }
 
+function photoDelta(photo) {
+  if (!photo?.naturalWidth || !photo.naturalHeight || !photo.width || !photo.height) return Number.POSITIVE_INFINITY;
+  const natural = photo.naturalWidth / photo.naturalHeight;
+  return Math.abs(photo.width / photo.height - natural) / natural;
+}
+
 function mergeHeadings(have, batch) {
-  if (!batch.length) return have;
-  for (let start = 0; start <= have.length; start += 1) {
-    const overlap = Math.min(have.length - start, batch.length);
-    let aligned = true;
-    for (let index = 0; index < overlap; index += 1) {
-      if (have[start + index] !== batch[index]) aligned = false;
-    }
-    const batchFits = overlap === batch.length;
-    const reachesEnd = start + overlap === have.length;
-    if (aligned && overlap > 0 && (batchFits || reachesEnd)) {
-      return [...have.slice(0, start), ...batch, ...have.slice(start + overlap)];
-    }
-    if (aligned && overlap === 0 && start === have.length) return [...have, ...batch];
+  const next = [...have];
+  for (const text of batch) {
+    if (!next.includes(text)) next.push(text);
   }
-  return [...have, ...batch];
+  return next;
 }
 
 async function settlePhotos(page) {
   await page.evaluate(async (limit) => {
-    const photos = [...document.querySelectorAll('[data-testid="feed-card-photo"]')];
+    const lists = [...document.querySelectorAll('[data-testid="feed-list"]')];
+    const shown = lists.filter((node) => {
+      for (let current = node; current; current = current.parentElement) {
+        const style = getComputedStyle(current);
+        if (style.display === 'none' || style.visibility === 'hidden' || current.getAttribute('aria-hidden') === 'true') {
+          return false;
+        }
+      }
+      const rect = node.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    });
+    const root = shown.at(-1) ?? document;
+    const photos = [...root.querySelectorAll('[data-testid="feed-card-photo"]')];
     await Promise.all(
       photos.map(
         (photo) =>
           new Promise((resolve) => {
-            if (!(photo instanceof HTMLImageElement) || photo.complete || photo.dataset.feedWaited === '1') {
+            if (!(photo instanceof HTMLImageElement)) {
               resolve();
               return;
             }
-            const done = () => {
+            const tries = Number(photo.dataset.feedTries || '0');
+            const finish = () => {
+              photo.dataset.feedWaited = '1';
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+            };
+            if (photo.dataset.feedWaited === '1') {
+              resolve();
+              return;
+            }
+            if (photo.complete && photo.naturalWidth > 0) {
+              finish();
+              return;
+            }
+            if (photo.complete || tries >= 2) {
               photo.dataset.feedWaited = '1';
               resolve();
-            };
-            photo.addEventListener('load', done, { once: true });
-            photo.addEventListener('error', done, { once: true });
-            setTimeout(done, limit);
+              return;
+            }
+            photo.dataset.feedTries = String(tries + 1);
+            photo.addEventListener('load', finish, { once: true });
+            photo.addEventListener('error', () => {
+              photo.dataset.feedWaited = '1';
+              resolve();
+            }, { once: true });
+            setTimeout(() => resolve(), limit);
           }),
       ),
     );
@@ -606,7 +644,7 @@ async function harvest(page) {
       if (!stored) {
         seen.set(key, { ...item, dayHeading: currentDay });
         added += 1;
-      } else if (!stored.photo?.naturalWidth && item.photo?.naturalWidth) {
+      } else if (photoDelta(item.photo) < photoDelta(stored.photo)) {
         seen.set(key, { ...stored, photo: item.photo });
       }
     }
@@ -694,26 +732,25 @@ async function readWishlist(page, origin) {
   const wishlist = page.getByRole('tab', { name: /Wishlist/ }).or(page.getByRole('link', { name: /Wishlist/ }));
   if ((await wishlist.count()) === 0) return { error: 'no Wishlist tab', expected, ids: [], headings: [] };
   await wishlist.first().click();
-  await page
-    .waitForFunction(
-      () => {
-        const text = document.body?.innerText ?? '';
-        return (
-          document.querySelectorAll('[data-testid="feed-card"]').length > 0 ||
-          text.includes('Nothing saved') ||
-          text.includes('did not load')
-        );
-      },
-      { timeout: 8000 },
-    )
-    .catch(() => undefined);
-  const slice = await page.evaluate(readSlice);
+  let slice = [];
+  let selected = false;
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    selected = await page.evaluate(() => {
+      const tab = [...document.querySelectorAll('[role="tab"]')].find((node) =>
+        (node.getAttribute('aria-label') || '').includes('Wishlist'),
+      );
+      return tab?.getAttribute('aria-selected') === 'true';
+    });
+    slice = await page.evaluate(readSlice);
+    const days = slice.filter((item) => item.kind === 'day').length;
+    if (selected && days === 0) break;
+    await page.waitForTimeout(250);
+  }
   return {
-    error: '',
+    error: selected ? '' : 'Wishlist tab did not become selected',
     expected,
     ids: slice.filter((item) => item.kind === 'card').map((item) => item.id),
-    headings: slice.filter((item) => item.kind === 'day').map((item) => item.text),
-    origin,
+    headings: [...new Set(slice.filter((item) => item.kind === 'day').map((item) => item.text))],
   };
 }
 
@@ -856,6 +893,15 @@ function checkGrid(views) {
   return { n: 1, name: 'first-paint-grid', status: examples.length ? 'FAIL' : 'PASS', examples };
 }
 
+function stated(value) {
+  if (value == null) return null;
+  const trimmed = String(value).trim();
+  if (!trimmed) return null;
+  if (/^\/?null$/i.test(trimmed) || /^(?:undefined|nil)$/i.test(trimmed)) return null;
+  if (/^[\s./]+$/.test(trimmed)) return null;
+  return trimmed;
+}
+
 function checkFields(views, db, hidden) {
   const examples = [];
   const hiddenIds = new Set([hidden.sold, hidden.unapproved]);
@@ -870,16 +916,22 @@ function checkFields(views, db, hidden) {
         continue;
       }
       if (!String(card.maker ?? '').includes(row.brand)) examples.push(`${view.name}: ${card.id} maker does not include ${row.brand}`);
-      const line = row.reference ?? row.model ?? '';
-      if (!line || !String(card.reference ?? '').includes(line)) {
-        examples.push(`${view.name}: ${card.id} reference line is ${JSON.stringify(card.reference)}`);
+      const line = stated(row.reference) ?? stated(row.model);
+      if (line && !String(card.reference ?? '').includes(line)) {
+        examples.push(`${view.name}: ${card.id} reference line is ${JSON.stringify(card.reference)}, stored ${JSON.stringify(line)}`);
+      } else if (!line && String(card.reference ?? '').trim()) {
+        examples.push(`${view.name}: ${card.id} shows ${JSON.stringify(card.reference)} with no stored reference or model`);
       }
       if (row.year == null) {
         if (card.yearPresent) examples.push(`${view.name}: ${card.id} shows a year`);
       } else if (!String(card.year ?? '').includes(String(row.year))) {
         examples.push(`${view.name}: ${card.id} year is ${JSON.stringify(card.year)}`);
       }
-      if (!/\d/.test(card.price ?? '')) examples.push(`${view.name}: ${card.id} has no price`);
+      const price = String(card.price ?? '').trim();
+      if (!price) examples.push(`${view.name}: ${card.id} has no price`);
+      else if (row.price_cents != null && !/\d/.test(price)) {
+        examples.push(`${view.name}: ${card.id} price is ${JSON.stringify(price)} for ${row.price_cents} cents`);
+      }
     }
   }
   return { n: 2, name: 'card-fields', status: examples.length ? 'FAIL' : 'PASS', examples: examples.slice(0, 12) };
@@ -1012,10 +1064,8 @@ function checkWishlist(views) {
       examples.push(`${view.name}: wishlist was not checked`);
       continue;
     }
-    if (saved.error) {
-      examples.push(`${view.name}: ${saved.error}`);
-      continue;
-    }
+    if (saved.error) examples.push(`${view.name}: ${saved.error}`);
+    if (saved.error === 'Wishlist tab did not become selected') continue;
     if (saved.headings?.length) examples.push(`${view.name}: wishlist has day headings ${saved.headings.join(', ')}`);
     const ids = saved.ids ?? [];
     const expected = saved.expected ?? [];
