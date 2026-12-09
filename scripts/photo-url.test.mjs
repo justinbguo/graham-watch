@@ -47,3 +47,16 @@ test('an unknown dealer file is left untouched', () => {
   const url = 'https://dealer.example/watches/original.jpg';
   assert.equal(boundDealerPhoto(url), url);
 });
+
+test('a grid tile asks the image service for the whole photograph', () => {
+  const source =
+    'https://project.supabase.co/storage/v1/render/image/public/listing-photos/a/0.jpg?width=1200&quality=75&format=webp';
+  const contained = new URL(sizedPhotoUrl(source, 480, 'contain'));
+  assert.equal(contained.searchParams.get('width'), '480');
+  assert.equal(contained.searchParams.get('resize'), 'contain');
+  assert.equal(contained.searchParams.get('quality'), '75');
+  assert.equal(contained.searchParams.get('format'), 'webp');
+  const covered = new URL(sizedPhotoUrl(source, 480));
+  assert.equal(covered.searchParams.get('width'), '480');
+  assert.equal(covered.searchParams.get('resize'), null);
+});
