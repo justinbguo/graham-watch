@@ -2532,11 +2532,9 @@ async function commandVerifyRank(dryRun) {
     const cleared = await clearBuyerTaste(status);
     await page.goto(`http://127.0.0.1:${WEB_PORT}/`, { waitUntil: 'domcontentloaded' });
     const close = page.getByRole('button', { name: 'Close', exact: true });
-    const notNow = page.getByRole('button', { name: 'Not now', exact: true });
-    const dismiss = (await close.isVisible().catch(() => false)) ? close : notNow;
-    await dismiss.waitFor({ state: 'visible', timeout: 20_000 });
+    await close.waitFor({ state: 'visible', timeout: 20_000 });
     await shoot(page, files.taste);
-    await dismiss.click();
+    await close.click();
     await page.getByText(/\d+ watches available/).first().waitFor({ state: 'visible', timeout: 20_000 });
     const guestTop = await topDeckCard(page);
     const guestBrand = await listingBrand(status, guestTop.id);
@@ -2987,7 +2985,6 @@ async function commandVerifyGuestSave(dryRun) {
     await close.waitFor({ state: 'visible', timeout: 20_000 });
     await close.click();
     await page.getByText(/\$[\d,]+/).first().waitFor({ state: 'visible', timeout: 20_000 });
-    await page.keyboard.press('s');
     const first = await topDeckCard(page);
     await shoot(page, files.deck);
     await page.keyboard.press('ArrowRight');
