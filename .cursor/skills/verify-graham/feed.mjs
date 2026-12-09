@@ -588,9 +588,20 @@ async function settlePhotos(page) {
               return;
             }
             const tries = Number(photo.dataset.feedTries || '0');
+            const fitted = () => {
+              const rect = photo.getBoundingClientRect();
+              if (!photo.naturalWidth || !photo.naturalHeight || !rect.width || !rect.height) return false;
+              const natural = photo.naturalWidth / photo.naturalHeight;
+              return Math.abs(rect.width / rect.height - natural) / natural <= 0.01;
+            };
             const finish = () => {
               photo.dataset.feedWaited = '1';
-              requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+              const started = performance.now();
+              const tick = () => {
+                if (fitted() || performance.now() - started > 1500) resolve();
+                else requestAnimationFrame(tick);
+              };
+              requestAnimationFrame(tick);
             };
             if (photo.dataset.feedWaited === '1') {
               resolve();
@@ -628,6 +639,10 @@ async function harvest(page) {
   let headings = [];
   let currentDay = null;
   let idle = 0;
+  const remeasure = (item) => {
+    const stored = seen.get(item.id);
+    if (stored && photoDelta(item.photo) < photoDelta(stored.photo)) seen.set(item.id, { ...stored, photo: item.photo });
+  };
   for (let step = 0; step < 240 && seen.size < 280; step += 1) {
     await settlePhotos(page);
     const batch = await page.evaluate(readSlice);
@@ -644,8 +659,8 @@ async function harvest(page) {
       if (!stored) {
         seen.set(key, { ...item, dayHeading: currentDay });
         added += 1;
-      } else if (photoDelta(item.photo) < photoDelta(stored.photo)) {
-        seen.set(key, { ...stored, photo: item.photo });
+      } else {
+        remeasure(item);
       }
     }
     headings = mergeHeadings(headings, batchHeadings);
@@ -661,6 +676,10 @@ async function harvest(page) {
     idle = added === 0 && !moved ? idle + 1 : 0;
     if (idle >= 2) break;
     await page.waitForTimeout(40);
+  }
+  await settlePhotos(page);
+  for (const item of await page.evaluate(readSlice)) {
+    if (item.kind === 'card') remeasure(item);
   }
   return { cards: [...seen.values()], headings };
 }
