@@ -580,6 +580,90 @@ begin
 end;
 $floor$;
 
+create or replace function public.listing_gallery_ready(p_listing_id uuid)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $slow$
+begin
+  perform pg_sleep(5);
+  return false;
+end;
+$slow$;
+
+do $count$
+declare
+  shop uuid := '44444444-4444-4444-8444-444444444444';
+  owner uuid := '5eed0000-0000-4000-8000-000000000001';
+  short_id uuid;
+  ready_id uuid;
+  open_id uuid;
+  failed_id uuid;
+  pending_n integer;
+  failed_n integer;
+begin
+  insert into public.dealers (id, name, website, permission, created_by)
+  values (shop, 'Count Proof', 'https://count-proof.test', 'approved', owner);
+
+  insert into public.listings (dealer_id, imported_by, source_url, brand, currency, status)
+  values
+    (shop, owner, 'https://count.test/short', 'Omega', 'USD', 'active'),
+    (shop, owner, 'https://count.test/ready', 'Omega', 'USD', 'active'),
+    (shop, owner, 'https://count.test/open', 'Omega', 'USD', 'active'),
+    (shop, owner, 'https://count.test/failed', 'Omega', 'USD', 'active');
+
+  select id into short_id from public.listings where source_url = 'https://count.test/short';
+  select id into ready_id from public.listings where source_url = 'https://count.test/ready';
+  select id into open_id from public.listings where source_url = 'https://count.test/open';
+  select id into failed_id from public.listings where source_url = 'https://count.test/failed';
+
+  insert into public.listing_photos (listing_id, position, source_url)
+  select short_id, g, 'https://count.test/short/' || g || '.jpg'
+  from generate_series(0, 1) as g;
+  insert into public.listing_photos (listing_id, position, source_url)
+  select ready_id, g, 'https://count.test/ready/' || g || '.jpg'
+  from generate_series(0, 2) as g;
+  insert into public.listing_photos (listing_id, position, source_url)
+  select open_id, g, 'https://count.test/open/' || g || '.jpg'
+  from generate_series(0, 2) as g;
+
+  insert into public.source_items (
+    dealer_id, provider, external_id, source_url, raw, text_hash, content_hash,
+    extracted_hash, applied_hash, photos_hash, available, publish, listing_id, error
+  ) values
+    (
+      shop, 'shopify', 'count:short', 'https://count.test/short',
+      '{}'::jsonb, 't', 'c', 't', 'c', 'p', true, true, short_id, null
+    ),
+    (
+      shop, 'shopify', 'count:ready', 'https://count.test/ready',
+      '{}'::jsonb, 't', 'c', 't', 'c', 'p', true, true, ready_id, null
+    ),
+    (
+      shop, 'shopify', 'count:open', 'https://count.test/open',
+      '{}'::jsonb, 't', 'c', 't', 'c', null, true, true, open_id, null
+    ),
+    (
+      shop, 'shopify', 'count:failed', 'https://count.test/failed',
+      '{}'::jsonb, 't', 'c', 't', 'c', 'p', true, true, failed_id, 'unread'
+    );
+
+  perform set_config('statement_timeout', '2s', true);
+
+  select pending, failed into pending_n, failed_n
+  from public.pending_source_item_count(shop);
+
+  if pending_n is distinct from 2 then
+    raise exception 'pending count %, expected the short gallery and the row with no photos hash', pending_n;
+  end if;
+  if failed_n is distinct from 1 then
+    raise exception 'failed count %, expected 1', failed_n;
+  end if;
+end;
+$count$;
+
 rollback;
 `;
 

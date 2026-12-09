@@ -21,9 +21,10 @@
  * Exits 0 when every shop finished or was skipped, a plain gateway 503 is the
  * only shop failure, and the purge succeeded. The loop still attempts every
  * shop after a failure. A plain gateway 503 is a warning. Exits 1 when any
- * other shop failed (including a statement timeout), the request itself
+ * other shop failed, the request itself
  * failed (missing secret, rejected cron secret, OpenAI key), every shop
- * failed, or the purge failed. An empty catalogue, missing photos, or a week
+ * failed, or the purge failed. A statement timeout on one shop is a warning.
+ * An empty catalogue, missing photos, or a week
  * with nothing new does not change the exit code.
  */
 
@@ -78,9 +79,6 @@ console.log(describeTarget());
 
 if (!dealerId) await refreshFxRates();
 
-// stderr is in the log either way. On Actions, the annotation puts the failed
-// shop on the job summary. A plain gateway 503 stays a warning. Any other
-// shop failure exits 1 after the loop.
 function annotation(level, title, message) {
   if (process.env.GITHUB_ACTIONS !== 'true') return;
   const encoded = String(message)

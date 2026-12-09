@@ -141,7 +141,7 @@ test('every shop failing the catalogue read fails the job', async () => {
   assert.equal(exitCode, 1);
 });
 
-test('a statement timeout on one shop fails the run and the next shop still runs', async () => {
+test('a statement timeout on one shop is a warning and the next shop still runs', async () => {
   const calls = [];
   const { results, exitCode } = await runRefresh([OLD, GOLD], async (body) => {
     calls.push(body.dealerId);
@@ -158,11 +158,40 @@ test('a statement timeout on one shop fails the run and the next shop still runs
   assert.equal(results[0].ok, false);
   assert.match(results[0].error, /statement timeout/);
   assert.equal(results[1].ok, true);
-  assert.equal(exitCode, 1);
-  assert.match(refreshFailureReason(results), /statement timeout/);
+  assert.equal(exitCode, 0);
 });
 
-test('a publish error other than a gateway 503 fails the run and the next shop still runs', async () => {
+test('a night where every shop hits a statement timeout still fails', async () => {
+  const { results, exitCode } = await runRefresh([OLD, GOLD], async () =>
+    syncResponse({
+      ok: false,
+      error: 'canceling statement due to statement timeout',
+    }),
+  );
+  assert.equal(results.every((shop) => shop.ok), false);
+  assert.equal(exitCode, 1);
+  assert.equal(refreshFailureReason(results), 'Every shop failed.');
+});
+
+test('a publish error other than a gateway 503 or a statement timeout fails the run and the next shop still runs', async () => {
+  const calls = [];
+  const { results, exitCode } = await runRefresh([OLD, GOLD], async (body) => {
+    calls.push(body.dealerId);
+    if (body.dealerId === OLD.id && body.phase === 'publish') {
+      return { ok: false, status: 500, body: { message: 'relation listings does not exist' } };
+    }
+    if (body.dealerId === OLD.id) return syncResponse({ website: OLD.website, pending: 2, found: 2 });
+    return syncResponse({ website: GOLD.website, found: 569, pending: 0 });
+  });
+
+  assert.deepEqual(calls, [OLD.id, OLD.id, GOLD.id]);
+  assert.equal(results[0].ok, true);
+  assert.match(results[0].publishError, /relation listings does not exist/);
+  assert.equal(results[1].ok, true);
+  assert.equal(exitCode, 1);
+});
+
+test('a statement timeout while publishing one shop is a warning and the next shop still runs', async () => {
   const calls = [];
   const { results, exitCode } = await runRefresh([OLD, GOLD], async (body) => {
     calls.push(body.dealerId);
@@ -177,7 +206,7 @@ test('a publish error other than a gateway 503 fails the run and the next shop s
   assert.equal(results[0].ok, true);
   assert.match(results[0].publishError, /statement timeout/);
   assert.equal(results[1].ok, true);
-  assert.equal(exitCode, 1);
+  assert.equal(exitCode, 0);
 });
 
 test('a gateway 503 on one shop is a warning and the next shop still runs', async () => {

@@ -33,6 +33,9 @@ export const MAX_BATCH = 25;
  */
 export const SCHEDULED_PUBLISH_BATCH = 2;
 
+const SOURCE_ID_PAGE = 1000;
+const SOURCE_WRITE_CHUNK = 100;
+
 // How many watches hydrate and copy photographs at once. OpenAI is gated
 // separately, one call at a time (extract.ts): raising this does not raise
 // how many chat completions are in flight, which is what a low RPM key rejects.
@@ -307,13 +310,29 @@ async function publishOne(
  * costs that batch and the next call picks up where it stopped.
  */
 export async function queuePublish(supabase: SupabaseClient, dealerId: string) {
-  const { error } = await supabase
-    .from('source_items')
-    .update({ publish: true, error: null })
-    .eq('dealer_id', dealerId)
-    .eq('available', true)
-    .is('hold_reason', null);
-  if (error) throw new Error(error.message);
+  const ids: string[] = [];
+  for (let from = 0; ; from += SOURCE_ID_PAGE) {
+    const page = await supabase
+      .from('source_items')
+      .select('id')
+      .eq('dealer_id', dealerId)
+      .eq('available', true)
+      .is('hold_reason', null)
+      .order('id')
+      .range(from, from + SOURCE_ID_PAGE - 1);
+    if (page.error) throw new Error(page.error.message);
+    const rows = page.data ?? [];
+    for (const row of rows) ids.push(row.id);
+    if (rows.length < SOURCE_ID_PAGE) break;
+  }
+
+  for (let start = 0; start < ids.length; start += SOURCE_WRITE_CHUNK) {
+    const { error } = await supabase
+      .from('source_items')
+      .update({ publish: true, error: null })
+      .in('id', ids.slice(start, start + SOURCE_WRITE_CHUNK));
+    if (error) throw new Error(error.message);
+  }
 }
 
 export async function publishBatch(
