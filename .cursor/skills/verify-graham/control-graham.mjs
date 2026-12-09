@@ -942,10 +942,6 @@ async function mailpitCode(email, since) {
   return null;
 }
 
-const DROPS_BUTTON = /New from dealers you follow, [1-9]/;
-const MESSAGES_TAB = /Messages, [1-9]/;
-const WATCH_NAME = 'Fixture Drop, 1968';
-
 async function loadChromium() {
   try {
     const { chromium } = await import('playwright');
@@ -1042,105 +1038,33 @@ async function ensureSignedIn(page, email) {
   await buy.waitFor({ state: 'visible', timeout: 20_000 });
 }
 
-async function openMessages(page) {
-  const tab = page.getByRole('tab', { name: MESSAGES_TAB });
-  try {
-    await tab.first().waitFor({ state: 'visible', timeout: 20_000 });
-  } catch (error) {
-    const failed = path.join(evidenceDir(), 'messages-tab-missing.png');
-    await shoot(page, failed).catch(() => undefined);
-    fail(
-      'The Messages tab did not show the unseen count.',
-      'The count sits on Messages, not Profile. Sign-in returns to Buy, and the tab name includes the count once the drops query resolves.',
-      { url: page.url(), text: (await pageText(page)).slice(0, 800), failed, cause: error instanceof Error ? error.message : String(error) },
-    );
+async function showFeedText(page, text) {
+  const target = page.getByText(text, { exact: true }).first();
+  for (let attempt = 0; attempt < 15; attempt += 1) {
+    if (await target.isVisible().catch(() => false)) {
+      await target.scrollIntoViewIfNeeded();
+      return target;
+    }
+    await page.mouse.wheel(0, 700);
+    await page.waitForTimeout(250);
   }
-  const badge = page.getByRole('button', { name: DROPS_BUTTON });
-  if (!(await badge.isVisible().catch(() => false))) await tab.first().click();
-  try {
-    await badge.waitFor({ state: 'visible', timeout: 20_000 });
-  } catch (error) {
-    const failed = path.join(evidenceDir(), 'messages-row-missing.png');
-    await shoot(page, failed).catch(() => undefined);
-    fail(
-      'Messages did not show the drops row.',
-      'The button is New from dealers you follow, N. It is the first row of the inbox.',
-      { url: page.url(), text: (await pageText(page)).slice(0, 800), failed, cause: error instanceof Error ? error.message : String(error) },
-    );
-  }
-  const profileBadge = await page.getByRole('tab', { name: /Profile, [1-9]/ }).count();
-  if (profileBadge) {
-    fail('Profile still wears the drops count.', 'The unseen badge belongs on the Messages tab.');
-  }
-  return {
-    badgeLabel: (await badge.getAttribute('aria-label')) ?? (await badge.innerText()),
-    tabLabel: await tab.first().getAttribute('aria-label'),
-  };
+  await target.waitFor({ state: 'visible', timeout: 5_000 });
+  await target.scrollIntoViewIfNeeded();
+  return target;
 }
 
-async function openDealerProfile(page) {
-  await page.getByRole('tab', { name: 'Profile', exact: true }).click();
-  try {
-    await page.getByText('Your shop', { exact: true }).waitFor({ state: 'visible', timeout: 20_000 });
-    await page.getByText('Test Bench', { exact: true }).first().waitFor({ state: 'visible' });
-    await page.getByRole('tab', { name: 'Deal', exact: true }).waitFor({ state: 'visible' });
-  } catch (error) {
-    const failed = path.join(evidenceDir(), 'dealer-profile-missing.png');
-    await shoot(page, failed).catch(() => undefined);
-    fail(
-      'Profile did not show the claimed shop.',
-      'The dealer sees Your shop, Test Bench, and a Deal tab in place of Messages.',
-      { url: page.url(), text: (await pageText(page)).slice(0, 800), failed, cause: error instanceof Error ? error.message : String(error) },
-    );
-  }
-  return { shop: 'Test Bench', tab: 'Deal' };
-}
-
-async function openProfile(page) {
-  await page.getByRole('tab', { name: 'Profile', exact: true }).click();
-  const shop = page.getByRole('button', { name: 'Test Bench, verified' });
-  try {
-    await shop.waitFor({ state: 'visible', timeout: 20_000 });
-  } catch (error) {
-    const failed = path.join(evidenceDir(), 'profile-following-missing.png');
-    await shoot(page, failed).catch(() => undefined);
-    fail(
-      'Profile did not show the Following list.',
-      'The shops stay on Profile. The drops row and the N new count do not.',
-      { url: page.url(), text: (await pageText(page)).slice(0, 800), failed, cause: error instanceof Error ? error.message : String(error) },
-    );
-  }
-  const drops = await page.getByRole('button', { name: /New from dealers you follow/ }).isVisible().catch(() => false);
-  const profileBadge = await page.getByRole('tab', { name: /Profile, [1-9]/ }).count();
-  const fresh = await page.getByText(/^\d+ new$/).isVisible().catch(() => false);
-  if (drops || profileBadge || fresh) {
-    fail(
-      'Profile still shows Drops.',
-      'The unseen row, the tab count, and the per-shop N new label now live with Messages.',
-      { url: page.url(), text: (await pageText(page)).slice(0, 800), drops, profileBadge, fresh },
-    );
-  }
-  return {
-    messagesTab: await page.getByRole('tab', { name: MESSAGES_TAB }).first().getAttribute('aria-label'),
-    profileTab: 'Profile',
-    following: 'Test Bench, verified',
-  };
-}
-
-async function waitForWatch(page) {
-  // The feed stays mounted under the dealer-scoped one, so the title can match twice.
-  const title = page.getByText('New watches', { exact: true }).filter({ visible: true });
-  const watch = page.getByRole('button', { name: WATCH_NAME }).filter({ visible: true });
-  await title.first().waitFor({ state: 'visible', timeout: 20_000 });
-  await watch.first().waitFor({ state: 'visible' });
-}
-
-async function commandScreenshot(route, file, userName) {
+async function commandScreenshot(route, file) {
   if (!route?.startsWith('/')) {
-    fail('screenshot needs a route.', 'Example: screenshot /messages artifacts/messages.png --as buyer');
+    fail('screenshot needs a route.', 'Example: screenshot / artifacts/buy.png');
   }
   if (!file) fail('screenshot needs an output path.', 'Pass the png path after the route.');
-  const who = person(userName ?? 'buyer');
+  const pathOnly = route.split('?')[0];
+  if (pathOnly !== '/' && pathOnly !== '/saved') {
+    fail(
+      `screenshot has no screen for ${pathOnly}.`,
+      'The app is Buy at / and Wishlist at /saved. Sign-in, Messages, Profile, Drops, New, a shop page, and the inquiry sheet are gone.',
+    );
+  }
   if (!webUp()) {
     fail('The web build is not being served.', 'Run the web command first. screenshot does not start a second server.');
   }
@@ -1149,211 +1073,38 @@ async function commandScreenshot(route, file, userName) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(90_000);
   const target = `http://127.0.0.1:${WEB_PORT}${route}`;
-  const pathOnly = route.split('?')[0];
+  const surface = pathOnly === '/' ? 'buy' : 'wishlist';
   try {
     await page.goto(target, { waitUntil: 'domcontentloaded' });
-    let detail = {};
-    // Shop and inquiry are modals with no tab bar. A signed-in cold load of
-    // those URLs is sent back to Buy, so capture the sheet on the direct load.
-    if (pathOnly.startsWith('/inquiry/')) {
-      const composer = page.getByRole('button', { name: 'Send via Graham' });
-      const missing = page.getByText('That watch is no longer available.', { exact: true });
-      try {
-        await Promise.any([
-          composer.waitFor({ state: 'visible', timeout: 30_000 }),
-          missing.waitFor({ state: 'visible', timeout: 30_000 }),
-        ]);
-      } catch (error) {
-        fail(
-          'The inquiry sheet did not settle.',
-          'A readable listing shows Send via Graham. A listing the client cannot read says the watch is no longer available.',
-          { url: page.url(), text: (await pageText(page)).slice(0, 800), cause: error instanceof Error ? error.message : String(error) },
-        );
-      }
-      detail = { surface: 'inquiry' };
-    } else if (pathOnly.startsWith('/dealer/')) {
-      try {
-        await page.getByText('Inventory', { exact: true }).waitFor({ state: 'visible', timeout: 20_000 });
-      } catch (error) {
-        fail(
-          'The shop page did not show its inventory.',
-          'The dealer route is a modal. The section title is Inventory.',
-          { url: page.url(), text: (await pageText(page)).slice(0, 800), cause: error instanceof Error ? error.message : String(error) },
-        );
-      }
-      detail = { surface: 'dealer' };
-    } else {
-      await ensureSignedIn(page, who.email);
-      if (pathOnly === '/messages') detail = await openMessages(page);
-      else if (pathOnly === '/profile') {
-        detail = who.email === PEOPLE.dealer.email ? await openDealerProfile(page) : await openProfile(page);
-      } else if (pathOnly === '/drops') {
-        await page.goto(target, { waitUntil: 'domcontentloaded' });
-        await waitForWatch(page);
-        detail = { url: page.url() };
-      } else if (pathOnly === '/community') {
-        try {
-          await page.getByRole('tab', { name: 'Community', exact: true }).click();
-          await page.getByRole('button', { name: 'All posts' }).waitFor({ state: 'visible', timeout: 20_000 });
-        } catch (error) {
-          const failed = path.join(evidenceDir(), 'community-missing.png');
-          await shoot(page, failed).catch(() => undefined);
-          fail(
-            'Community did not show the post filter.',
-            'The signed-in board has a button named All posts.',
-            { url: page.url(), text: (await pageText(page)).slice(0, 800), failed, cause: error instanceof Error ? error.message : String(error) },
-          );
-        }
-        detail = { surface: 'community' };
-      } else if (pathOnly === '/') {
-        await page.getByText(/\d+ watches available/).first().waitFor({ state: 'visible', timeout: 20_000 });
-        detail = { surface: 'buy' };
-      } else if (pathOnly === '/new') {
-        await page.goto(target, { waitUntil: 'domcontentloaded' });
-        await page
-          .getByText(/New watches appear here after the nightly update\.|watches from |New watches could not be loaded\./)
-          .first()
-          .waitFor({ state: 'visible', timeout: 20_000 });
-        detail = { surface: 'new' };
-      } else {
-        await page.goto(target, { waitUntil: 'domcontentloaded' });
-      }
-    }
-    await shoot(page, file);
-    const badgeLabel = detail.badgeLabel ?? null;
-    const unseen = Number(String(badgeLabel ?? '').match(/(\d+)/)?.[1] ?? '0');
-    ok({
-      command: 'screenshot',
-      route,
-      path: path.resolve(file),
-      user: who.email,
-      unseen,
-      ...detail,
-    });
-  } finally {
-    await browser.close();
-  }
-}
-
-async function commandTour(dealerId, dryRun) {
-  if (dryRun) {
-    ok({
-      command: 'tour',
-      dryRun: true,
-      writes: ['messages.png', 'profile.png', 'drops.png', 'deep-link.png', 'drops-messages.webm'],
-    });
-    return;
-  }
-  if (!dealerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(dealerId)) {
-    fail('tour needs the dealer id.', 'Pass the Test Bench id from follow. The deep link is /drops?dealerId=<id>.');
-  }
-  if (!webUp()) {
-    fail('The web build is not being served.', 'Run the web command first. tour does not start a second server.');
-  }
-  const evidence = evidenceDir();
-  mkdirSync(evidence, { recursive: true });
-  const videoDir = path.join(evidence, 'video-tmp');
-  rmSync(videoDir, { recursive: true, force: true });
-  mkdirSync(videoDir, { recursive: true });
-  const files = {
-    messages: path.join(evidence, 'messages.png'),
-    profile: path.join(evidence, 'profile.png'),
-    drops: path.join(evidence, 'drops.png'),
-    deepLink: path.join(evidence, 'deep-link.png'),
-    video: path.join(evidence, 'drops-messages.webm'),
-  };
-  const chromium = await loadChromium();
-  const browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    recordVideo: { dir: videoDir, size: { width: 390, height: 844 } },
-  });
-  const page = await context.newPage();
-  page.setDefaultTimeout(90_000);
-  const who = person('buyer');
-  let detail = null;
-  try {
-    await page.goto(`http://127.0.0.1:${WEB_PORT}/messages`, { waitUntil: 'domcontentloaded' });
-    await ensureSignedIn(page, who.email);
-    const messages = await openMessages(page);
-    await page.waitForTimeout(800);
-    await shoot(page, files.messages);
-    const profile = await openProfile(page);
-    await page.waitForTimeout(800);
-    await shoot(page, files.profile);
-    await page.getByRole('tab', { name: MESSAGES_TAB }).click();
-    const row = page.getByRole('button', { name: DROPS_BUTTON });
-    await row.waitFor({ state: 'visible' });
-    await row.click();
-    await page.waitForURL(/\/drops$/, { timeout: 20_000 });
-    await waitForWatch(page);
-    await page.getByText('From dealers you follow', { exact: true }).filter({ visible: true }).first().waitFor({ state: 'visible' });
-    await page.waitForTimeout(800);
-    await shoot(page, files.drops);
-    // A new document does not restore the session, so this uses the bundle's push.
-    const pushed = await page.evaluate((id) => {
-      const requireModule = window.__r;
-      if (typeof requireModule !== 'function') return false;
-      for (let moduleId = 0; moduleId < 3000; moduleId += 1) {
-        let loaded;
-        try {
-          loaded = requireModule(moduleId);
-        } catch {
-          continue;
-        }
-        if (!loaded || typeof loaded.push !== 'function' || typeof loaded.linkTo !== 'function') continue;
-        loaded.push(`/drops?dealerId=${id}`);
-        return true;
-      }
-      return false;
-    }, dealerId);
-    if (!pushed) {
+    await page.getByRole('tab', { name: 'Buy' }).waitFor({ state: 'visible', timeout: 30_000 });
+    if (surface === 'wishlist') await page.getByRole('tab', { name: 'Wishlist' }).click();
+    const ready = surface === 'buy'
+      ? [
+          page.getByTestId('feed-day').first().waitFor({ state: 'visible', timeout: 20_000 }),
+          page.getByText('No watches yet.', { exact: true }).waitFor({ state: 'visible', timeout: 20_000 }),
+          page.getByText('The watches did not load.', { exact: true }).waitFor({ state: 'visible', timeout: 20_000 }),
+        ]
+      : [
+          page.getByTestId('feed-card').first().waitFor({ state: 'visible', timeout: 20_000 }),
+          page.getByText('Nothing saved yet. Tap the heart on a watch to keep it here.', { exact: true }).waitFor({ state: 'visible', timeout: 20_000 }),
+          page.getByText('Your saved watches did not load.', { exact: true }).waitFor({ state: 'visible', timeout: 20_000 }),
+        ];
+    try {
+      await Promise.any(ready);
+    } catch (error) {
       fail(
-        'The dealer drops route did not open.',
-        'The tour pushes /drops?dealerId through the running app. A full page load of that URL does not keep the session.',
+        surface === 'buy' ? 'Buy did not show the catalogue.' : 'Wishlist did not settle.',
+        surface === 'buy'
+          ? 'A loaded feed has a day heading. An empty catalogue says No watches yet.'
+          : 'A saved watch is a card. An empty list says Nothing saved yet.',
+        { url: page.url(), text: (await pageText(page)).slice(0, 800), cause: error instanceof Error ? error.message : String(error) },
       );
     }
-    await page.waitForURL(new RegExp(`dealerId=${dealerId}`), { timeout: 20_000 });
-    await waitForWatch(page);
-    await page.waitForTimeout(800);
-    await shoot(page, files.deepLink);
-    detail = { messages, profile, deepLink: page.url() };
-  } catch (error) {
-    const failed = path.join(evidence, 'tour-failed.png');
-    await shoot(page, failed).catch(() => undefined);
-    if (error && error.code === 'GRAHAM_FAIL') throw error;
-    fail(
-      'The Messages drops tour did not finish.',
-      'messages.png is the badge, profile.png has no drops row, drops.png is the feed, and deep-link.png is /drops?dealerId.',
-      { url: page.url(), text: (await pageText(page)).slice(0, 800), failed, cause: error instanceof Error ? error.message : String(error) },
-    );
+    await shoot(page, file);
+    ok({ command: 'screenshot', route, path: path.resolve(file), surface });
   } finally {
-    const video = page.video();
-    await context.close();
     await browser.close();
-    if (video) {
-      const recorded = await video.path();
-      if (recorded && existsSync(recorded)) renameSync(recorded, files.video);
-    }
-    rmSync(videoDir, { recursive: true, force: true });
   }
-  if (!detail || !existsSync(files.video)) {
-    fail('The tour video was not saved.', 'Playwright writes it when the browser context closes. The png files should still be in the evidence directory.');
-  }
-  ok({
-    command: 'tour',
-    user: who.email,
-    badgeLabel: detail.messages.badgeLabel,
-    tabLabel: detail.messages.tabLabel,
-    unseen: Number(String(detail.messages.badgeLabel).match(/(\d+)/)?.[1] ?? '0'),
-    profile: detail.profile,
-    deepLink: detail.deepLink,
-    messages: files.messages,
-    profileShot: files.profile,
-    drops: files.drops,
-    deepLinkShot: files.deepLink,
-    video: files.video,
-  });
 }
 
 async function commandDoctor() {
@@ -1472,17 +1223,12 @@ async function commandVerify(dryRun) {
     ok({
       command: 'verify-drops',
       dryRun: true,
-      steps: ['up', 'seed', 'reset-proof', 'follow buyer', 'follow quiet', 'import', 'notify-drops', 'drops-status', 'web', 'tour', 'cleanup'],
+      steps: ['up', 'seed', 'reset-proof', 'follow buyer', 'follow quiet', 'import', 'notify-drops', 'drops-status', 'cleanup'],
     });
     return;
   }
   const evidence = evidenceDir();
   mkdirSync(evidence, { recursive: true });
-  const shot = path.join(evidence, 'messages.png');
-  const profileShot = path.join(evidence, 'profile.png');
-  const dropsShot = path.join(evidence, 'drops.png');
-  const deepShot = path.join(evidence, 'deep-link.png');
-  const video = path.join(evidence, 'drops-messages.webm');
   const steps = {};
   steps.up = child(['up']);
   steps.seed = child(['seed']);
@@ -1493,8 +1239,6 @@ async function commandVerify(dryRun) {
   steps.notify = child(['notify-drops']);
   steps.buyer = child(['drops-status', 'buyer']);
   steps.quiet = child(['drops-status', 'quiet']);
-  steps.web = child(['web']);
-  steps.tour = child(['tour', steps.followBuyer.dealerId]);
 
   const notes = steps.buyer.notifications ?? [];
   const captured = steps.notify.captured ?? [];
@@ -1515,15 +1259,6 @@ async function commandVerify(dryRun) {
   if ((skipped.noTokenWithListings ?? 0) < 1) problems.push(`noTokenWithListings: ${skipped.noTokenWithListings}`);
   if ((steps.quiet.notifications ?? []).length !== 0) problems.push('quiet follower has a drop_notifications row');
   if ((steps.buyer.unseen ?? 0) < 1) problems.push(`buyer unseen: ${steps.buyer.unseen}`);
-  if ((steps.tour.unseen ?? 0) < 1) problems.push('messages screenshot badge is not greater than 0');
-  if (!String(steps.tour.tabLabel ?? '').startsWith('Messages,')) problems.push(`tab label: ${steps.tour.tabLabel}`);
-  if (!String(steps.tour.badgeLabel ?? '').startsWith('New from dealers you follow,')) {
-    problems.push(`drops row: ${steps.tour.badgeLabel}`);
-  }
-  if (steps.tour.profile?.following !== 'Test Bench, verified') problems.push('profile following row changed');
-  if (!String(steps.tour.deepLink ?? '').includes(`dealerId=${steps.followBuyer.dealerId}`)) {
-    problems.push(`deep link: ${steps.tour.deepLink}`);
-  }
   const quietCaptured = (steps.quiet.captured ?? []).length;
   if (quietCaptured !== 0) problems.push('quiet follower was included in a captured push');
 
@@ -1535,11 +1270,11 @@ async function commandVerify(dryRun) {
     quiet: { notifications: steps.quiet.notifications, unseen: steps.quiet.unseen },
     notify: steps.notify.response,
     captured,
-    tour: steps.tour,
   };
   const reportPath = path.join(evidence, 'report.json');
+  const notifyPath = path.join(evidence, 'notify.json');
   writeFileSync(reportPath, JSON.stringify(redact(report), null, 2));
-  writeFileSync(path.join(evidence, 'notify.json'), JSON.stringify(redact(steps.notify), null, 2));
+  writeFileSync(notifyPath, JSON.stringify(redact(steps.notify), null, 2));
   if (problems.length) {
     fail('Drops verification failed.', 'See the evidence report. Do not weaken an assertion to make this pass.', {
       problems,
@@ -1547,7 +1282,7 @@ async function commandVerify(dryRun) {
     });
   }
   const cleaned = child(['cleanup']);
-  const proof = [shot, profileShot, dropsShot, deepShot, video, reportPath];
+  const proof = [reportPath, notifyPath];
   const missing = proof.filter((file) => !existsSync(file));
   if (missing.length) {
     fail(
@@ -1560,15 +1295,9 @@ async function commandVerify(dryRun) {
     command: 'verify-drops',
     passed: true,
     evidence,
-    messages: shot,
-    profile: profileShot,
-    drops: dropsShot,
-    deepLink: deepShot,
-    video,
     report: reportPath,
-    unseen: steps.tour.unseen,
-    badgeLabel: steps.tour.badgeLabel,
-    tabLabel: steps.tour.tabLabel,
+    notify: notifyPath,
+    unseen: steps.buyer.unseen,
     skipped,
     cleanup: cleaned.command,
   });
@@ -1768,7 +1497,7 @@ async function commandVerifyOperator(dryRun) {
     body: { created_at: new Date().toISOString() },
   });
   if (!bumped.ok) {
-    fail('The fixture watch could not be moved to the front of the deck.', 'Buy sorts newest first. The proof sets created_at so the card is the one on screen.', {
+    fail('The fixture watch could not be moved to the front of the deck.', 'Buy groups watches by Pacific day. The proof sets created_at so this watch is in Today.', {
       status: bumped.status,
       body: bumped.body,
     });
@@ -1812,9 +1541,7 @@ async function commandVerifyOperator(dryRun) {
   try {
     await page.goto(`http://127.0.0.1:${WEB_PORT}/`, { waitUntil: 'domcontentloaded' });
     await ensureSignedIn(page, PEOPLE.buyer.email);
-    const card = page.getByText('Bot Proof Secret Door', { exact: true }).first();
-    await card.waitFor({ state: 'visible', timeout: 30_000 });
-    await card.scrollIntoViewIfNeeded();
+    await showFeedText(page, 'Bot Proof');
     await page.waitForTimeout(800);
     await shoot(page, shot);
   } catch (error) {
@@ -1823,7 +1550,7 @@ async function commandVerifyOperator(dryRun) {
     if (error && error.code === 'GRAHAM_FAIL') throw error;
     fail(
       'The deck did not show the fixture watch.',
-      'After approve, Buy shows Bot Proof Secret Door. The sign-in sheet has to close first.',
+      'After approve, Buy shows the maker Bot Proof on its own line. The reference BOT-1 is the next line.',
       { url: page.url(), text: (await pageText(page)).slice(0, 800), failed, cause: error instanceof Error ? error.message : String(error) },
     );
   } finally {
@@ -2008,9 +1735,7 @@ async function commandVerifyOperatorCatalog(dryRun) {
   try {
     await page.goto(`http://127.0.0.1:${WEB_PORT}/`, { waitUntil: 'domcontentloaded' });
     await ensureSignedIn(page, PEOPLE.buyer.email);
-    const card = page.getByText('Catalog Proof Live Door', { exact: true }).first();
-    await card.waitFor({ state: 'visible', timeout: 30_000 });
-    await card.scrollIntoViewIfNeeded();
+    await showFeedText(page, 'Catalog Proof');
     await page.waitForTimeout(800);
     await shoot(page, shot);
   } catch (error) {
@@ -2019,7 +1744,7 @@ async function commandVerifyOperatorCatalog(dryRun) {
     if (error && error.code === 'GRAHAM_FAIL') throw error;
     fail(
       'The deck did not show the catalogue watch.',
-      'After approve, Buy shows Catalog Proof Live Door.',
+      'After approve, Buy shows the maker Catalog Proof on its own line.',
       { url: page.url(), text: (await pageText(page)).slice(0, 800), failed, cause: error instanceof Error ? error.message : String(error) },
     );
   } finally {
@@ -2355,763 +2080,6 @@ async function commandVerifyPublishResume(dryRun) {
   ok(report);
 }
 
-async function clearBuyerTaste(status) {
-  const session = await signIn(status, PEOPLE.buyer);
-  const events = await api(
-    status.url,
-    `/rest/v1/buyer_events?user_id=eq.${session.userId}&kind=in.(save,pass,dealer_click,undo,unsave)&select=listing_id,dealer_id,kind&order=occurred_at.asc,id.asc`,
-    { key: status.serviceKey },
-  );
-  const rows = Array.isArray(events.body) ? events.body : [];
-  const stacks = new Map();
-  const dealers = new Map();
-  for (const row of rows) {
-    if (row.dealer_id) dealers.set(row.listing_id, row.dealer_id);
-    const stack = stacks.get(row.listing_id) ?? [];
-    if (row.kind === 'undo') stack.pop();
-    else if (row.kind === 'unsave') {
-      const index = stack.lastIndexOf('save');
-      if (index >= 0) stack.splice(index, 1);
-    } else stack.push(row.kind);
-    stacks.set(row.listing_id, stack);
-  }
-  const payload = [];
-  for (const [listingId, stack] of stacks) {
-    for (let count = 0; count < stack.length; count += 1) {
-      payload.push({
-        id: crypto.randomUUID(),
-        kind: 'undo',
-        surface: 'buy',
-        occurred_at: new Date().toISOString(),
-        listing_id: listingId,
-        dealer_id: dealers.get(listingId),
-      });
-    }
-  }
-  if (payload.length === 0) return 0;
-  const logged = await api(status.url, '/rest/v1/rpc/log_buyer_events', {
-    key: status.anonKey,
-    token: session.accessToken,
-    method: 'POST',
-    body: { p_events: payload },
-  });
-  if (!logged.ok) {
-    fail('The buyer could not clear an earlier taste.', 'Undo events pop the actions the ranker still counts.', {
-      status: logged.status,
-      detail: logged.body,
-    });
-  }
-  return payload.length;
-}
-
-async function scrollGridToNextPage(page) {
-  const next = page.waitForResponse((response) => {
-    if (!response.url().includes('/rest/v1/rpc/rank_buy_feed')) return false;
-    if (response.request().method() !== 'POST') return false;
-    let payload = null;
-    try {
-      payload = response.request().postDataJSON();
-    } catch {
-      return false;
-    }
-    return typeof payload?.p_cursor === 'string' && payload.p_cursor.length > 0 && response.ok();
-  }, { timeout: 25_000 });
-  await page.getByRole('button', { name: 'Grid', exact: true }).click();
-  const deadline = Date.now() + 20_000;
-  while (Date.now() < deadline) {
-    await page.mouse.wheel(0, 1600);
-    await page.evaluate(() => {
-      for (const node of document.querySelectorAll('div')) {
-        if (node.scrollHeight > node.clientHeight + 40) node.scrollTop = node.scrollHeight;
-      }
-    });
-    const hit = await Promise.race([
-      next.then((response) => response),
-      page.waitForTimeout(500).then(() => null),
-    ]);
-    if (hit) {
-      const rows = await hit.json();
-      if (!Array.isArray(rows) || rows.length === 0) {
-        fail('The next Buy page was empty.', 'Scrolling the grid asks rank_buy_feed for the cursor of the first page.');
-      }
-      return { rows: rows.length, cursor: true };
-    }
-  }
-  const response = await next;
-  const rows = await response.json();
-  return { rows: Array.isArray(rows) ? rows.length : 0, cursor: true };
-}
-
-async function topDeckCard(page) {
-  const card = page.locator('[data-testid^="deck-card-"][aria-label]').first();
-  await card.waitFor({ state: 'visible', timeout: 20_000 });
-  const testId = await card.getAttribute('data-testid');
-  const label = await card.getAttribute('aria-label');
-  return { id: testId?.replace(/^deck-card-/, '') ?? null, label };
-}
-
-async function listingBrand(status, id) {
-  const row = await api(
-    status.url,
-    `/rest/v1/listings?id=eq.${id}&select=brand,brand_key`,
-    { key: status.anonKey },
-  );
-  return row.body?.[0] ?? null;
-}
-
-async function signInBuyerOnPage(page, email) {
-  const emailDoor = page.getByRole('button', { name: 'Continue with email' });
-  if (!(await emailDoor.isVisible().catch(() => false))) {
-    await page.goto(`http://127.0.0.1:${WEB_PORT}/sign-in`, { waitUntil: 'domcontentloaded' });
-  }
-  await emailDoor.waitFor({ state: 'visible', timeout: 20_000 });
-  await emailDoor.click();
-  await page.getByPlaceholder('you@example.com').fill(email);
-  const since = Date.now();
-  await page.getByRole('button', { name: 'Send me a code' }).click();
-  const code = await mailpitCode(email, since);
-  if (!code) {
-    fail('Mailpit did not receive a sign-in code.', 'Run up, then seed, then verify-rank again.');
-  }
-  await page.getByLabel('Sign-in code').fill(code);
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await page.waitForFunction(
-    () =>
-      Object.keys(localStorage).some((key) => {
-        const value = localStorage.getItem(key) ?? '';
-        return key.includes('auth-token') && value.includes('access_token');
-      }),
-    { timeout: 20_000 },
-  );
-  await page.goto(`http://127.0.0.1:${WEB_PORT}/`, { waitUntil: 'domcontentloaded' });
-  await page.getByText(/\d+ watches available/).first().waitFor({ state: 'visible', timeout: 20_000 });
-}
-
-async function commandVerifyRank(dryRun) {
-  if (dryRun) {
-    ok({
-      command: 'verify-rank',
-      dryRun: true,
-      writes: ['guest-taste.png', 'guest-feed.png', 'guest-page.png', 'ranked-feed.png', 'followed-feed.png', 'buyer-page.png', 'rank-buy.webm'],
-    });
-    return;
-  }
-  if (!webUp()) {
-    fail('The web build is not being served.', 'Run the web command first. verify-rank does not start a second server.');
-  }
-  const status = requireStack();
-  const evidence = evidenceDir();
-  mkdirSync(evidence, { recursive: true });
-  const files = {
-    taste: path.join(evidence, 'guest-taste.png'),
-    guest: path.join(evidence, 'guest-feed.png'),
-    ranked: path.join(evidence, 'ranked-feed.png'),
-    followed: path.join(evidence, 'followed-feed.png'),
-    guestPage: path.join(evidence, 'guest-page.png'),
-    buyerPage: path.join(evidence, 'buyer-page.png'),
-    video: path.join(evidence, 'rank-buy.webm'),
-    report: path.join(evidence, 'rank-report.json'),
-  };
-  const videoDir = path.join(evidence, 'rank-video-tmp');
-  rmSync(videoDir, { recursive: true, force: true });
-  mkdirSync(videoDir, { recursive: true });
-  const chromium = await loadChromium();
-  const browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    recordVideo: { dir: videoDir, size: { width: 390, height: 844 } },
-  });
-  const page = await context.newPage();
-  page.setDefaultTimeout(90_000);
-  page.on('popup', (popup) => {
-    void popup.close().catch(() => undefined);
-  });
-
-  let report = null;
-  try {
-    const cleared = await clearBuyerTaste(status);
-    await page.goto(`http://127.0.0.1:${WEB_PORT}/`, { waitUntil: 'domcontentloaded' });
-    const close = page.getByRole('button', { name: 'Close', exact: true });
-    const notNow = page.getByRole('button', { name: 'Not now', exact: true });
-    const dismiss = (await close.isVisible().catch(() => false)) ? close : notNow;
-    await dismiss.waitFor({ state: 'visible', timeout: 20_000 });
-    await shoot(page, files.taste);
-    await dismiss.click();
-    await page.getByText(/\d+ watches available/).first().waitFor({ state: 'visible', timeout: 20_000 });
-    const guestTop = await topDeckCard(page);
-    const guestBrand = await listingBrand(status, guestTop.id);
-    await shoot(page, files.guest);
-    await page.waitForTimeout(1000);
-    const guestPage = await scrollGridToNextPage(page);
-    await shoot(page, files.guestPage);
-    await page.waitForTimeout(1000);
-    await page.getByRole('button', { name: 'One at a time', exact: true }).click();
-    await topDeckCard(page);
-    await page.waitForTimeout(600);
-
-    await signInBuyerOnPage(page, PEOPLE.buyer.email);
-    let clickedCard = await topDeckCard(page);
-    let clickedBrand = await listingBrand(status, clickedCard.id);
-    for (let pass = 0; pass < 4 && clickedBrand?.brand_key === 'rolex'; pass += 1) {
-      const before = clickedCard.id;
-      await page.keyboard.press('ArrowLeft');
-      await page.waitForFunction(
-        (previous) => {
-          const card = document.querySelector('[data-testid^="deck-card-"][aria-label]');
-          return card && card.getAttribute('data-testid') !== previous;
-        },
-        `deck-card-${before}`,
-        { timeout: 20_000 },
-      );
-      clickedCard = await topDeckCard(page);
-      clickedBrand = await listingBrand(status, clickedCard.id);
-    }
-    if (!clickedBrand || clickedBrand.brand_key === 'rolex') {
-      fail(
-        'The deck stayed on Rolex after the passes.',
-        'Passing a leading Rolex should reveal the next brand. That card is the one the proof clicks.',
-        { label: clickedCard.label, brand: clickedBrand },
-      );
-    }
-    const logged = page.waitForResponse(
-      (response) => response.url().includes('log_buyer_events') && response.request().method() === 'POST',
-      { timeout: 20_000 },
-    );
-    const [loggedResponse] = await Promise.all([
-      logged,
-      page
-        .locator(`[data-testid="deck-card-${clickedCard.id}"]`)
-        .getByRole('link', { name: 'View on dealer site' })
-        .click(),
-    ]);
-    if (!loggedResponse.ok()) {
-      fail('The dealer click was not logged.', 'Save, pass, and dealer click flush immediately so a reload sees them.', {
-        status: loggedResponse.status(),
-      });
-    }
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.getByText(/\d+ watches available/).first().waitFor({ state: 'visible', timeout: 20_000 });
-    const rankedTop = await topDeckCard(page);
-    const rankedBrand = await listingBrand(status, rankedTop.id);
-    await shoot(page, files.ranked);
-    if (rankedBrand?.brand_key !== clickedBrand.brand_key) {
-      fail(
-        'The clicked brand did not lead the deck after reload.',
-        'A dealer click outweighs a save. Reload refetches the ranked page.',
-        { clicked: clickedBrand, top: rankedBrand, label: rankedTop.label },
-      );
-    }
-
-    const session = await signIn(status, PEOPLE.buyer);
-    const dealerId = await dealerIdOf(status, 'dealer');
-    const followed = await api(status.url, '/rest/v1/dealer_follows', {
-      key: status.anonKey,
-      token: session.accessToken,
-      method: 'POST',
-      prefer: 'resolution=ignore-duplicates,return=minimal',
-      body: { user_id: session.userId, dealer_id: dealerId },
-    });
-    if (!followed.ok && followed.status !== 409) {
-      fail('The buyer could not follow Test Bench.', 'Run seed so the shop and the buyer exist.', {
-        status: followed.status,
-        detail: followed.body,
-      });
-    }
-    const dealerSession = await signIn(status, PEOPLE.dealer);
-    const imported = await api(status.url, '/functions/v1/import-listings', {
-      key: status.anonKey,
-      token: dealerSession.accessToken,
-      method: 'POST',
-      body: {
-        action: 'fixture',
-        dealerId,
-        listings: [JSON.parse(readFileSync(FIXTURE, 'utf8'))],
-      },
-    });
-    if (!imported.ok) {
-      fail('Fixture import failed.', 'The local import-listings function must allow action fixture.', {
-        status: imported.status,
-        detail: imported.body,
-      });
-    }
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.getByText(/\d+ watches available/).first().waitFor({ state: 'visible', timeout: 20_000 });
-    const followedTop = await topDeckCard(page);
-    const followedBrand = await listingBrand(status, followedTop.id);
-    await shoot(page, files.followed);
-    await page.waitForTimeout(1000);
-    const buyerPage = await scrollGridToNextPage(page);
-    await shoot(page, files.buyerPage);
-    await page.waitForTimeout(1000);
-    if (followedBrand?.brand_key !== 'fixture' || !String(followedTop.label).startsWith('Fixture')) {
-      fail(
-        'The followed shop did not lead the deck.',
-        'The fixture watch has three photos. A follow outweighs one click, so Fixture Drop is first after reload.',
-        { label: followedTop.label, brand: followedBrand, import: imported.body },
-      );
-    }
-
-    report = {
-      command: 'verify-rank',
-      guest: { label: guestTop.label, brand: guestBrand.brand },
-      clicked: { label: clickedCard.label, brand: clickedBrand.brand },
-      ranked: { label: rankedTop.label, brand: rankedBrand.brand },
-      followed: { label: followedTop.label, brand: followedBrand.brand, dealerId },
-      guestPage,
-      buyerPage,
-      cleared,
-    };
-    writeFileSync(files.report, JSON.stringify(report, null, 2));
-  } catch (error) {
-    const failed = path.join(evidence, 'rank-failed.png');
-    await shoot(page, failed).catch(() => undefined);
-    fail(
-      error instanceof Error ? error.message : String(error),
-      'The rank proof drives a guest dismiss, a dealer click, and a followed shop. The failed screenshot is rank-failed.png.',
-      { url: page.url(), text: (await pageText(page)).slice(0, 800), failed },
-    );
-  } finally {
-    const video = page.video();
-    await context.close();
-    await browser.close();
-    if (video) {
-      const recorded = await video.path();
-      if (recorded && existsSync(recorded)) renameSync(recorded, files.video);
-    }
-    rmSync(videoDir, { recursive: true, force: true });
-  }
-  if (!report || !existsSync(files.video)) {
-    fail('The rank video was not saved.', 'Playwright writes it when the context closes. The png files stay in the evidence directory.');
-  }
-  ok({ ...report, files });
-}
-
-async function sealLatestBatch(status) {
-  const batchId = crypto.randomUUID();
-  const sealed = await api(status.url, '/rest/v1/rpc/seal_catalogue_batch', {
-    key: status.serviceKey,
-    method: 'POST',
-    body: { p_batch_id: batchId },
-  });
-  if (!sealed.ok) {
-    fail(
-      'seal_catalogue_batch failed.',
-      'The local service role seals a batch. This command does not call the hosted project.',
-      { status: sealed.status, detail: sealed.body },
-    );
-  }
-  const latest = await api(status.url, '/rest/v1/rpc/latest_catalogue_batch', {
-    key: status.anonKey,
-    method: 'POST',
-    body: {},
-  });
-  const row = Array.isArray(latest.body) ? latest.body[0] : null;
-  const count = Array.isArray(row?.listing_ids) ? row.listing_ids.length : 0;
-  if (!latest.ok || count < 1) {
-    fail(
-      'The sealed batch has no watches on the deck.',
-      'Import a fixture listing with three photos on an approved shop, then seal. An empty latest batch draws no badge.',
-      { status: latest.status, detail: latest.body, sealed: sealed.body },
-    );
-  }
-  return { batchId: row.batch_id, count };
-}
-
-async function importFixture(status) {
-  const fixture = JSON.parse(readFileSync(FIXTURE, 'utf8'));
-  const session = await signIn(status, PEOPLE.dealer);
-  const dealerId = await dealerIdOf(status, 'dealer');
-  const result = await api(status.url, '/functions/v1/import-listings', {
-    key: status.anonKey,
-    token: session.accessToken,
-    method: 'POST',
-    body: { action: 'fixture', dealerId, listings: [fixture] },
-  });
-  if (!result.ok) {
-    fail(
-      'Fixture import failed.',
-      'import-listings action "fixture" is local-only. Run up, then seed.',
-      { status: result.status, detail: result.body },
-    );
-  }
-  return result.body?.listings?.[0]?.id ?? null;
-}
-
-async function dismissArrival(page) {
-  const close = page.getByRole('button', { name: 'Close', exact: true });
-  if (await close.isVisible().catch(() => false)) await close.click();
-}
-
-async function newTabLabel(page) {
-  return (await page.locator('[role="tab"][aria-label^="New"]').first().getAttribute('aria-label')) ?? '';
-}
-
-async function waitForNewLabel(page, expected) {
-  const tab = page.locator(`[role="tab"][aria-label="${expected}"]`);
-  await tab.first().waitFor({ state: 'visible', timeout: 30_000 });
-}
-
-async function reloadAndExpectClear(page) {
-  const pending = page.waitForResponse(
-    (response) => response.url().includes('latest_catalogue_batch') && response.ok(),
-    { timeout: 20_000 },
-  );
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  await pending;
-  await dismissArrival(page);
-  const deadline = Date.now() + 2_000;
-  let label = '';
-  while (Date.now() < deadline) {
-    label = await newTabLabel(page);
-    if (label !== 'New') break;
-    await page.waitForTimeout(100);
-  }
-  if (label !== 'New') {
-    fail(
-      'The New badge came back after a reload.',
-      'Opening New stores the batch id on this device. Reloading on Buy must keep the tab named New, with no count.',
-      { label },
-    );
-  }
-}
-
-async function commandVerifyNewBadge(dryRun) {
-  if (dryRun) {
-    ok({
-      command: 'verify-new-badge',
-      dryRun: true,
-      writes: [
-        'phone-badge.png',
-        'phone-opened.png',
-        'phone-reloaded.png',
-        'phone-returned.png',
-        'desktop-badge.png',
-        'desktop-opened.png',
-        'desktop-reloaded.png',
-        'desktop-returned.png',
-        'new-badge.webm',
-      ],
-    });
-    return;
-  }
-  if (!webUp()) {
-    fail('The web build is not being served.', 'Run the web command first. verify-new-badge does not start a second server.');
-  }
-  const status = requireStack();
-  const evidence = evidenceDir();
-  mkdirSync(evidence, { recursive: true });
-  const files = {
-    phoneBadge: path.join(evidence, 'phone-badge.png'),
-    phoneOpened: path.join(evidence, 'phone-opened.png'),
-    phoneReloaded: path.join(evidence, 'phone-reloaded.png'),
-    phoneReturned: path.join(evidence, 'phone-returned.png'),
-    desktopBadge: path.join(evidence, 'desktop-badge.png'),
-    desktopOpened: path.join(evidence, 'desktop-opened.png'),
-    desktopReloaded: path.join(evidence, 'desktop-reloaded.png'),
-    desktopReturned: path.join(evidence, 'desktop-returned.png'),
-    video: path.join(evidence, 'new-badge.webm'),
-    report: path.join(evidence, 'new-badge-report.json'),
-  };
-  await importFixture(status);
-  const first = await sealLatestBatch(status);
-
-  const videoDir = path.join(evidence, 'new-badge-video-tmp');
-  rmSync(videoDir, { recursive: true, force: true });
-  mkdirSync(videoDir, { recursive: true });
-  const chromium = await loadChromium();
-  const browser = await chromium.launch({ headless: true });
-  const phoneContext = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    recordVideo: { dir: videoDir, size: { width: 390, height: 844 } },
-  });
-  const phone = await phoneContext.newPage();
-  phone.setDefaultTimeout(90_000);
-  const desktopContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  const desktop = await desktopContext.newPage();
-  desktop.setDefaultTimeout(90_000);
-
-  let report = null;
-  try {
-    await phone.goto(`http://127.0.0.1:${WEB_PORT}/`, { waitUntil: 'domcontentloaded' });
-    await ensureSignedIn(phone, PEOPLE.buyer.email);
-    await dismissArrival(phone);
-    await waitForNewLabel(phone, `New, ${first.count}`);
-    await shoot(phone, files.phoneBadge);
-    await phone.locator(`[role="tab"][aria-label="New, ${first.count}"]`).first().click();
-    await pageBatch(phone);
-    await waitForNewLabel(phone, 'New');
-    await shoot(phone, files.phoneOpened);
-    await phone.locator('[role="tab"][aria-label="Buy"]').first().click();
-    await reloadAndExpectClear(phone);
-    await shoot(phone, files.phoneReloaded);
-
-    await desktop.goto(`http://127.0.0.1:${WEB_PORT}/`, { waitUntil: 'domcontentloaded' });
-    await Promise.race([
-      desktop.getByRole('button', { name: 'Not now', exact: true }).waitFor({ state: 'visible', timeout: 20_000 }),
-      desktop.getByRole('button', { name: 'Close', exact: true }).waitFor({ state: 'visible', timeout: 20_000 }),
-      desktop.getByRole('tab', { name: /^New/ }).waitFor({ state: 'visible', timeout: 20_000 }),
-    ]);
-    await dismissArrival(desktop);
-    await waitForNewLabel(desktop, `New, ${first.count}`);
-    await shoot(desktop, files.desktopBadge);
-    await desktop.locator(`[role="tab"][aria-label="New, ${first.count}"]`).first().click();
-    await pageBatch(desktop);
-    await waitForNewLabel(desktop, 'New');
-    await shoot(desktop, files.desktopOpened);
-    await desktop.locator('[role="tab"][aria-label="Buy"]').first().click();
-    await reloadAndExpectClear(desktop);
-    await shoot(desktop, files.desktopReloaded);
-
-    const listingId = await importFixture(status);
-    const second = await sealLatestBatch(status);
-    if (second.batchId === first.batchId) {
-      fail('The second seal reused the first batch.', 'A newer watch needs a new batch id or the badge cannot come back.');
-    }
-
-    await phone.reload({ waitUntil: 'domcontentloaded' });
-    await dismissArrival(phone);
-    await waitForNewLabel(phone, `New, ${second.count}`);
-    await shoot(phone, files.phoneReturned);
-    await desktop.reload({ waitUntil: 'domcontentloaded' });
-    await desktop
-      .getByRole('button', { name: 'Close', exact: true })
-      .waitFor({ state: 'visible', timeout: 8_000 })
-      .catch(() => undefined);
-    await dismissArrival(desktop);
-    await waitForNewLabel(desktop, `New, ${second.count}`);
-    await shoot(desktop, files.desktopReturned);
-
-    report = {
-      command: 'verify-new-badge',
-      first,
-      second,
-      listingId,
-      phone: 'signed-in buyer, 390x844',
-      desktop: 'guest, 1280x800',
-    };
-    writeFileSync(files.report, JSON.stringify(report, null, 2));
-  } catch (error) {
-    const failed = path.join(evidence, 'new-badge-failed.png');
-    await shoot(phone, failed).catch(() => undefined);
-    fail(
-      error instanceof Error ? error.message : String(error),
-      'The New badge proof signs in on a phone, opens New, reloads on Buy, then seals a newer fixture. The failed screenshot is new-badge-failed.png.',
-      { url: phone.url(), text: (await pageText(phone)).slice(0, 800), failed },
-    );
-  } finally {
-    const video = phone.video();
-    await phoneContext.close();
-    await desktopContext.close();
-    await browser.close();
-    if (video) {
-      const recorded = await video.path();
-      if (recorded && existsSync(recorded)) renameSync(recorded, files.video);
-    }
-    rmSync(videoDir, { recursive: true, force: true });
-  }
-  if (!report || !existsSync(files.video)) {
-    fail('The New badge video was not saved.', 'Playwright writes it when the context closes.');
-  }
-  ok({ ...report, files });
-}
-
-async function mailpitLink(email, since) {
-  const deadline = Date.now() + 20_000;
-  while (Date.now() < deadline) {
-    const list = await fetch('http://127.0.0.1:54324/api/v1/messages');
-    if (list.ok) {
-      const payload = await list.json();
-      const matches = (payload.messages ?? []).filter((message) => {
-        const addressed = (message.To ?? []).some(
-          (entry) => (entry.Address ?? '').toLowerCase() === email.toLowerCase(),
-        );
-        const created = Date.parse(message.Created);
-        return addressed && (Number.isNaN(created) || created >= since - 2000);
-      });
-      matches.sort((a, b) => Date.parse(b.Created) - Date.parse(a.Created));
-      const match = matches[0];
-      if (match) {
-        const detail = await fetch(`http://127.0.0.1:54324/api/v1/message/${match.ID}`);
-        const body = await detail.json();
-        const text = `${body.Text ?? ''}\n${body.HTML ?? ''}`;
-        const href = text.match(/href="([^"]*token_hash[^"]*)"/i)?.[1];
-        if (href) return href.replaceAll('&amp;', '&');
-      }
-    }
-    await new Promise((resolve) => setTimeout(resolve, 400));
-  }
-  return null;
-}
-
-async function commandVerifyGuestSave(dryRun) {
-  if (dryRun) {
-    ok({
-      command: 'verify-guest-save',
-      dryRun: true,
-      writes: ['guest-deck.png', 'save-prompt.png', 'dismissed.png', 'after-pass.png', 'first-run.png', 'wishlist.png', 'guest-save.webm'],
-    });
-    return;
-  }
-  if (!webUp()) {
-    fail('The web build is not being served.', 'Run the web command first. verify-guest-save does not start a second server.');
-  }
-  const status = requireStack();
-  const evidence = evidenceDir();
-  mkdirSync(evidence, { recursive: true });
-  const files = {
-    deck: path.join(evidence, 'guest-deck.png'),
-    prompt: path.join(evidence, 'save-prompt.png'),
-    dismissed: path.join(evidence, 'dismissed.png'),
-    passed: path.join(evidence, 'after-pass.png'),
-    firstRun: path.join(evidence, 'first-run.png'),
-    wishlist: path.join(evidence, 'wishlist.png'),
-    video: path.join(evidence, 'guest-save.webm'),
-    report: path.join(evidence, 'guest-save-report.json'),
-  };
-  const videoDir = path.join(evidence, 'guest-save-video-tmp');
-  rmSync(videoDir, { recursive: true, force: true });
-  mkdirSync(videoDir, { recursive: true });
-  const chromium = await loadChromium();
-  const browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({
-    viewport: { width: 1280, height: 800 },
-    recordVideo: { dir: videoDir, size: { width: 1280, height: 800 } },
-  });
-  const page = await context.newPage();
-  page.setDefaultTimeout(90_000);
-  const saveCopy = 'Sign in to keep this watch on your wishlist.';
-  let report = null;
-  try {
-    await page.goto(`http://127.0.0.1:${WEB_PORT}/`, { waitUntil: 'domcontentloaded' });
-    const close = page.getByRole('button', { name: 'Close', exact: true });
-    await close.waitFor({ state: 'visible', timeout: 20_000 });
-    await close.click();
-    await page.getByText(/\$[\d,]+/).first().waitFor({ state: 'visible', timeout: 20_000 });
-    await page.keyboard.press('s');
-    const first = await topDeckCard(page);
-    await shoot(page, files.deck);
-    await page.keyboard.press('ArrowRight');
-    await page.getByText(saveCopy, { exact: true }).waitFor({ state: 'visible', timeout: 20_000 });
-    await page.getByRole('button', { name: 'Continue with email' }).waitFor({ state: 'visible', timeout: 20_000 });
-    await page.waitForTimeout(400);
-    const held = await page.evaluate(() => localStorage.getItem('graham.guest.pending-save'));
-    if (!held || !held.includes(first.id)) {
-      fail('The save was not held on this browser.', 'A guest save writes graham.guest.pending-save before the sheet opens.', {
-        held,
-        card: first,
-      });
-    }
-    await shoot(page, files.prompt);
-    await page.keyboard.press('Escape');
-    await page.getByText(saveCopy, { exact: true }).waitFor({ state: 'hidden', timeout: 20_000 });
-    const still = await topDeckCard(page);
-    if (still.id !== first.id) {
-      fail('Dismissing the sheet took the watch off the deck.', 'A refused save springs the card back.', { first, still });
-    }
-    const dropped = await page.evaluate(() => localStorage.getItem('graham.guest.pending-save'));
-    if (dropped) {
-      fail('Dismissing the sheet kept the save.', 'Close with no session removes graham.guest.pending-save.', { dropped });
-    }
-    await shoot(page, files.dismissed);
-    await page.keyboard.press('ArrowLeft');
-    await page.waitForFunction(
-      (previous) => {
-        const card = document.querySelector('[data-testid^="deck-card-"][aria-label]');
-        return card && card.getAttribute('data-testid') !== previous;
-      },
-      `deck-card-${first.id}`,
-      { timeout: 20_000 },
-    );
-    if (await page.getByText(saveCopy, { exact: true }).isVisible().catch(() => false)) {
-      fail('A pass opened the sign-in sheet.', 'A left swipe never asks a guest to sign in.');
-    }
-    const passed = await topDeckCard(page);
-    await shoot(page, files.passed);
-    await page.keyboard.press('ArrowRight');
-    await page.getByText(saveCopy, { exact: true }).waitFor({ state: 'visible', timeout: 20_000 });
-    const email = `guest-save-${Date.now()}@graham.test`;
-    await page.getByRole('button', { name: 'Continue with email' }).click();
-    await page.getByPlaceholder('you@example.com').fill(email);
-    const since = Date.now();
-    await page.getByRole('button', { name: 'Send me a code' }).click();
-    const link = await mailpitLink(email, since);
-    if (!link || !link.includes('token_hash=')) {
-      fail('Mailpit did not receive an email link.', 'Run up so the local mailer can deliver the code and the link.', { email });
-    }
-    const other = await context.newPage();
-    await other.goto(`http://127.0.0.1:${WEB_PORT}/`, { waitUntil: 'domcontentloaded' });
-    const shared = await other.evaluate(() => localStorage.getItem('graham.guest.pending-save'));
-    await other.close();
-    if (!shared || !shared.includes(passed.id)) {
-      fail('A new tab could not see the held save.', 'The pending save lives in localStorage, which a new tab on this origin shares.', {
-        shared,
-        card: passed,
-      });
-    }
-    await page.goto(link, { waitUntil: 'domcontentloaded' });
-    const nameLine = page.getByRole('textbox', { name: 'Your name' });
-    await nameLine.waitFor({ state: 'visible', timeout: 30_000 });
-    await nameLine.fill('Guest Saver');
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await page.getByRole('button', { name: 'Skip', exact: true }).waitFor({ state: 'visible', timeout: 30_000 });
-    await shoot(page, files.firstRun);
-    await page.getByRole('button', { name: 'Skip', exact: true }).click();
-    await page.getByText(/\$[\d,]+/).first().waitFor({ state: 'visible', timeout: 20_000 });
-    await page.getByRole('tab', { name: /Wishlist/ }).click();
-    await page.getByText(passed.label, { exact: false }).first().waitFor({ state: 'visible', timeout: 20_000 });
-    await shoot(page, files.wishlist);
-    const saved = await page.evaluate(async (anon) => {
-      const key = Object.keys(localStorage).find((name) => name.includes('auth-token'));
-      const session = JSON.parse(localStorage.getItem(key) ?? '{}');
-      const token = session.access_token;
-      const userId = session.user?.id;
-      const response = await fetch(`${window.location.origin.includes('8091') ? 'http://127.0.0.1:54321' : ''}/rest/v1/swipes?select=listing_id,direction&actor_id=eq.${userId}`, {
-        headers: { apikey: anon, Authorization: `Bearer ${token}` },
-      });
-      return response.json();
-    }, status.anonKey);
-    const row = Array.isArray(saved) ? saved.find((entry) => entry.listing_id === passed.id && entry.direction === 'right') : null;
-    if (!row) {
-      fail('The watch is not a wishlist row.', 'Sign-in upserts the held save as a right swipe.', { saved, card: passed });
-    }
-    report = {
-      command: 'verify-guest-save',
-      dismissed: first.label,
-      passed: passed.label,
-      savedListingId: passed.id,
-      email,
-      linkHost: new URL(link).host,
-      newTab: true,
-    };
-    writeFileSync(files.report, JSON.stringify(report, null, 2));
-  } catch (error) {
-    const failed = path.join(evidence, 'guest-save-failed.png');
-    await shoot(page, failed).catch(() => undefined);
-    fail(
-      error instanceof Error ? error.message : String(error),
-      'The guest-save proof dismisses arrival, saves, dismisses, passes, then opens the email link in a new tab. The failed screenshot is guest-save-failed.png.',
-      { url: page.url(), text: (await pageText(page)).slice(0, 800), failed },
-    );
-  } finally {
-    const video = page.video();
-    await context.close();
-    await browser.close();
-    if (video) {
-      const recorded = await video.path();
-      if (recorded && existsSync(recorded)) renameSync(recorded, files.video);
-    }
-    rmSync(videoDir, { recursive: true, force: true });
-  }
-  if (!report || !existsSync(files.video)) {
-    fail('The guest-save video was not saved.', 'Playwright writes it when the context closes.');
-  }
-  ok({ ...report, files });
-}
-
-async function pageBatch(page) {
-  await page.getByText(/watch(es)? from /).first().waitFor({ state: 'visible', timeout: 20_000 });
-}
-
 const commands = {
   doctor: () => commandDoctor(),
   up: () => commandUp(dryRun),
@@ -3122,17 +2090,13 @@ const commands = {
   'notify-drops': () => commandNotify(dryRun),
   'drops-status': () => commandDropsStatus(rest[0]),
   web: () => commandWeb(dryRun),
-  screenshot: () => commandScreenshot(rest[0], rest[1], asFlag.value),
-  tour: () => commandTour(rest[0], dryRun),
+  screenshot: () => commandScreenshot(rest[0], rest[1]),
   cleanup: () => commandCleanup(dryRun),
   'reset-proof': () => commandReset(dryRun),
   'verify-drops': () => commandVerify(dryRun),
   'verify-operator': () => commandVerifyOperator(dryRun),
   'verify-operator-catalog': () => commandVerifyOperatorCatalog(dryRun),
   'verify-publish-resume': () => commandVerifyPublishResume(dryRun),
-  'verify-rank': () => commandVerifyRank(dryRun),
-  'verify-new-badge': () => commandVerifyNewBadge(dryRun),
-  'verify-guest-save': () => commandVerifyGuestSave(dryRun),
   'seed-feed': () => commandSeedFeed({ dryRun, api, requireStack, fail, ok }),
   'verify-feed': () =>
     commandVerifyFeed({
@@ -3155,7 +2119,7 @@ const run = commands[command];
 if (!run) {
   fail(
     `Unknown command "${command ?? ''}".`,
-    'Commands: doctor, up, seed, seed-feed, sign-in <user>, follow <user> <dealer>, import, notify-drops, drops-status <user>, web, screenshot <route> <path> --as <user>, tour <dealerId>, reset-proof, verify-drops, verify-feed, verify-operator, verify-operator-catalog, verify-publish-resume, verify-rank, verify-new-badge, verify-guest-save, cleanup. Add --dry-run on up, seed, seed-feed, sign-in, follow, import, notify-drops, web, tour, cleanup, reset-proof, verify-drops, verify-feed, verify-operator, verify-operator-catalog, verify-publish-resume, verify-rank, verify-new-badge, verify-guest-save. verify-feed takes --label.',
+    'Commands: doctor, up, seed, seed-feed, sign-in <user>, follow <user> <dealer>, import, notify-drops, drops-status <user>, web, screenshot <route> <path>, reset-proof, verify-drops, verify-feed, verify-operator, verify-operator-catalog, verify-publish-resume, cleanup. Add --dry-run on up, seed, seed-feed, sign-in, follow, import, notify-drops, web, cleanup, reset-proof, verify-drops, verify-feed, verify-operator, verify-operator-catalog, verify-publish-resume. verify-feed takes --label. screenshot routes are / and /saved.',
   );
 }
 
