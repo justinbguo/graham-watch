@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { buyerNativePrice, buyerUsdCents, formatBuyerPrice } from '../src/lib/format.ts';
+import { buyerUsdCents, formatBuyerPrice } from '../src/lib/format.ts';
 import { FRANKFURTER_URL, parseFrankfurter, usdCentsFromRate } from './fx-rates.mjs';
 
 const QUOTE = {
@@ -12,20 +12,9 @@ const QUOTE = {
 
 function card(overrides = {}) {
   return {
-    brand: 'Omega',
-    brand_key: 'omega',
-    model: 'Speedmaster',
-    reference: '145.022',
-    dealer_id: 'shop',
-    style: 'chronograph',
-    case_material: 'steel',
-    winding: 'manual',
-    complications: [],
     price_cents: 500_000,
     currency: 'USD',
     price_usd_cents: 500_000,
-    case_size_mm: 36,
-    year: 1968,
     ...overrides,
   };
 }
@@ -64,7 +53,6 @@ test('dollar cents are the rounded product of the price and dollars per unit', (
 test('a buyer sees dollars, and the shop price when no rate exists', () => {
   assert.equal(buyerUsdCents(card()), 500_000);
   assert.equal(formatBuyerPrice(card()), '$5,000');
-  assert.equal(buyerNativePrice(card()), null);
   assert.equal(buyerUsdCents(card({ currency: ' usd ', price_usd_cents: null })), 500_000);
   assert.equal(buyerUsdCents(card({ price_cents: null, price_usd_cents: null, currency: null })), null);
   assert.equal(formatBuyerPrice(card({ price_cents: null, price_usd_cents: null })), 'Price on request');
@@ -72,10 +60,8 @@ test('a buyer sees dollars, and the shop price when no rate exists', () => {
   const euro = card({ price_cents: 1_000_000, currency: 'EUR', price_usd_cents: 1_080_000 });
   assert.equal(buyerUsdCents(euro), 1_080_000);
   assert.equal(formatBuyerPrice(euro), '$10,800');
-  assert.equal(buyerNativePrice(euro), '€10,000');
 
   const unrated = card({ price_cents: 1_000_000, currency: 'EUR', price_usd_cents: null });
   assert.equal(buyerUsdCents(unrated), null);
   assert.equal(formatBuyerPrice(unrated), '€10,000');
-  assert.equal(buyerNativePrice(unrated), null);
 });
