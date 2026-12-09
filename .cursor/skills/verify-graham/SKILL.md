@@ -89,7 +89,7 @@ node .cursor/skills/verify-graham/control-graham.mjs verify-guest-save
 node .cursor/skills/verify-graham/control-graham.mjs cleanup
 ```
 
-`npm run verify:drops` is `verify-drops`. `npm run verify:feed` is `verify-feed`. It seeds the local catalogue, then opens a signed-out browser at 1440×900, 1280×720, and 390×844. The checks fail until one Pacific-day grid is on screen, with no sign-in control. `--label` chooses the screenshot folder. The script uses `before`.
+`npm run verify:drops` is `verify-drops`. `npm run verify:feed` is `verify-feed`. It seeds the local catalogue, then opens a signed-out browser at 1440×900, 1280×720, and 390×844. The checks fail until one Pacific-day grid is on screen, with no sign-in control, and two saves are the wishlist, newest first. `--label` chooses the screenshot folder. The script uses `before`. `GRAHAM_WEB_PORT` serves this worktree on that port.
 
 Fixture people, created by `seed`:
 

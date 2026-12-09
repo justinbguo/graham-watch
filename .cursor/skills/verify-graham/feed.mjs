@@ -38,6 +38,7 @@ export const CONTRACT = {
     'feed-card-reference': 'Reference, or the model when reference is null.',
     'feed-card-year': 'Year. Omit the node when year is null.',
     'feed-card-price': 'Price. Dollars from price_usd_cents, otherwise the shop amount and currency.',
+    'feed-card-save': 'Button on the card. Saves that watch and does not open the dealer page.',
   },
   labels: ['Today', 'Yesterday', 'Tuesday, Nov 10'],
   absent: ['New arrivals', 'Existing stock', 'Log in or create an account', 'Continue with email'],
@@ -315,7 +316,6 @@ async function ensurePhotoServer(deps) {
     try {
       process.kill(Number(pid), 'SIGTERM');
     } catch {
-      // The process already exited.
     }
     await new Promise((resolve) => setTimeout(resolve, 300));
   }
@@ -538,6 +538,48 @@ function blocker(grid) {
   return hit ? `covering text: ${hit}` : '';
 }
 
+function mergeHeadings(have, batch) {
+  if (!batch.length) return have;
+  for (let start = 0; start <= have.length; start += 1) {
+    const overlap = Math.min(have.length - start, batch.length);
+    let aligned = true;
+    for (let index = 0; index < overlap; index += 1) {
+      if (have[start + index] !== batch[index]) aligned = false;
+    }
+    const batchFits = overlap === batch.length;
+    const reachesEnd = start + overlap === have.length;
+    if (aligned && overlap > 0 && (batchFits || reachesEnd)) {
+      return [...have.slice(0, start), ...batch, ...have.slice(start + overlap)];
+    }
+    if (aligned && overlap === 0 && start === have.length) return [...have, ...batch];
+  }
+  return [...have, ...batch];
+}
+
+async function settlePhotos(page) {
+  await page.evaluate(async (limit) => {
+    const photos = [...document.querySelectorAll('[data-testid="feed-card-photo"]')];
+    await Promise.all(
+      photos.map(
+        (photo) =>
+          new Promise((resolve) => {
+            if (!(photo instanceof HTMLImageElement) || photo.complete || photo.dataset.feedWaited === '1') {
+              resolve();
+              return;
+            }
+            const done = () => {
+              photo.dataset.feedWaited = '1';
+              resolve();
+            };
+            photo.addEventListener('load', done, { once: true });
+            photo.addEventListener('error', done, { once: true });
+            setTimeout(done, limit);
+          }),
+      ),
+    );
+  }, 4000);
+}
+
 async function harvest(page) {
   await page.evaluate(() => {
     const list = document.querySelector('[data-testid="feed-list"]');
@@ -545,24 +587,30 @@ async function harvest(page) {
     window.scrollTo(0, 0);
   });
   const seen = new Map();
-  const headings = [];
+  let headings = [];
   let currentDay = null;
   let idle = 0;
   for (let step = 0; step < 240 && seen.size < 280; step += 1) {
+    await settlePhotos(page);
     const batch = await page.evaluate(readSlice);
+    const batchHeadings = [];
     let added = 0;
     for (const item of batch) {
       if (item.kind === 'day') {
-        if (headings.at(-1) !== item.text) headings.push(item.text);
+        batchHeadings.push(item.text);
         currentDay = item.text;
         continue;
       }
       const key = item.id || `missing-${seen.size}`;
-      if (!seen.has(key)) {
+      const stored = seen.get(key);
+      if (!stored) {
         seen.set(key, { ...item, dayHeading: currentDay });
         added += 1;
+      } else if (!stored.photo?.naturalWidth && item.photo?.naturalWidth) {
+        seen.set(key, { ...stored, photo: item.photo });
       }
     }
+    headings = mergeHeadings(headings, batchHeadings);
     const moved = await page.evaluate(() => {
       const list = document.querySelector('[data-testid="feed-list"]');
       const scrollingList = list && list.scrollHeight > list.clientHeight + 8;
@@ -590,6 +638,83 @@ async function readClick(page) {
   const landed = popup ? popup.url() : page.url();
   if (popup) await popup.close().catch(() => undefined);
   return { popup: Boolean(popup), landed, href };
+}
+
+async function readProbe(page, origin) {
+  const probe = await page.context().newPage();
+  try {
+    await probe.goto(`${origin}/listing/feed-probe`, { waitUntil: 'domcontentloaded' });
+    await probe
+      .waitForFunction(() => (document.querySelector('#root')?.innerText ?? '').trim().length > 0, { timeout: 8000 })
+      .catch(() => undefined);
+    return (await probe.locator('body').innerText().catch(() => '')).slice(0, 400);
+  } finally {
+    await probe.close();
+  }
+}
+
+async function readWishlist(page, origin) {
+  await page.evaluate(() => {
+    const list = document.querySelector('[data-testid="feed-list"]');
+    if (list) list.scrollTop = 0;
+    window.scrollTo(0, 0);
+  });
+  const saves = page.locator('[data-testid="feed-card-save"]');
+  const saveCount = await saves.count();
+  if (saveCount < 2) return { error: `found ${saveCount} save controls`, expected: [], ids: [], headings: [] };
+  const cards = page.locator('[data-testid="feed-card"]');
+  const saved = [];
+  for (let index = 0; index < 2; index += 1) {
+    const id = await cards.nth(index).getAttribute('data-listing-id');
+    saved.push(id);
+    const here = page.url();
+    const popupPromise = page.context().waitForEvent('page', { timeout: 1200 }).catch(() => null);
+    await saves.nth(index).click();
+    const popup = await popupPromise;
+    if (popup) {
+      const landed = popup.url();
+      await popup.close().catch(() => undefined);
+      return { error: `save opened ${landed}`, expected: saved, ids: [], headings: [] };
+    }
+    if (page.url() !== here || !page.url().startsWith(origin)) {
+      return { error: `save navigated to ${page.url()}`, expected: saved, ids: [], headings: [] };
+    }
+    await saves
+      .nth(index)
+      .waitFor({ state: 'visible', timeout: 2000 })
+      .catch(() => undefined);
+  }
+  const expected = [saved[1], saved[0]];
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page
+    .getByTestId('feed-card')
+    .first()
+    .waitFor({ state: 'visible', timeout: 8000 })
+    .catch(() => undefined);
+  const wishlist = page.getByRole('tab', { name: /Wishlist/ }).or(page.getByRole('link', { name: /Wishlist/ }));
+  if ((await wishlist.count()) === 0) return { error: 'no Wishlist tab', expected, ids: [], headings: [] };
+  await wishlist.first().click();
+  await page
+    .waitForFunction(
+      () => {
+        const text = document.body?.innerText ?? '';
+        return (
+          document.querySelectorAll('[data-testid="feed-card"]').length > 0 ||
+          text.includes('Nothing saved') ||
+          text.includes('did not load')
+        );
+      },
+      { timeout: 8000 },
+    )
+    .catch(() => undefined);
+  const slice = await page.evaluate(readSlice);
+  return {
+    error: '',
+    expected,
+    ids: slice.filter((item) => item.kind === 'card').map((item) => item.id),
+    headings: slice.filter((item) => item.kind === 'day').map((item) => item.text),
+    origin,
+  };
 }
 
 async function driveViewport(browser, viewport, shotFile, origin) {
@@ -623,6 +748,7 @@ async function driveViewport(browser, viewport, shotFile, origin) {
     rpcRequests,
     click: null,
     probeText: '',
+    wishlist: null,
     error: '',
   };
   try {
@@ -646,13 +772,9 @@ async function driveViewport(browser, viewport, shotFile, origin) {
       labels: [...new Set([...view.controls.labels, ...later.labels])],
       dialog: view.controls.dialog || later.dialog,
     };
-    if (viewport.width === 1440) {
-      view.click = await readClick(page);
-      const probe = await context.newPage();
-      await probe.goto(`${origin}/listing/feed-probe`, { waitUntil: 'domcontentloaded' });
-      view.probeText = (await probe.locator('body').innerText().catch(() => '')).slice(0, 400);
-      await probe.close();
-    }
+    view.click = await readClick(page);
+    view.probeText = await readProbe(page, origin);
+    view.wishlist = await readWishlist(page, origin);
   } catch (error) {
     view.error = error instanceof Error ? error.message : String(error);
     await page.screenshot({ path: shotFile, fullPage: false }).catch(() => undefined);
@@ -810,84 +932,127 @@ function checkPhotoUrls(views) {
   return { n: 4, name: 'photo-request-params', status: examples.length ? 'FAIL' : 'PASS', examples };
 }
 
-function checkOpen(view) {
+function checkOpen(views) {
   const examples = [];
-  if (!view?.probeText.includes('This page is not on Graham.')) examples.push('GET /listing/feed-probe is still a listing route');
-  if (!view?.click?.popup) examples.push(view?.click ? `click stayed on ${view.click.landed || view.click.href || 'the feed'}` : 'no card to click');
-  else if (view.click.landed.includes('/listing/')) examples.push(`click opened ${view.click.landed}`);
-  else if (view.click.href && view.click.landed.replace(/\/$/, '') !== view.click.href.replace(/\/$/, '')) {
-    examples.push(`click opened ${view.click.landed}, href ${view.click.href}`);
+  for (const view of views) {
+    if (!view?.probeText.includes('This page is not on Graham.')) {
+      examples.push(`${view.name}: GET /listing/feed-probe is still a listing route`);
+    }
+    if (!view?.click?.popup) {
+      examples.push(
+        `${view.name}: ${view?.click ? `click stayed on ${view.click.landed || view.click.href || 'the feed'}` : 'no card to click'}`,
+      );
+    } else if (view.click.landed.includes('/listing/')) examples.push(`${view.name}: click opened ${view.click.landed}`);
+    else if (view.click.href && view.click.landed.replace(/\/$/, '') !== view.click.href.replace(/\/$/, '')) {
+      examples.push(`${view.name}: click opened ${view.click.landed}, href ${view.click.href}`);
+    }
   }
   return { n: 5, name: 'opens-dealer-page', status: examples.length ? 'FAIL' : 'PASS', examples };
 }
 
-function checkShopOrder(views, db, shops) {
-  const names = new Map(shops.map((shop) => [shop.id, shop.name]));
+function checkShopOrder(views, db, names) {
   const banned = [...new Set(views.flatMap((view) => view.rpcRequests))];
   const examples = banned.slice(0, 5);
-  const wide = views.find((view) => view.width === 1440) ?? views[0];
-  const ids = (wide?.cards ?? []).map((card) => card.id).filter(Boolean);
-  if (ids.length < 2) examples.push('not enough cards to check shop order');
-  else {
+  for (const view of views) {
+    const ids = (view.cards ?? []).map((card) => card.id).filter(Boolean);
+    if (ids.length < 2) {
+      examples.push(`${view.name}: not enough cards to check shop order`);
+      continue;
+    }
     const missing = ids.find((id) => !db.has(id));
-    if (missing) examples.push(`${missing} has no stored shop`);
-    else {
-      const sorted = [...ids].sort((a, b) => shopSort(db.get(a), db.get(b)));
-      const index = ids.findIndex((id, place) => id !== sorted[place]);
-      if (index !== -1) {
-        const saw = db.get(ids[index]);
-        const want = db.get(sorted[index]);
-        examples.push(
-          `position ${index}: saw ${names.get(saw.dealer_id) ?? saw.dealer_id} ${ids[index]}, shop order wants ${names.get(want.dealer_id) ?? want.dealer_id} ${sorted[index]}`,
-        );
+    if (missing) {
+      examples.push(`${view.name}: ${missing} has no stored shop`);
+      continue;
+    }
+    const sorted = [...ids].sort((a, b) => shopSort(db.get(a), db.get(b)));
+    const index = ids.findIndex((id, place) => id !== sorted[place]);
+    if (index !== -1) {
+      const saw = db.get(ids[index]);
+      const want = db.get(sorted[index]);
+      examples.push(
+        `${view.name} position ${index}: saw ${names.get(saw.dealer_id) ?? saw.dealer_id} ${ids[index]}, shop order wants ${names.get(want.dealer_id) ?? want.dealer_id} ${sorted[index]}`,
+      );
+    }
+    let currentDay = null;
+    let seenShops = new Set();
+    let lastShop = null;
+    for (const id of ids) {
+      const row = db.get(id);
+      const day = dateKey(pacificDate(row.created_at));
+      if (day !== currentDay) {
+        currentDay = day;
+        seenShops = new Set();
+        lastShop = null;
       }
-      let currentDay = null;
-      let seenShops = new Set();
-      let lastShop = null;
-      for (const id of ids) {
-        const row = db.get(id);
-        const day = dateKey(pacificDate(row.created_at));
-        if (day !== currentDay) {
-          currentDay = day;
-          seenShops = new Set();
-          lastShop = null;
-        }
-        if (row.dealer_id === lastShop) continue;
-        if (seenShops.has(row.dealer_id)) examples.push(`${day}: ${names.get(row.dealer_id) ?? row.dealer_id} starts a second run`);
-        if (lastShop && row.dealer_id < lastShop) {
-          examples.push(`${day}: ${names.get(row.dealer_id)} is before ${names.get(lastShop)}`);
-        }
-        seenShops.add(row.dealer_id);
-        lastShop = row.dealer_id;
+      if (row.dealer_id === lastShop) continue;
+      if (seenShops.has(row.dealer_id)) {
+        examples.push(`${view.name} ${day}: ${names.get(row.dealer_id) ?? row.dealer_id} starts a second run`);
       }
+      if (lastShop && row.dealer_id < lastShop) {
+        examples.push(`${view.name} ${day}: ${names.get(row.dealer_id) ?? row.dealer_id} is before ${names.get(lastShop) ?? lastShop}`);
+      }
+      seenShops.add(row.dealer_id);
+      lastShop = row.dealer_id;
+    }
+    const present = new Set(ids.map((id) => names.get(db.get(id).dealer_id)).filter(Boolean));
+    for (const card of view.cards) {
+      if (examples.length >= 12) break;
+      const hit = [...present].find((name) => (card.text ?? '').includes(name));
+      if (hit) examples.push(`${view.name}: ${card.id} shows the shop name ${hit}`);
     }
   }
-  for (const card of wide?.cards ?? []) {
-    if (examples.length >= 8) break;
-    const hit = [...names.values()].find((name) => (card.text ?? '').includes(name));
-    if (hit) examples.push(`${card.id} shows the shop name ${hit}`);
-  }
-  return { n: 7, name: 'shop-order', status: examples.length ? 'FAIL' : 'PASS', examples: examples.slice(0, 8) };
+  return { n: 7, name: 'shop-order', status: examples.length ? 'FAIL' : 'PASS', examples: examples.slice(0, 12) };
 }
 
-async function loadDb(deps, status, ids) {
+function checkWishlist(views) {
+  const examples = [];
+  for (const view of views) {
+    const saved = view.wishlist;
+    if (!saved) {
+      examples.push(`${view.name}: wishlist was not checked`);
+      continue;
+    }
+    if (saved.error) {
+      examples.push(`${view.name}: ${saved.error}`);
+      continue;
+    }
+    if (saved.headings?.length) examples.push(`${view.name}: wishlist has day headings ${saved.headings.join(', ')}`);
+    const ids = saved.ids ?? [];
+    const expected = saved.expected ?? [];
+    if (ids.length !== 2 || expected.length !== 2) {
+      examples.push(`${view.name}: wishlist has ${ids.length} cards, expected 2`);
+    } else if (ids[0] !== expected[0] || ids[1] !== expected[1]) {
+      examples.push(`${view.name}: wishlist order ${ids.join(', ')}, newest saved first is ${expected.join(', ')}`);
+    }
+  }
+  return { n: 8, name: 'wishlist', status: examples.length ? 'FAIL' : 'PASS', examples: examples.slice(0, 12) };
+}
+
+async function loadCatalogue(deps, status) {
   const db = new Map();
-  for (let i = 0; i < ids.length; i += 80) {
-    const slice = ids.slice(i, i + 80).join(',');
+  for (let offset = 0; offset < 20_000; offset += 1000) {
     const result = await deps.api(
       status.url,
-      `/rest/v1/listings?select=id,dealer_id,brand,model,reference,year,price_cents,price_usd_cents,currency,source_url,created_at,sold_at&id=in.(${slice})`,
+      `/rest/v1/listings?select=id,dealer_id,brand,model,reference,year,price_cents,price_usd_cents,currency,source_url,created_at,sold_at&order=id.asc&limit=1000&offset=${offset}`,
       { key: status.serviceKey },
     );
     if (!result.ok || !Array.isArray(result.body)) {
-      deps.fail('Could not read feed listings back.', 'The order check compares the grid to created_at and id.', {
+      deps.fail('Could not read the catalogue.', 'The checks compare each card to the listing row.', {
         status: result.status,
         body: result.body,
       });
     }
     for (const row of result.body) db.set(row.id, row);
+    if (result.body.length < 1000) break;
   }
-  return db;
+  const dealers = await deps.api(status.url, '/rest/v1/dealers?select=id,name&limit=1000', { key: status.serviceKey });
+  if (!dealers.ok || !Array.isArray(dealers.body)) {
+    deps.fail('Could not read shops.', 'Shop order is by dealer_id. Names are only for the report.', {
+      status: dealers.status,
+      body: dealers.body,
+    });
+  }
+  return { db, names: new Map(dealers.body.map((shop) => [shop.id, shop.name])) };
 }
 
 function safeLabel(label) {
@@ -970,20 +1135,8 @@ async function waitForOwnServer(port, pid) {
   return false;
 }
 
-async function openThisWeb(deps) {
-  const holding = listenerCommand(8091);
-  if (!holding) {
-    const webError = await deps.ensureWeb();
-    if (webError) deps.fail(webError, 'verify-feed uses the web command. It does not start a second server.');
-    return { origin: WEB_ORIGIN, pid: null };
-  }
-  if (holding.includes(deps.root) && holding.includes('web-server.mjs')) {
-    return { origin: WEB_ORIGIN, pid: null };
-  }
-  const webDir = exportWeb(deps);
-  let port = 8093;
-  while (port < 8100 && listenerCommand(port)) port += 1;
-  if (port >= 8100) deps.fail('No free port for this worktree web export.', '8091 is another worktree. Free a port from 8093 to 8099.');
+async function serveExport(deps, webDir, port) {
+  if (listenerCommand(port)) deps.fail(`Port ${port} is in use.`, 'Pick a free GRAHAM_WEB_PORT.');
   const child = spawn(process.execPath, [path.join(deps.skillDir, 'web-server.mjs'), webDir, String(port)], {
     cwd: deps.root,
     detached: true,
@@ -996,9 +1149,30 @@ async function openThisWeb(deps) {
       process.kill(child.pid, 'SIGTERM');
     } catch {
     }
-    deps.fail(`This worktree export did not answer on ${port}.`, '8091 belongs to another worktree, so verify-feed serves its own export beside it.');
+    deps.fail(`This worktree export did not answer on ${port}.`, 'Another process has the port, so verify-feed serves its own export beside it.');
   }
   return { origin: `http://127.0.0.1:${port}`, pid: child.pid };
+}
+
+async function openThisWeb(deps) {
+  const preferred = Number(process.env.GRAHAM_WEB_PORT);
+  if (Number.isInteger(preferred) && preferred > 0) {
+    return serveExport(deps, exportWeb(deps), preferred);
+  }
+  const holding = listenerCommand(8091);
+  if (!holding) {
+    const webError = await deps.ensureWeb();
+    if (webError) deps.fail(webError, 'verify-feed uses the web command. It does not start a second server.');
+    return { origin: WEB_ORIGIN, pid: null };
+  }
+  if (holding.includes(deps.root) && holding.includes('web-server.mjs')) {
+    return { origin: WEB_ORIGIN, pid: null };
+  }
+  const webDir = exportWeb(deps);
+  let port = 8093;
+  while (port < 8120 && listenerCommand(port)) port += 1;
+  if (port >= 8120) deps.fail('No free port for this worktree web export.', '8091 is another worktree. Free a port from 8093 to 8119.');
+  return serveExport(deps, webDir, port);
 }
 
 export async function commandVerifyFeed(deps) {
@@ -1017,6 +1191,7 @@ export async function commandVerifyFeed(deps) {
         'opens-dealer-page',
         'one-list',
         'shop-order',
+        'wishlist',
       ],
       contract: CONTRACT,
     });
@@ -1027,8 +1202,9 @@ export async function commandVerifyFeed(deps) {
   pointLocalApp(deps);
   deps.note('Exporting or reusing the local web build.');
   const web = await openThisWeb(deps);
+  const catalogue = await loadCatalogue(deps, status);
+  const db = catalogue.db;
   const feed = buildFeed();
-  const db = await loadDb(deps, status, feed.listings.map((row) => row.id));
   const dir = path.join(deps.evidenceDir(), 'feed', label);
   mkdirSync(dir, { recursive: true });
   const chromium = await deps.loadChromium();
@@ -1053,10 +1229,25 @@ export async function commandVerifyFeed(deps) {
     checkFields(views, db, feed.hidden),
     checkPhotos(views),
     checkPhotoUrls(views),
-    checkOpen(views.find((view) => view.width === 1440)),
+    checkOpen(views),
     checkOneList(views, db),
-    checkShopOrder(views, db, feed.shops),
+    checkShopOrder(views, db, catalogue.names),
+    checkWishlist(views),
   ];
+  const summarize = (check) => ({ n: check.n, name: check.name, status: check.status, examples: check.examples });
+  const viewportChecks = views.map((view) => ({
+    viewport: view.name,
+    checks: [
+      checkGrid([view]),
+      checkFields([view], db, feed.hidden),
+      checkPhotos([view]),
+      checkPhotoUrls([view]),
+      checkOpen([view]),
+      checkOneList([view], db),
+      checkShopOrder([view], db, catalogue.names),
+      checkWishlist([view]),
+    ].map(summarize),
+  }));
   const verdict = {
     command: 'verify-feed',
     label,
@@ -1078,6 +1269,7 @@ export async function commandVerifyFeed(deps) {
           imageRequests: [...new Set(view.imageRequests)],
           rpcRequests: [...new Set(view.rpcRequests)],
           click: view.click,
+          wishlist: view.wishlist,
           headings: view.headings,
           cards: view.cards,
         },
@@ -1093,7 +1285,8 @@ export async function commandVerifyFeed(deps) {
     label,
     verdictFile,
     screenshots: views.map((view) => view.screenshot),
-    checks: checks.map((check) => ({ n: check.n, name: check.name, status: check.status, examples: check.examples })),
+    checks: checks.map(summarize),
+    viewportChecks,
   };
   process.stdout.write(`${JSON.stringify(body, null, 2)}\n`);
   if (failed.length) process.exit(1);
