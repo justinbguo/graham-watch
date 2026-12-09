@@ -85,54 +85,6 @@ export type Database = {
         }
         Relationships: []
       }
-      catalogue_batch_listings: {
-        Row: {
-          batch_id: string
-          listing_id: string
-        }
-        Insert: {
-          batch_id: string
-          listing_id: string
-        }
-        Update: {
-          batch_id?: string
-          listing_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "catalogue_batch_listings_batch_id_fkey"
-            columns: ["batch_id"]
-            isOneToOne: false
-            referencedRelation: "catalogue_batches"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "catalogue_batch_listings_listing_id_fkey"
-            columns: ["listing_id"]
-            isOneToOne: true
-            referencedRelation: "listings"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      catalogue_batches: {
-        Row: {
-          id: string
-          listing_count: number
-          sealed_at: string
-        }
-        Insert: {
-          id: string
-          listing_count: number
-          sealed_at?: string
-        }
-        Update: {
-          id?: string
-          listing_count?: number
-          sealed_at?: string
-        }
-        Relationships: []
-      }
       checkout_defaults: {
         Row: {
           payment_label: string | null
@@ -1896,7 +1848,6 @@ export type Database = {
           year: number
         }[]
       }
-      buyer_taste: { Args: never; Returns: Json }
       can_claim_with_email: {
         Args: { p_dealer_id: string; p_email: string }
         Returns: boolean
@@ -2250,14 +2201,6 @@ export type Database = {
           listing_id: string
         }[]
       }
-      latest_catalogue_batch: {
-        Args: never
-        Returns: {
-          batch_id: string
-          listing_ids: string[]
-          sealed_at: string
-        }[]
-      }
       listing_counts: {
         Args: {
           p_brands?: string[]
@@ -2381,7 +2324,6 @@ export type Database = {
           website: string
         }[]
       }
-      net_taste_actions: { Args: { kinds: string[] }; Returns: string[] }
       operator_account: {
         Args: { p_limit?: number; p_user_id: string }
         Returns: Json
@@ -2659,61 +2601,6 @@ export type Database = {
         }
       }
       purge_unclaimed_guest_events: { Args: never; Returns: number }
-      rank_bump: {
-        Args: {
-          p_amount: number
-          p_group: string
-          p_key: string
-          p_weights: Json
-        }
-        Returns: Json
-      }
-      rank_buy_feed: {
-        Args: {
-          p_cursor?: string
-          p_limit?: number
-          p_seed?: Json
-          p_spec?: Json
-        }
-        Returns: {
-          cover_source_url: string
-          cover_storage_path: string
-          cursor: string
-          listing: Database["public"]["Tables"]["listings"]["Row"]
-        }[]
-      }
-      rank_followed: { Args: { p_dealer: string }; Returns: boolean }
-      rank_open_cursor: {
-        Args: { p_cursor: string; p_seed: Json }
-        Returns: {
-          created_at: string
-          id: string
-          score: number
-          slot: number
-        }[]
-      }
-      rank_pack_cursor: {
-        Args: {
-          p_created_at: string
-          p_id: string
-          p_score: number
-          p_slot: number
-          p_taste: string
-        }
-        Returns: string
-      }
-      rank_taste_hash: { Args: { p_seed: Json }; Returns: string }
-      rank_unpack_cursor: {
-        Args: { p_cursor: string }
-        Returns: {
-          created_at: string
-          id: string
-          score: number
-          slot: number
-          taste: string
-        }[]
-      }
-      rank_weights: { Args: { p_seed: Json }; Returns: Json }
       record_bot_action: {
         Args: {
           p_action: string
@@ -2784,14 +2671,6 @@ export type Database = {
           p_title?: string
         }
         Returns: string
-      }
-      seal_catalogue_batch: {
-        Args: { p_batch_id: string }
-        Returns: {
-          batch_id: string
-          created: boolean
-          listing_count: number
-        }[]
       }
       search_listings: {
         Args: {
@@ -2888,13 +2767,6 @@ export type Database = {
         Returns: undefined
       }
       ship_to_is_complete: { Args: { p_ship_to: Json }; Returns: boolean }
-      shop_mix: {
-        Args: { p_items: Json }
-        Returns: {
-          id: string
-          slot: number
-        }[]
-      }
       store_application_claim_code: {
         Args: {
           p_application_id: string
