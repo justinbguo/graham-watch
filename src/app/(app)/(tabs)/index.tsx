@@ -1,13 +1,12 @@
-import { Centered, Message, Screen } from '@/components/ui';
+import { Screen } from '@/components/ui';
+import { BuyFeed } from '@/features/feed/BuyFeed';
 
 export { TabErrorBoundary as ErrorBoundary } from '@/components/ErrorState';
 
 export default function Buy() {
   return (
-    <Screen title="Buy" inTabs>
-      <Centered>
-        <Message text="The watches are on their way." />
-      </Centered>
+    <Screen inTabs width="window">
+      <BuyFeed />
     </Screen>
   );
 }

@@ -37,6 +37,6 @@
     "scripts/modern-source-dry-run.ts",
     // Node's test runner. This tsconfig has no node types, so `node:test`
     // does not resolve here. Run the file with node --experimental-strip-types.
-    "src/lib/format.test.ts"
+    "src/**/*.test.ts"
   ]
 }

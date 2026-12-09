@@ -1,0 +1,92 @@
+import { useInfiniteQuery } from '@tanstack/react-query';
+
+import { supabase } from '@/lib/supabase';
+
+import { displayPhotoUrl } from './photoUrl';
+
+const PAGE_SIZE = 48;
+const PHOTO_BUCKET = 'listing-photos';
+const PHOTO_PIXEL_RATIO = 2;
+
+type Row = {
+  id: string;
+  dealer_id: string;
+  brand: string | null;
+  model: string | null;
+  reference: string | null;
+  year: number | null;
+  price_cents: number | null;
+  price_usd_cents: number | null;
+  currency: string | null;
+  source_url: string;
+  created_at: string;
+  day: string;
+  photo_url: string | null;
+  photo_path: string | null;
+};
+
+export type FeedPhoto = { sourceUrl: string; storagePath: string | null };
+
+export type FeedWatch = {
+  id: string;
+  dealerId: string;
+  brand: string | null;
+  model: string | null;
+  reference: string | null;
+  year: number | null;
+  price_cents: number | null;
+  price_usd_cents: number | null;
+  currency: string | null;
+  sourceUrl: string;
+  createdAt: string;
+  day: string;
+  photo: FeedPhoto | null;
+};
+
+type Cursor = { p_after_day: string; p_after_dealer: string; p_after_at: string; p_after_id: string };
+
+function toFeedWatch(row: Row): FeedWatch {
+  return {
+    id: row.id,
+    dealerId: row.dealer_id,
+    brand: row.brand,
+    model: row.model,
+    reference: row.reference,
+    year: row.year,
+    price_cents: row.price_cents,
+    price_usd_cents: row.price_usd_cents,
+    currency: row.currency,
+    sourceUrl: row.source_url,
+    createdAt: row.created_at,
+    day: row.day,
+    photo: row.photo_url ? { sourceUrl: row.photo_url, storagePath: row.photo_path } : null,
+  };
+}
+
+export function feedPhotoUrl(photo: FeedPhoto, displayPx: number): string {
+  if (photo.storagePath) {
+    const width = Math.ceil(displayPx * PHOTO_PIXEL_RATIO);
+    return supabase.storage.from(PHOTO_BUCKET).getPublicUrl(photo.storagePath, { transform: { width, quality: 75 } })
+      .data.publicUrl;
+  }
+  return displayPhotoUrl(photo.sourceUrl, displayPx, PHOTO_PIXEL_RATIO);
+}
+
+async function fetchFeedPage(cursor: Cursor | null): Promise<FeedWatch[]> {
+  const { data, error } = await supabase.rpc('buyer_feed', { ...cursor, p_limit: PAGE_SIZE });
+  if (error) throw error;
+  return (data as Row[]).map(toFeedWatch);
+}
+
+export function useFeed() {
+  return useInfiniteQuery({
+    queryKey: ['feed'],
+    queryFn: ({ pageParam }) => fetchFeedPage(pageParam),
+    initialPageParam: null as Cursor | null,
+    getNextPageParam: (page): Cursor | undefined => {
+      const last = page.at(-1);
+      if (page.length < PAGE_SIZE || !last) return undefined;
+      return { p_after_day: last.day, p_after_dealer: last.dealerId, p_after_at: last.createdAt, p_after_id: last.id };
+    },
+  });
+}

@@ -56,6 +56,7 @@ jobs:
           scripts/fixture-import.test.ts
           scripts/check-comments.test.mjs
           src/lib/format.test.ts
+          src/features/feed/rows.test.ts
 
       # Typecheck reads files; it does not resolve the route tree or the asset
       # graph. Deleting a screen that a navigator still registers, or importing

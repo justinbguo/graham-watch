@@ -1267,6 +1267,7 @@ export type Database = {
           import_job_id: string | null
           imported_by: string | null
           model: string | null
+          pacific_day: string | null
           photo_count: number
           price_cents: number | null
           price_usd_cents: number | null
@@ -1301,6 +1302,7 @@ export type Database = {
           import_job_id?: string | null
           imported_by?: string | null
           model?: string | null
+          pacific_day?: string | null
           photo_count?: number
           price_cents?: number | null
           price_usd_cents?: number | null
@@ -1335,6 +1337,7 @@ export type Database = {
           import_job_id?: string | null
           imported_by?: string | null
           model?: string | null
+          pacific_day?: string | null
           photo_count?: number
           price_cents?: number | null
           price_usd_cents?: number | null
@@ -1868,6 +1871,31 @@ export type Database = {
         Returns: Database["public"]["Enums"]["dealer_permission"]
       }
       brand_key: { Args: { p_brand: string }; Returns: string }
+      buyer_feed: {
+        Args: {
+          p_after_at?: string
+          p_after_day?: string
+          p_after_dealer?: string
+          p_after_id?: string
+          p_limit?: number
+        }
+        Returns: {
+          brand: string
+          created_at: string
+          currency: string
+          day: string
+          dealer_id: string
+          id: string
+          model: string
+          photo_path: string
+          photo_url: string
+          price_cents: number
+          price_usd_cents: number
+          reference: string
+          source_url: string
+          year: number
+        }[]
+      }
       buyer_taste: { Args: never; Returns: Json }
       can_claim_with_email: {
         Args: { p_dealer_id: string; p_email: string }
@@ -2182,6 +2210,7 @@ export type Database = {
           import_job_id: string | null
           imported_by: string | null
           model: string | null
+          pacific_day: string | null
           photo_count: number
           price_cents: number | null
           price_usd_cents: number | null
@@ -2808,6 +2837,7 @@ export type Database = {
           import_job_id: string | null
           imported_by: string | null
           model: string | null
+          pacific_day: string | null
           photo_count: number
           price_cents: number | null
           price_usd_cents: number | null

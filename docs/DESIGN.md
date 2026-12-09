@@ -130,6 +130,23 @@ that carries a word.
 - A filled button is an `accent` capsule with a centred `onAccent` label.
   `ghost` drops the fill and its label is `text`.
 
+## The feed
+
+Buy is one list of cards under day headings in `type.title`. `feed` holds its
+numbers: four across from `feed.fourAcross` (1024), three from
+`feed.threeAcross` (768), two below. Cards sit `feed.columnGap` (16) apart, and
+rows `feed.rowGap` (32). The grid fills the window inside `inset.screen` (24)
+up to `layout.feed` (1600), then centres: a card is 336 wide at 1440, 296 at
+1280, and 376 at the cap.
+
+A card is the photo, then three lines: maker in `labelStrong`, reference or
+model in `label`, year and price in `label` on `textMuted`. No border, no
+shadow, no dealer name, no specs. Each line is one line and ellipsizes.
+
+The photo frame is `feed.photoAspect` (4:5) on `surface`. The whole photo sits
+centred in it, never cropped and never drawn larger than the file at the
+screen's pixel ratio. The request asks the dealer CDN for a width only.
+
 ## Alignment
 
 Type on the page aligns left. A heading, a paragraph, and an empty state all
@@ -153,7 +170,8 @@ One codebase, one visual language. Web is the same design with room left over.
 
 Content stays in a centred column with a ceiling from `layout`. `Screen`
 applies the cap. Pass `width` only to leave the default `reading` (560).
-`wishlist` is 520. `card` (480) is the phone tab dock's widest. On desktop web
+`wishlist` is 520. Buy passes `width="window"` and its list caps the content at
+`layout.feed` (1600), so the wheel scrolls in the margins too. `card` (480) is the phone tab dock's widest. On desktop web
 inside `(tabs)`, `Screen` uses the `desktopColumnShare` column, which is the
 window.
 

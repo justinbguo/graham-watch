@@ -30,13 +30,9 @@ export function sizedPhotoUrl(url: string, width: number): string {
   return url;
 }
 
-export function displayPhotoUrl(
-  url: string,
-  displayPx: number,
-  pixelRatio: number,
-): string | undefined {
-  if (displayPx <= 0) return undefined;
-  return sizedPhotoUrl(url, photoWidthFor(displayPx, pixelRatio));
+export function displayPhotoUrl(url: string, displayPx: number, pixelRatio: number): string {
+  const width = photoWidthFor(displayPx, pixelRatio);
+  return sizedPhotoUrl(boundDealerPhoto(url, width), width);
 }
 
 export function boundDealerPhoto(url: string, width = LISTING_PHOTO_WIDTH): string {
