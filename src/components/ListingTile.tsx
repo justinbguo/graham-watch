@@ -114,7 +114,7 @@ function TilePhotos({
   const [page, setPage] = useState(0);
   const [dragged, setDragged] = useState(false);
 
-  const frameUrl = (url: string) => displayPhotoUrl(url, width, PixelRatio.get());
+  const frameUrl = (url: string) => displayPhotoUrl(url, width, PixelRatio.get(), 'contain');
 
   useEffect(() => {
     const next = photos[page + 1] ?? photos[1];
@@ -180,7 +180,7 @@ function TilePhotos({
         {frameUrl(photos[0].url) ? (
           <Image
             source={{ uri: frameUrl(photos[0].url) }}
-            contentFit={photoShape === 'swipe' ? 'cover' : 'contain'}
+            contentFit="contain"
             style={styles.fill}
             accessible={false}
           />
@@ -190,7 +190,7 @@ function TilePhotos({
     );
   }
 
-  const contentFit = photoShape === 'swipe' ? 'cover' : 'contain';
+  const contentFit = 'contain';
 
   if (Platform.OS === 'web') {
     return (
@@ -247,7 +247,7 @@ function TilePhotos({
               <Image
                 source={{ uri: frameUrl(photo.url) }}
                 style={styles.fill}
-                contentFit={photoShape === 'swipe' ? 'cover' : 'contain'}
+                contentFit="contain"
               />
             ) : null}
           </FramePressable>
@@ -291,7 +291,7 @@ const tileStyles = (theme: Theme) => {
       aspectRatio: layout.deckGridPhotoAspect,
       borderRadius: radius.lg,
       overflow: 'hidden' as const,
-      backgroundColor: theme.color.background,
+      backgroundColor: theme.color.photoMat,
       borderWidth: 0,
     },
     fill: {

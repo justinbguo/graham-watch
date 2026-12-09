@@ -10,8 +10,10 @@ export function photoWidthFor(displayPx: number, pixelRatio = 2): number {
   return LISTING_PHOTO_WIDTH;
 }
 
-export function sizedPhotoUrl(url: string, width: number): string {
-  if (!url || width >= LISTING_PHOTO_WIDTH) return url;
+export type PhotoResize = 'contain' | 'cover';
+
+export function sizedPhotoUrl(url: string, width: number, resize?: PhotoResize): string {
+  if (!url || (width >= LISTING_PHOTO_WIDTH && resize !== 'contain')) return url;
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -20,11 +22,15 @@ export function sizedPhotoUrl(url: string, width: number): string {
   }
   const format = parsed.searchParams.get('format');
   if (format && /^\d+w$/.test(format)) {
+    if (width >= LISTING_PHOTO_WIDTH) return url;
     parsed.searchParams.set('format', `${width}w`);
     return parsed.toString();
   }
   if (parsed.searchParams.has('width')) {
-    parsed.searchParams.set('width', String(width));
+    if (width < LISTING_PHOTO_WIDTH) parsed.searchParams.set('width', String(width));
+    if (resize === 'contain' && parsed.pathname.includes('/render/image/')) {
+      parsed.searchParams.set('resize', 'contain');
+    }
     return parsed.toString();
   }
   return url;
@@ -34,9 +40,10 @@ export function displayPhotoUrl(
   url: string,
   displayPx: number,
   pixelRatio: number,
+  resize?: PhotoResize,
 ): string | undefined {
   if (displayPx <= 0) return undefined;
-  return sizedPhotoUrl(url, photoWidthFor(displayPx, pixelRatio));
+  return sizedPhotoUrl(url, photoWidthFor(displayPx, pixelRatio), resize);
 }
 
 export function boundDealerPhoto(url: string, width = LISTING_PHOTO_WIDTH): string {

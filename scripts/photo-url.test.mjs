@@ -59,4 +59,13 @@ test('a grid tile asks the image service for the whole photograph', () => {
   const covered = new URL(sizedPhotoUrl(source, 480));
   assert.equal(covered.searchParams.get('width'), '480');
   assert.equal(covered.searchParams.get('resize'), null);
+  const full = new URL(sizedPhotoUrl(source, 1200, 'contain'));
+  assert.equal(full.searchParams.get('width'), '1200');
+  assert.equal(full.searchParams.get('resize'), 'contain');
+  const shopify = new URL(
+    sizedPhotoUrl('https://cdn.shopify.com/s/files/1/2/3/files/watch.jpg?width=1200&v=1', 480, 'contain'),
+  );
+  assert.equal(shopify.searchParams.get('width'), '480');
+  assert.equal(shopify.searchParams.get('resize'), null);
+  assert.equal(shopify.searchParams.get('v'), '1');
 });

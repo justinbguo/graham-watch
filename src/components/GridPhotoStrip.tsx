@@ -178,20 +178,22 @@ export function GridPhotoStrip({
         if (event.nativeEvent.actionName === 'decrement') snapTo(page - 1);
       }}>
       <Animated.View style={[stripStyle, { position: 'relative' }]} pointerEvents="none">
-        {photos.map((photo, index) =>
-          Math.abs(index - page) > 1 ? null : (
+        {photos.map((photo, index) => {
+          if (Math.abs(index - page) > 1) return null;
+          const uri = displayPhotoUrl(photo.url, width, PixelRatio.get(), contentFit);
+          return (
             <View key={photo.id} style={{ position: 'absolute', left: index * width, width, height }}>
-              {displayPhotoUrl(photo.url, width, PixelRatio.get()) ? (
+              {uri ? (
                 <Image
-                  source={{ uri: displayPhotoUrl(photo.url, width, PixelRatio.get()) }}
+                  source={{ uri }}
                   style={styles.fill}
                   contentFit={contentFit}
                   accessible={false}
                 />
               ) : null}
             </View>
-          ),
-        )}
+          );
+        })}
       </Animated.View>
       <View pointerEvents="none" style={styles.bars}>
         {photos.map((photo, index) => (
