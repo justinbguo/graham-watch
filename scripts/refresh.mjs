@@ -20,13 +20,14 @@
  * catalogue batch for the New tab, then drops go out. A one-shop run does
  * not purge and does not seal.
  *
- * Exits 0 when every shop finished or was skipped, a plain gateway 503 is the
- * only shop failure, the purge succeeded, the seal succeeded, and the
- * notify-drops call succeeded. The loop still attempts every shop after a
- * failure. A plain gateway 503 is a warning. Exits 1 when any other shop
- * failed (including a statement timeout), the request itself failed (missing
- * secret, rejected cron secret, OpenAI key), every shop failed, the purge
- * failed, the seal failed, or notify-drops errored. Nobody to notify is not
+ * Exits 0 when every shop finished or was skipped, or the only shop failures
+ * are a plain gateway 503 or a statement timeout, and the purge succeeded,
+ * the seal succeeded, and the notify-drops call succeeded. The loop still
+ * attempts every shop after a failure. A plain gateway 503 is a warning. A
+ * statement timeout on one shop is a warning too. Exits 1 when any other
+ * shop failed, the request itself failed (missing secret, rejected cron
+ * secret, OpenAI key), every shop failed, the purge failed, the seal
+ * failed, or notify-drops errored. Nobody to notify is not
  * an error. An empty catalogue, missing photos, or a week with nothing new
  * does not change the exit code.
  */
@@ -85,9 +86,6 @@ console.log(describeTarget());
 
 if (!dealerId) await refreshFxRates();
 
-// stderr is in the log either way. On Actions, the annotation puts the failed
-// shop on the job summary. A plain gateway 503 stays a warning. Any other
-// shop failure exits 1 after the loop.
 function annotation(level, title, message) {
   if (process.env.GITHUB_ACTIONS !== 'true') return;
   const encoded = String(message)
