@@ -2,8 +2,8 @@ import { BlurView } from 'expo-blur';
 import { type PropsWithChildren } from 'react';
 import { Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { glass, type Theme } from '@/lib/theme';
-import { useTheme, useThemedStyles } from '@/providers/theme';
+import { glass, type Theme } from '@/lib/design';
+import { useThemedStyles } from '@/providers/theme';
 
 /**
  * Frosted material for chrome that floats over photographs or the page.
@@ -19,9 +19,8 @@ export function LiquidGlass({
   intensity?: number;
   tint?: 'dark' | 'light' | 'default';
 }>) {
-  const theme = useTheme();
   const styles = useThemedStyles(glassStyles);
-  const blurTint = tint ?? (theme.scheme === 'dark' ? 'dark' : 'light');
+  const blurTint = tint ?? 'light';
 
   if (Platform.OS === 'web') {
     return <View style={[styles.fallback, style]}>{children}</View>;

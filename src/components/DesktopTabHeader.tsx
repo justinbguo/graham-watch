@@ -1,16 +1,9 @@
-import { useRef } from 'react';
 import { Platform, Pressable, Text, View, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { SearchDoor } from '@/components/SearchBar';
 import { Wordmark } from '@/components/Wordmark';
-import { ProfileTabIcon } from '@/features/profile/ProfileTabIcon';
-import { SaveFlightTarget } from '@/features/saved/flight';
-import { useOpenStack } from '@/lib/openStack';
-import { useTheme } from '@/providers/theme';
-import { setSearchLaunchRect } from '@/lib/searchLaunch';
 import { useDesktopContentWidth } from '@/lib/layout';
-import { HIT_TARGET, layout, radius, size, space, type, type Theme } from '@/lib/theme';
+import { HIT_TARGET, layout, radius, size, space, type, type Theme } from '@/lib/design';
 import { useThemedStyles } from '@/providers/theme';
 
 type HeaderTabModel = {
@@ -19,20 +12,14 @@ type HeaderTabModel = {
   focused: boolean;
   badge?: number;
   accessibilityLabel?: string;
-  flightTarget?: boolean;
   onPress: () => void;
   onLongPress: () => void;
 };
 
 export function DesktopTabHeader({ tabs }: { tabs: HeaderTabModel[] }) {
   const styles = useThemedStyles(headerStyles);
-  const theme = useTheme();
   const insets = useSafeAreaInsets();
   const columnWidth = useDesktopContentWidth();
-  const open = useOpenStack();
-  const searchAnchor = useRef<View>(null);
-  const navTabs = tabs.filter((tab) => tab.label !== 'Profile');
-  const profileTab = tabs.find((tab) => tab.label === 'Profile');
 
   return (
     <View
@@ -48,48 +35,14 @@ export function DesktopTabHeader({ tabs }: { tabs: HeaderTabModel[] }) {
         <View style={[styles.column, { width: columnWidth }]}>
           <View style={styles.row}>
             <View style={styles.brand}>
-              <Wordmark variant="headerText" />
+              <Wordmark />
             </View>
             <View style={styles.navBand}>
               <View accessibilityRole="tablist" style={styles.nav}>
-                {navTabs.map((tab) => (
+                {tabs.map((tab) => (
                   <HeaderTab key={tab.key} tab={tab} />
                 ))}
               </View>
-            </View>
-            <View
-              ref={searchAnchor}
-              collapsable={false}
-              style={[
-                styles.search,
-                { flexBasis: `${layout.desktopHeaderSearchShare * 100}%` as const },
-              ]}>
-              <SearchDoor
-                variant="header"
-                accessibilityLabel="Search brand, model or reference"
-                onPress={() => {
-                  searchAnchor.current?.measureInWindow((x, y, width, height) => {
-                    setSearchLaunchRect({ x, y, width, height });
-                    open('search', { compose: '1' }, '/search?compose=1');
-                  });
-                }}
-              />
-            </View>
-            <View style={styles.profileSlot}>
-              {profileTab ? (
-                <Pressable
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: profileTab.focused }}
-                  accessibilityLabel={profileTab.accessibilityLabel ?? 'Profile'}
-                  onPress={profileTab.onPress}
-                  onLongPress={profileTab.onLongPress}
-                  style={({ pressed }) => [styles.profile, pressed && styles.pressed]}>
-                  <ProfileTabIcon
-                    color={profileTab.focused ? theme.color.accent : theme.color.text}
-                    focused={profileTab.focused}
-                  />
-                </Pressable>
-              ) : null}
             </View>
           </View>
         </View>
@@ -101,7 +54,7 @@ export function DesktopTabHeader({ tabs }: { tabs: HeaderTabModel[] }) {
 function HeaderTab({ tab }: { tab: HeaderTabModel }) {
   const styles = useThemedStyles(headerStyles);
 
-  const control = (
+  return (
     <Pressable
       accessibilityRole="tab"
       accessibilityState={{ selected: tab.focused }}
@@ -122,8 +75,6 @@ function HeaderTab({ tab }: { tab: HeaderTabModel }) {
       </View>
     </Pressable>
   );
-
-  return tab.flightTarget ? <SaveFlightTarget>{control}</SaveFlightTarget> : control;
 }
 
 function tabLabel(tab: HeaderTabModel) {
@@ -182,25 +133,6 @@ const headerStyles = (theme: Theme) => ({
       web: { flexWrap: 'nowrap' as const },
       default: {},
     }) as ViewStyle),
-  },
-  search: {
-    flexGrow: 0,
-    flexShrink: 1,
-    minWidth: 0,
-    maxWidth: layout.desktopHeaderSearchMax,
-    justifyContent: 'center' as const,
-  },
-  profileSlot: {
-    flexShrink: 0,
-    width: HIT_TARGET,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  },
-  profile: {
-    flexShrink: 0,
-    minHeight: HIT_TARGET,
-    justifyContent: 'center' as const,
-    alignItems: 'center' as const,
   },
   tab: {
     minHeight: HIT_TARGET,

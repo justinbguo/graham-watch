@@ -22,14 +22,14 @@ worklets on the UI thread; never drive an animation through React state updates
 per frame.
 
 Never block a gesture on the network. Update local state first, fire the write,
-reconcile if it fails. A swipe that waits for a round trip feels broken.
+reconcile if it fails. A save that waits for a round trip feels broken.
 
 ## Lists and images
 
 - Any list that can outgrow one screen uses a virtualized list with stable keys.
-- Photo-heavy screens use `expo-image` for disk caching, not React Native's
-  `Image`. The deck is nothing but large photos.
-- Prefetch the next card's photo while the current card is still on top.
+- Native photo screens use `expo-image` for disk caching, not React Native's
+  `Image`. On web the browser cache does that job, and the feed draws a plain
+  `<img>` so it can size to the file.
 
 ## Platform reality
 

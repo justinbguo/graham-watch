@@ -3,7 +3,6 @@
  *
  * Local: codes auto-fill from Mailpit. `npm run db:reset` drops users; run again.
  * Hosted: requires service role in scripts/.env.operator.local and `--yes`.
- *   Sign in with `npm run mock:signin -- gold@graham.test` (no Mailpit).
  *
  * Goldfinger's is claimed by gold@graham.test. Mock Desk is a second shop.
  *

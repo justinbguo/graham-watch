@@ -1,4 +1,0 @@
-node_modules/
-.runs/
-artifacts/*/
-!artifacts/.gitkeep

@@ -1,8 +1,9 @@
 import { router, type ErrorBoundaryProps } from 'expo-router';
 import { useEffect } from 'react';
-import { StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Button, Centered, Message, Screen } from '@/components/ui';
+import { color, space, stack, type } from '@/lib/design';
 import { captureException } from '@/lib/report';
 
 /**
@@ -43,7 +44,7 @@ function Fallback({ error, retry, inTabs }: ErrorBoundaryProps & { inTabs: boole
     <Screen title="Something broke" inTabs={inTabs}>
       <Centered>
         <Message text={__DEV__ ? error.message : 'This screen could not be drawn.'} tone="error" />
-        <Button label="Try again" onPress={retry} variant="solid" />
+        <Button label="Try again" onPress={retry} />
         {/* The tab bar is still mounted under a tab crash, and a back control
             there only re-enters the screen that just failed. A sheet has no
             tab bar, so it needs its own way out. */}
@@ -65,46 +66,31 @@ export function TabErrorBoundary(props: ErrorBoundaryProps) {
   return <Fallback {...props} inTabs />;
 }
 
-/**
- * The last resort, and deliberately plain.
- *
- * This one sits outside the providers it guards, so if the theme or the
- * session is what failed, reaching for `useTheme` here would throw a second
- * error while reporting the first. Hence no themed components and no design
- * tokens — `useColorScheme` is a React Native hook and needs no provider, so
- * dark mode still lands.
- */
 export function RootErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   useEffect(() => {
     captureException(error, { fatal: true });
   }, [error]);
 
-  const dark = useColorScheme() === 'dark';
-  const ink = dark ? '#f5f5f5' : '#111111';
-
   return (
-    <View style={[bare.screen, { backgroundColor: dark ? '#111111' : '#ffffff' }]}>
-      <Text style={[bare.title, { color: ink }]}>Graham could not start</Text>
-      <Text style={[bare.body, { color: ink }]}>
+    <View style={bare.screen}>
+      <Text style={bare.title}>Graham could not start</Text>
+      <Text style={bare.body}>
         {__DEV__ ? error.message : 'Something went wrong while opening the app.'}
       </Text>
-      <Text accessibilityRole="button" onPress={retry} style={[bare.retry, { color: ink, borderColor: ink }]}>
-        Try again
-      </Text>
+      <Button label="Try again" onPress={retry} />
     </View>
   );
 }
 
 const bare = StyleSheet.create({
-  screen: { flex: 1, alignItems: 'flex-start', justifyContent: 'center', padding: 32, gap: 12 },
-  title: { fontSize: 20, fontWeight: '600' },
-  body: { fontSize: 14, opacity: 0.7 },
-  retry: {
-    marginTop: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 999,
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    fontSize: 15,
+  screen: {
+    flex: 1,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+    padding: space.xxl,
+    gap: stack.related,
+    backgroundColor: color.background,
   },
+  title: { ...type.title, color: color.text },
+  body: { ...type.label, color: color.textMuted },
 });

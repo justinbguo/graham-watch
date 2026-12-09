@@ -1,9 +1,12 @@
-import { CatalogueDeck } from '@/features/deck/CatalogueDeck';
+import { Screen } from '@/components/ui';
+import { BuyFeed } from '@/features/feed/BuyFeed';
 
-// Claimed here rather than left to the layout so the tab bar stays mounted: a
-// deck that cannot draw should not also strand the user away from the wishlist.
 export { TabErrorBoundary as ErrorBoundary } from '@/components/ErrorState';
 
-export default function Deck() {
-  return <CatalogueDeck source="buy" />;
+export default function Buy() {
+  return (
+    <Screen inTabs width="window">
+      <BuyFeed />
+    </Screen>
+  );
 }

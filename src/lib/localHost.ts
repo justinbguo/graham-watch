@@ -12,11 +12,6 @@ export function isPrivateIPv4(hostname: string): boolean {
   return a === 172 && b >= 16 && b <= 31;
 }
 
-/** Loopback, the emulator alias, or the Mac's LAN address after a phone rewrite. */
-export function isLocalStackHost(hostname: string): boolean {
-  return LOOPBACK.has(hostname) || isPrivateIPv4(hostname);
-}
-
 /**
  * `127.0.0.1` on a phone is the phone. Metro already reached this Mac to
  * deliver the bundle, so the database call uses that same host. A hosted URL
