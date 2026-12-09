@@ -47,7 +47,6 @@ jobs:
           scripts/refresh-run.test.mjs
           scripts/refresh-health.test.mjs
           scripts/deploy-functions.test.mjs
-          scripts/drops-refresh.test.mjs
           scripts/listing-parse.test.mjs
           scripts/photo-url.test.mjs
           scripts/fx-rates.test.mjs

@@ -435,16 +435,8 @@ function startSweep(open) {
       json(sweepSync(open));
       return;
     }
-    if (url.pathname === '/functions/v1/notify-drops') {
-      json({ users: 0, sent: 0, failed: 0, tokensRemoved: 0, alreadyClaimed: 0, skipped: {} });
-      return;
-    }
     if (url.pathname === '/rest/v1/rpc/purge_unclaimed_guest_events') {
       json(0);
-      return;
-    }
-    if (url.pathname === '/rest/v1/rpc/seal_catalogue_batch') {
-      json([{ created: true, listing_count: 0 }]);
       return;
     }
     if (url.pathname === '/rest/v1/rpc/catalogue_photo_gaps') {
@@ -492,39 +484,38 @@ function runSweep(port, dealerId) {
   });
 }
 
-test('a one-shop run that finishes skips purge and seal', async () => {
+test('a one-shop run that finishes skips the purge', async () => {
   const sweep = await startSweep(false);
   try {
     const run = await runSweep(sweep.port, SWEEP_DEALER);
     assert.equal(run.code, 0, run.stderr);
     assert.equal(sweep.hits.includes('/rest/v1/rpc/purge_unclaimed_guest_events'), false);
-    assert.equal(sweep.hits.includes('/rest/v1/rpc/seal_catalogue_batch'), false);
     assert.equal(sweep.hits.includes('/functions/v1/import-listings'), true);
   } finally {
     await new Promise((resolve) => sweep.server.close(resolve));
   }
 });
 
-test('a full run that stops on a next page does not purge or seal', async () => {
+test('a full run that stops on a next page does not purge', async () => {
   const sweep = await startSweep(true);
   try {
     const run = await runSweep(sweep.port, null);
     assert.equal(run.code, 1, `${run.stdout}\n${run.stderr}`);
     assert.equal(sweep.hits.includes('/rest/v1/rpc/purge_unclaimed_guest_events'), false);
-    assert.equal(sweep.hits.includes('/rest/v1/rpc/seal_catalogue_batch'), false);
     assert.equal(sweep.hits.filter((path) => path === '/functions/v1/import-listings').length, 8);
   } finally {
     await new Promise((resolve) => sweep.server.close(resolve));
   }
 });
 
-test('a full run that finishes inside the slice cap still purges and seals', async () => {
+test('a full run that finishes inside the slice cap purges and neither seals nor notifies', async () => {
   const sweep = await startSweep(false);
   try {
     const run = await runSweep(sweep.port, null);
     assert.equal(run.code, 0, run.stderr);
     assert.equal(sweep.hits.includes('/rest/v1/rpc/purge_unclaimed_guest_events'), true);
-    assert.equal(sweep.hits.includes('/rest/v1/rpc/seal_catalogue_batch'), true);
+    assert.equal(sweep.hits.includes('/rest/v1/rpc/seal_catalogue_batch'), false);
+    assert.equal(sweep.hits.includes('/functions/v1/notify-drops'), false);
   } finally {
     await new Promise((resolve) => sweep.server.close(resolve));
   }
