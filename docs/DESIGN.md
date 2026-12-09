@@ -143,6 +143,13 @@ A card is the photo, then three lines: maker in `labelStrong`, reference or
 model in `label`, year and price in `label` on `textMuted`. No border, no
 shadow, no dealer name, no specs. Each line is one line and ellipsizes.
 
+Wishlist is the same grid with no day headings, newest save first.
+
+The heart sits in the photo's top-right corner in a `HIT_TARGET` box: the
+outline glyph at `feed.saveIcon` (24), `text` when unsaved and `saved` when
+saved. It is a sibling of the card's link, not inside it, so a press saves
+without opening the dealer.
+
 The photo frame is `feed.photoAspect` (4:5) on `surface`. The whole photo sits
 centred in it, never cropped and never drawn larger than the file at the
 screen's pixel ratio. The request asks the dealer CDN for a width only.
@@ -170,7 +177,7 @@ One codebase, one visual language. Web is the same design with room left over.
 
 Content stays in a centred column with a ceiling from `layout`. `Screen`
 applies the cap. Pass `width` only to leave the default `reading` (560).
-`wishlist` is 520. Buy passes `width="window"` and its list caps the content at
+Buy and Wishlist pass `width="window"` and the list caps the content at
 `layout.feed` (1600), so the wheel scrolls in the margins too. `card` (480) is the phone tab dock's widest. On desktop web
 inside `(tabs)`, `Screen` uses the `desktopColumnShare` column, which is the
 window.
