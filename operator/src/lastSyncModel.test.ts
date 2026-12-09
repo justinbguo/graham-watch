@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { additionTitle, lastSyncCell, lastSyncDetail, lastSyncLabel } from './lastSync.ts';
+import { additionTitle, lastSyncCell, lastSyncDetail, lastSyncLabel } from './lastSyncModel.ts';
 
 test('a shop with no catalogue read reads as never, not zero', () => {
   const cell = lastSyncCell(null, 0);

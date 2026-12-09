@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { formatPrice, photoUrl } from './importer';
-import { additionTitle, lastSyncDetail, lastSyncLabel, type LastSyncCell } from './lastSync';
+import { additionTitle, lastSyncDetail, lastSyncLabel, type LastSyncCell } from './lastSyncModel';
 import { supabase, type Database } from './supabase';
 
 type Addition = Database['public']['Functions']['operator_last_sync_listings']['Returns'][number];

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { guestTitle, parseGuest, parseGuests, visibleGuests } from './guests.ts';
+import { guestTitle, parseGuest, parseGuests, visibleGuests } from './guestsModel.ts';
 
 test('a list row keeps its counts, and operator rows are the ones hidden by default', () => {
   const [operator, guest] = parseGuests([

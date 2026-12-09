@@ -7,7 +7,7 @@ import {
   type Account,
   type AccountDetail,
   type TimelineEvent,
-} from './accounts';
+} from './accountsModel';
 import { labelAnswer } from './dashboard';
 import { formatPrice, photoUrl } from './importer';
 import { supabase } from './supabase';
