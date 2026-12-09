@@ -197,7 +197,9 @@ export const feed = {
   threeAcross: 768,
   columnGap: space.md,
   rowGap: space.xl,
-  photoAspect: 4 / 5,
+  placeholderAspect: 4 / 5,
+  tallestAspect: 1 / 2,
+  widestAspect: 3,
   saveIcon: 24,
 } as const;
 

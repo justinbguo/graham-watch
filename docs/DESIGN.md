@@ -150,9 +150,14 @@ outline glyph at `feed.saveIcon` (24), `text` when unsaved and `saved` when
 saved. It is a sibling of the card's link, not inside it, so a press saves
 without opening the dealer.
 
-The photo frame is `feed.photoAspect` (4:5) on `surface`. The whole photo sits
-centred in it, never cropped and never drawn larger than the file at the
-screen's pixel ratio. The request asks the dealer CDN for a width only.
+The photo fills the card width in its own shape, so its height is the width
+over the file's aspect. It is never cropped and carries no bars, and a small
+file is scaled up to the card width. Cards in a row align at the top and each
+card's text sits under its own photo. Until a photo loads its box is
+`feed.placeholderAspect` (4:5) on `surface`, and the measured aspect is kept for
+the session by photo URL. A photo taller than `feed.tallestAspect` (1:2) or
+wider than `feed.widestAspect` (3:1) is letterboxed on `surface` at that limit.
+The request asks the dealer CDN for a width only, about twice the card width.
 
 ## Alignment
 

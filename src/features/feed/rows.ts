@@ -73,7 +73,14 @@ export function feedColumns(width: number, breakpoints: { fourAcross: number; th
   return 2;
 }
 
-export function fitPhoto(frame: Size, natural: Size, pixelRatio: number): Size {
-  const scale = Math.min(frame.width / natural.width, frame.height / natural.height, 1 / Math.max(pixelRatio, 1));
-  return { width: natural.width * scale, height: natural.height * scale };
+export function photoLayout(
+  width: number,
+  aspect: number,
+  limits: { tallestAspect: number; widestAspect: number },
+): { frame: Size; photo: Size } {
+  const frameAspect = Math.min(Math.max(aspect, limits.tallestAspect), limits.widestAspect);
+  const frame = { width, height: width / frameAspect };
+  const photo =
+    aspect < frameAspect ? { width: frame.height * aspect, height: frame.height } : { width, height: width / aspect };
+  return { frame, photo };
 }

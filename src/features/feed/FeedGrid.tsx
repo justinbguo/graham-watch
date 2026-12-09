@@ -77,6 +77,7 @@ const gridStyles = (theme: Theme) => ({
   },
   row: {
     flexDirection: 'row' as const,
+    alignItems: 'flex-start' as const,
     gap: feed.columnGap,
     marginBottom: feed.rowGap,
   },

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { catalogueToday, dayLabel, feedColumns, feedRows, fitPhoto } from './rows.ts';
+import { catalogueToday, dayLabel, feedColumns, feedRows, photoLayout } from './rows.ts';
 
 const today = '2026-12-09';
 
@@ -51,10 +51,19 @@ test('four across from 1024, three from 768, two below', () => {
   assert.equal(feedColumns(390, breakpoints), 2);
 });
 
-test('a photo fits the frame and is never drawn past its own pixels', () => {
-  const frame = { width: 300, height: 375 };
-  assert.deepEqual(fitPhoto(frame, { width: 960, height: 1280 }, 2), { width: 281.25, height: 375 });
-  assert.deepEqual(fitPhoto(frame, { width: 1600, height: 1067 }, 2), { width: 300, height: 200.0625 });
-  assert.deepEqual(fitPhoto(frame, { width: 240, height: 180 }, 1), { width: 240, height: 180 });
-  assert.deepEqual(fitPhoto(frame, { width: 240, height: 180 }, 2), { width: 120, height: 90 });
+test('a photo fills the card width in its own shape, and only an extreme shape is letterboxed', () => {
+  const limits = { tallestAspect: 1 / 2, widestAspect: 3 };
+  const portrait = photoLayout(300, 960 / 1280, limits);
+  assert.deepEqual(portrait, { frame: { width: 300, height: 400 }, photo: { width: 300, height: 400 } });
+  const tiny = photoLayout(300, 240 / 180, limits);
+  assert.deepEqual(tiny.photo, { width: 300, height: 225 });
+  assert.deepEqual(tiny.frame, tiny.photo);
+  assert.deepEqual(photoLayout(300, 1 / 4, limits), {
+    frame: { width: 300, height: 600 },
+    photo: { width: 150, height: 600 },
+  });
+  assert.deepEqual(photoLayout(300, 6, limits), {
+    frame: { width: 300, height: 100 },
+    photo: { width: 300, height: 50 },
+  });
 });
