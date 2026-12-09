@@ -21,7 +21,7 @@ Preconditions:
 - Demo `doctor` green. Demo is signed in, so there is no arrival sheet. At 1280×900 Buy starts on the one-at-a-time deck. `press s` once to reach the grid.
 
 - **Open.** From the grid, `aria-click --role button --name "Omega Speedmaster Professional, 1972"` (the title under the photograph). `wait-settle`.
-- **Identity.** `snapshot`: title matches `formatTitle` (e.g. `Omega Speedmaster Professional, 1972`), a price appears, and `View on dealer site` is present.
+- **Identity.** `snapshot`: title matches `formatTitle` (e.g. `Omega Speedmaster Professional, 1972`), a dollar price appears, and `View on dealer site` is present. Demo fixtures are USD, so that price is the shop price. A non-USD listing also shows the shop's own price under the dollar amount when a rate exists. A missing rate shows the shop price only.
 - **Back.** `aria-click --role button --name "Close"` or `home`. Buy is usable again. There is no control named `Back`. From the grid, Close returns to that grid. A shared link has nothing under it, so Close opens the buy feed.
 - **Proof.** `artifacts/<id>/listing.*` showing the title on the detail screen.
 

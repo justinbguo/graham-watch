@@ -31,7 +31,7 @@ Preconditions:
 - **Pass.** Run `press ArrowLeft`, then `wait-settle`. Snapshot: the previous top title is gone; a different watch is visible (or empty-deck copy if the deck was exhausted).
 - **Save.** From a fresh top card, run `press ArrowRight`, then `wait-settle`. Snapshot: the top card advanced. Wishlist proof belongs in [wishlist.md](./wishlist.md).
 - **Undo pass.** After a pass, run `click --name "Undo, bring back the watch you passed on"` (or `aria-click --role button --name "Undo"`). Snapshot: the passed watch is back on top.
-- **Filters.** `click --name Filters`, then `snapshot`. The dialog lists Price, Era, Case size, Dealer, then Brand. The visible rail word is Filter. The accessible name is `Filters` until a shop or another filter is on, when it becomes `Filters, N active`. Close it with `press Escape`. `Close filters` is the full-screen backdrop, and a center click lands on the panel instead of dismissing it.
+- **Filters.** `click --name Filters`, then `snapshot`. The dialog lists Price, Era, Case size, Dealer, then Brand. The first Case size row is `33–34mm`. Price rows are `Under $5k`, `$5k–15k`, `$15k–50k`, and `$50k+`, and they compare the dollar amount. The visible rail word is Filter. The accessible name is `Filters` until a shop or another filter is on, when it becomes `Filters, N active`. Close it with `press Escape`. `Close filters` is the full-screen backdrop, and a center click lands on the panel instead of dismissing it.
 - **Proof.** Write `snapshot` to `artifacts/<id>/deck-swipe.aria.yml` and `screenshot` to `artifacts/<id>/deck-swipe.png` after the action under test.
 
 ## Gotchas
