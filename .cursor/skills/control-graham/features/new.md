@@ -6,7 +6,7 @@ New is the tab of watches the latest catalogue batch put on the deck. It is not 
 
 - `new-tab`: the tab named `New`. In demo the badge is the batch size, spoken `New, 3`.
 - `new-list`: three demo fixtures and the line `3 watches from last night's update.`
-- `new-empty`: on a local stack with no sealed batch, `New watches appear here after the nightly update.` The tab has no badge.
+- `new-empty`: on a local stack with no sealed batch, the heading is `Nothing new yet` and the line is `New watches appear here after the nightly update.` The tab has no badge.
 
 ## How to get to it (user POV)
 

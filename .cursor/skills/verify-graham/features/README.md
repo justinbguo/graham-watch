@@ -42,7 +42,7 @@ Each feature file starts with an H1 and one paragraph a buyer or dealer would re
 - Filters. `Filters`, and `/filters/deck`. Demo for the sheet. `npm run test:filters` for `listing_matches`. Price presets are `Under $5k`, `$5k–15k`, `$15k–50k`, and `$50k+`, and they compare the dollar amount. The small Case size preset is `33–34mm`. The sheet names are in [deck-swipe.md](../../control-graham/features/deck-swipe.md).
 - Search. `/search`. Demo. `$CG fill --name "Search brand, model or reference"`. Recipe: [search.md](../../control-graham/features/search.md).
 - Listing. `/listing/[listingId]`. Demo. Close on a shared link opens Buy. Recipe: [listing-detail.md](../../control-graham/features/listing-detail.md).
-- Wishlist. `/saved`. The header chip is `N watches · $total` in dollars. Demo. Recipe: [wishlist.md](../../control-graham/features/wishlist.md).
+- Wishlist. `/saved`. The header chip is `N watch` or `N watches`, then the dollar total. Demo. Recipe: [wishlist.md](../../control-graham/features/wishlist.md).
 - New. `/new`. Local. `$VG verify-new-badge`. Demo badge is a different batch. Local recipe: [new.md](./new.md). Demo recipe: [new.md](../../control-graham/features/new.md).
 - Guest sheet. Local, before sign-in. Demo does not show it. Recipe: [guest-signin.md](../../control-graham/features/guest-signin.md).
 - Feedback. Buy and New. Demo. Do not send the message. Recipe: [feedback.md](../../control-graham/features/feedback.md).
