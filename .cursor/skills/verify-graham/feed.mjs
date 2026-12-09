@@ -995,7 +995,6 @@ function checkPhotoUrls(views) {
 
 function reachedDealer(landed, href) {
   if (landed.replace(/\/$/, '') === href.replace(/\/$/, '')) return true;
-  // Fixture hosts do not resolve, so the new tab is an error page.
   return landed.startsWith('chrome-error:') && /^https?:\/\//.test(href);
 }
 
