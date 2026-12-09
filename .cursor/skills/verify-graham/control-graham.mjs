@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { localStatus } from '../../../scripts/_env.mjs';
+import { commandSeedFeed, commandVerifyFeed } from './feed.mjs';
 
 const SKILL = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(SKILL, '../../..');
@@ -166,7 +167,8 @@ function commandLine(pid) {
   try {
     return readFileSync(`/proc/${pid}/cmdline`, 'utf8').replaceAll('\0', ' ');
   } catch {
-    return '';
+    const result = spawnSync('ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8' });
+    return result.status === 0 ? result.stdout.trim() : '';
   }
 }
 
@@ -795,6 +797,12 @@ function webUp() {
   return null;
 }
 
+function listenerPid(port) {
+  const listed = spawnSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], { encoding: 'utf8' });
+  const pid = Number(String(listed.stdout ?? '').trim().split('\n').find(Boolean));
+  return Number.isInteger(pid) && pid > 0 ? pid : null;
+}
+
 function newestMtime(dir) {
   let newest = 0;
   if (!existsSync(dir)) return newest;
@@ -889,6 +897,19 @@ async function commandWeb(dryRun) {
   }
   if (!ready) {
     fail('The web server did not answer.', `It should listen on 127.0.0.1:${WEB_PORT}. Run doctor.`);
+  }
+  const bound = listenerPid(WEB_PORT);
+  if (bound !== child.pid) {
+    try {
+      process.kill(child.pid, 'SIGTERM');
+    } catch {
+    }
+    writeState({ webPid: null });
+    fail(
+      `Port ${WEB_PORT} answered from another process.`,
+      'The screenshot has to be this worktree. Stop the other server on 8091 and rerun.',
+      { listener: bound, command: bound ? commandLine(bound) : '' },
+    );
   }
   ok({ command: 'web', url: `http://127.0.0.1:${WEB_PORT}`, pid: child.pid, reused: false });
 }
@@ -2043,7 +2064,8 @@ const raw = process.argv.slice(2);
 const dryRun = raw.includes('--dry-run');
 const withoutDry = raw.filter((arg) => arg !== '--dry-run');
 const asFlag = flag(withoutDry, '--as');
-const [command, ...rest] = asFlag.args;
+const labelFlag = flag(asFlag.args, '--label');
+const [command, ...rest] = labelFlag.args;
 
 const RESUME_SITE = 'https://resume-proof.graham.test';
 const RESUME_SOURCE = `${RESUME_SITE}/collections/watches`;
@@ -3111,13 +3133,29 @@ const commands = {
   'verify-rank': () => commandVerifyRank(dryRun),
   'verify-new-badge': () => commandVerifyNewBadge(dryRun),
   'verify-guest-save': () => commandVerifyGuestSave(dryRun),
+  'seed-feed': () => commandSeedFeed({ dryRun, api, requireStack, fail, ok }),
+  'verify-feed': () =>
+    commandVerifyFeed({
+      dryRun,
+      label: labelFlag.value,
+      api,
+      requireStack,
+      evidenceDir,
+      fail,
+      ok,
+      note,
+      ensureWeb,
+      loadChromium,
+      skillDir: SKILL,
+      root: ROOT,
+    }),
 };
 
 const run = commands[command];
 if (!run) {
   fail(
     `Unknown command "${command ?? ''}".`,
-    'Commands: doctor, up, seed, sign-in <user>, follow <user> <dealer>, import, notify-drops, drops-status <user>, web, screenshot <route> <path> --as <user>, tour <dealerId>, reset-proof, verify-drops, verify-operator, verify-operator-catalog, verify-publish-resume, verify-rank, verify-new-badge, verify-guest-save, cleanup. Add --dry-run on up, seed, sign-in, follow, import, notify-drops, web, tour, cleanup, reset-proof, verify-drops, verify-operator, verify-operator-catalog, verify-publish-resume, verify-rank, verify-new-badge, verify-guest-save.',
+    'Commands: doctor, up, seed, seed-feed, sign-in <user>, follow <user> <dealer>, import, notify-drops, drops-status <user>, web, screenshot <route> <path> --as <user>, tour <dealerId>, reset-proof, verify-drops, verify-feed, verify-operator, verify-operator-catalog, verify-publish-resume, verify-rank, verify-new-badge, verify-guest-save, cleanup. Add --dry-run on up, seed, seed-feed, sign-in, follow, import, notify-drops, web, tour, cleanup, reset-proof, verify-drops, verify-feed, verify-operator, verify-operator-catalog, verify-publish-resume, verify-rank, verify-new-badge, verify-guest-save. verify-feed takes --label.',
   );
 }
 
