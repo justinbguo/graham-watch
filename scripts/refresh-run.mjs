@@ -25,18 +25,26 @@ export const SYNC_PAGE_BUDGET = 8;
 
 const MAX_SYNC_SLICES = 8;
 
-// A bare gateway 503 is one shop's outage. Any other shop failure fails the
-// night, including a statement timeout, after the loop has tried every shop.
 function plainGatewayWarning(shop) {
   if (shop.fatal || shop.skipped) return false;
   if (!shop.ok) return shop.status === 503;
   return Boolean(shop.publishError) && shop.publishError.endsWith('(HTTP 503)');
 }
 
+function isStatementTimeout(detail) {
+  return typeof detail === 'string' && detail.includes('canceling statement due to statement timeout');
+}
+
+function statementTimeoutWarning(shop) {
+  if (shop.fatal || shop.skipped) return false;
+  return isStatementTimeout(shop.error) || isStatementTimeout(shop.publishError);
+}
+
 function shopBreaksTheRun(shop) {
   if (shop.skipped) return false;
   if (shop.fatal) return true;
   if (plainGatewayWarning(shop)) return false;
+  if (statementTimeoutWarning(shop)) return false;
   if (!shop.ok || shop.publishError) return true;
   return false;
 }

@@ -697,6 +697,35 @@ let itemId;
     `applied_hash ${unstamped?.applied_hash}`
   );
 
+  const anonCount = await api('/rest/v1/rpc/pending_source_item_count', {
+    method: 'POST',
+    body: { p_dealer_id: dealerId },
+  });
+  const anonHidden =
+    anonCount.status >= 400 ||
+    (Array.isArray(anonCount.body) &&
+      anonCount.body.every((row) => Number(row?.pending ?? 0) === 0 && Number(row?.failed ?? 0) === 0));
+  check(
+    'anon gets no pending counts for a shop',
+    anonHidden,
+    `got ${anonCount.status} ${JSON.stringify(anonCount.body)?.slice(0, 180)}`
+  );
+
+  const serviceCount = await fetch(`${URL}/rest/v1/rpc/pending_source_item_count`, {
+    method: 'POST',
+    headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_dealer_id: dealerId }),
+  });
+  const serviceRows = await serviceCount.json();
+  check(
+    'the service role counts one pending watch and no failures',
+    serviceCount.status < 300 &&
+      Array.isArray(serviceRows) &&
+      Number(serviceRows[0]?.pending) === 1 &&
+      Number(serviceRows[0]?.failed) === 0,
+    `got ${serviceCount.status} ${JSON.stringify(serviceRows)?.slice(0, 180)}`
+  );
+
   const scheduledWrite = await fetch(`${URL}/rest/v1/rpc/replace_listing_photos`, {
     method: 'POST',
     headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' },

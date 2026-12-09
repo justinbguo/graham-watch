@@ -3,9 +3,10 @@
  *
  * A shop whose read came back empty, a shop with live watches and no
  * photographs, or a shop with nothing new for a week, is a warning on the
- * job. A plain gateway 503 is that kind of warning too. Any other shop
- * failure fails the process, in `refreshExitCode`, after every shop has
- * been attempted. One broken shop must not hide the others, and a stable
+ * job. A plain gateway 503 is that kind of warning too, and so is a statement
+ * timeout on one shop. Any other shop failure fails the process, in
+ * `refreshExitCode`, after every shop has been attempted. A night where every
+ * attempted shop failed still fails. One broken shop must not hide the others, and a stable
  * catalogue must not turn the check red.
  *
  * Quiet means a successful run where nothing was added, changed, or
