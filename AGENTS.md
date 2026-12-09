@@ -129,6 +129,8 @@ GitHub Actions secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_URL`, `SUPABASE_ANON_
 
 `npm run verify:drops` runs `.cursor/skills/verify-graham/control-graham.mjs`. One local stack, project id `graham-watch`, API `http://127.0.0.1:54321`, web `http://127.0.0.1:8091`. Read `.cursor/skills/verify-graham/SKILL.md` and `features/README.md` before driving a feature. The hosted project is out of bounds for that harness.
 
+`npm run verify:feed` seeds a local 30-day catalogue and checks, signed out, that the first paint is one Pacific-day grid whose cards show a whole photo and open the dealer page, with no sign-in control.
+
 `.cursor/skills/control-graham` is the demo Metro path (`EXPO_PUBLIC_DEMO=1`) for deck, search, and wishlist. Supabase proofs stay on `verify-graham`.
 
 ## Comments and docs
