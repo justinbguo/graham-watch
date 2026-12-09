@@ -159,7 +159,7 @@ function; the operator scripts are HTTP clients, not a second implementation.
 2. **Claimed dealer** — the same refresh from inside the app, against their own shop.
 3. **Nightly refresh** — `npm run refresh` / GitHub Actions syncs every approved shop
    and auto-publishes new and changed watches (`scheduled-refresh`). A full run that
-   succeeds then seals a catalogue batch for the New tab (`seal_catalogue_batch`).
+   succeeds then purges old unclaimed guest rows (`purge_unclaimed_guest_events`).
 
 The pipeline:
 
@@ -284,10 +284,6 @@ conversation_deals
 dealer_claim_codes
                 id, dealer_id, requested_by, email, code_hash, salt, attempts,
                 created_at, expires_at, consumed_at
-catalogue_batches
-                id, sealed_at, listing_count
-catalogue_batch_listings
-                listing_id, batch_id
 ```
 
 `dealers.permission`: `pending | approved | revoked`. `listings.status`:
@@ -305,9 +301,7 @@ inquiries are private to their owner, and a shop reads the inquiries for its own
 listings once claimed. A conversation and its messages are readable by its sides:
 the opener, the other person, every member of a group, and — for a thread with a shop —
 whoever has claimed that shop right now. `import_jobs` is readable by its owner and writable only by the
-service role. `dealer_claim_codes` has RLS on and no policies at all. The two catalogue batch
-tables are the same, and every grant on them is revoked: the app reads the latest
-batch only through `latest_catalogue_batch`. Nobody can approve a dealer through the app.
+service role. `dealer_claim_codes` has RLS on and no policies at all. Nobody can approve a dealer through the app.
 
 Every policy has a test in `npm run test:rls` proving the owner can and a stranger
 cannot. An untested policy is an unproven one.

@@ -243,7 +243,7 @@ shop** instead of a composer, and that email is the inquiry. Writing is a
 separate deliberate act, never a side effect of saving.
 
 Search is the same catalogue as a list with filters. Search calls
-`search_listings`. Buy calls `rank_buy_feed`. Both keep watches that are
+`search_listings`. Buy calls `buyer_feed`. Both keep watches that are
 active, unsold, and on an approved shop. A watch missing from the deck is
 nearly always one of those three.
 
@@ -913,7 +913,7 @@ Working-as-designed, so do not debug these:
 | A function returns `404 Function not found` locally, and the file is right there | The local stack reads the functions directory once, at `supabase start`, and keeps the list in an env var on the edge container. A function written since then is not served, and restarting the container does not help. `npm run db:stop && npm run db:start`. |
 | An anon REST request returns zero rows | Listings are invisible unauthenticated by policy. Says nothing about whether data exists; count with the service-role key. |
 | An imported shop's watches are not in any deck | `permission` is still `pending`. An operator approves it. `operator/src/Dealers.tsx` and `npm run dealers -- approve` both call `set_dealer_permission`. |
-| A watch vanishes from the deck | Sold, deactivated, or its shop was revoked. `rank_buy_feed` filters all three. |
+| A watch vanishes from the deck | Sold, deactivated, or its shop was revoked. `buyer_feed` and the listing policy filter all three. |
 | No email arrives in a real inbox, locally | Everything goes to Mailpit by design. |
 | A dealer on `shop.com` cannot use `me@mail.shop.com` | The domain rule is the exact host with `www.` stripped, never a parent — otherwise anyone with a `squarespace.com` address could claim a Squarespace shop. |
 | Apple's own button is missing in Expo Go | The native module does not load there. The door on screen is ours, and it needs a Services ID before Apple answers. |
