@@ -23,8 +23,6 @@ function fail(lines) {
   process.exit(1);
 }
 
-if (process.env.EXPO_PUBLIC_DEMO === '1') process.exit(0);
-
 const env = resolveEnv();
 const url = env.EXPO_PUBLIC_SUPABASE_URL;
 const key = env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
@@ -48,11 +46,6 @@ try {
 // deck looks the same either way — so the answer belongs here, on every start.
 function announce(where) {
   console.log(`  app → ${where}`);
-  if (env.EXPO_PUBLIC_REVENUECAT_API_KEY) {
-    console.log('  subscriptions → RevenueCat (Test Store key)');
-  } else if (env.EXPO_PUBLIC_REVENUECAT_APPLE_API_KEY || env.EXPO_PUBLIC_REVENUECAT_GOOGLE_API_KEY) {
-    console.log('  subscriptions → RevenueCat (store keys)');
-  }
   if (env.EXPO_PUBLIC_POSTHOG_KEY) console.log('  analytics → PostHog');
   if (env.EXPO_PUBLIC_SENTRY_DSN) console.log('  errors → Sentry');
 }
