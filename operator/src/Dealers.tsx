@@ -25,7 +25,7 @@ import {
 } from './importer';
 import { refreshAllShops, shopsToRefresh, summariseRefreshAll } from './refreshAll';
 import { LastSyncButton, LastSyncDetail } from './LastSync';
-import { lastSyncCell } from './lastSync';
+import { lastSyncCell } from './lastSyncModel';
 import { ShopListings } from './ShopListings';
 import { confirmDelete, confirmWrite, supabase, type OperatorDealer, type Permission } from './supabase';
 

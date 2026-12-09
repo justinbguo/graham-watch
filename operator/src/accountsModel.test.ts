@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { formatPacific, parseAccount, parseAccounts } from './accounts.ts';
+import { formatPacific, parseAccount, parseAccounts } from './accountsModel.ts';
 
 test('an account keeps its email, and a missing email stays missing', () => {
   const [paul, phone] = parseAccounts([

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
-import { formatPacific } from './accounts';
-import { guestTitle, parseGuest, parseGuests, visibleGuests, type Guest, type GuestDetail, type GuestEvent } from './guests';
+import { formatPacific } from './accountsModel';
+import { guestTitle, parseGuest, parseGuests, visibleGuests, type Guest, type GuestDetail, type GuestEvent } from './guestsModel';
 import { formatPrice, photoUrl } from './importer';
 import { supabase } from './supabase';
 
