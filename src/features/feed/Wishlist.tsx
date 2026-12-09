@@ -22,5 +22,5 @@ export function Wishlist() {
     );
   }
 
-  return <FeedGrid watches={saved.watches} days={false} surface="wishlist" />;
+  return <FeedGrid watches={saved.watches} days={false} shops={false} surface="wishlist" />;
 }

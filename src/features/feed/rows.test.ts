@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { catalogueToday, dayLabel, feedColumns, feedRows, photoLayout } from './rows.ts';
+import { cardTextWidth, catalogueToday, dayLabel, feedColumns, feedRows, photoSize } from './rows.ts';
 
 const today = '2026-12-09';
 
-function on(day: string, id: string) {
-  return { id, day };
+function on(day: string, id: string, dealerId = 'north', dealerName: string | null = 'North Bench') {
+  return { id, day, dealerId, dealerName };
 }
 
 test('the catalogue day is the Pacific date, wherever the viewer is', () => {
@@ -25,7 +25,7 @@ test('a day is named Today, Yesterday, then its weekday and date', () => {
 
 test('watches split into day headings and rows of the column count', () => {
   const watches = [on('2026-12-09', 'a'), on('2026-12-09', 'b'), on('2026-12-09', 'c'), on('2026-12-08', 'd'), on('2026-12-06', 'e')];
-  const rows = feedRows(watches, 2, { days: true, today });
+  const rows = feedRows(watches, 2, { days: true, shops: false, today });
   assert.deepEqual(
     rows.map((row) => (row.kind === 'day' ? row.label : row.watches.map((watch) => watch.id).join(''))),
     ['Today', 'ab', 'c', 'Yesterday', 'd', 'Sunday, Dec 6', 'e'],
@@ -35,7 +35,7 @@ test('watches split into day headings and rows of the column count', () => {
 
 test('without days the rows run straight through', () => {
   const watches = [on('2026-12-09', 'a'), on('2026-12-08', 'b'), on('2026-12-07', 'c')];
-  const rows = feedRows(watches, 2, { days: false, today });
+  const rows = feedRows(watches, 2, { days: false, shops: false, today });
   assert.deepEqual(
     rows.map((row) => row.kind),
     ['cards', 'cards'],
@@ -51,19 +51,41 @@ test('four across from 1024, three from 768, two below', () => {
   assert.equal(feedColumns(390, breakpoints), 2);
 });
 
-test('a photo fills the card width in its own shape, and only an extreme shape is letterboxed', () => {
-  const limits = { tallestAspect: 1 / 2, widestAspect: 3 };
-  const portrait = photoLayout(300, 960 / 1280, limits);
-  assert.deepEqual(portrait, { frame: { width: 300, height: 400 }, photo: { width: 300, height: 400 } });
-  const tiny = photoLayout(300, 240 / 180, limits);
-  assert.deepEqual(tiny.photo, { width: 300, height: 225 });
-  assert.deepEqual(tiny.frame, tiny.photo);
-  assert.deepEqual(photoLayout(300, 1 / 4, limits), {
-    frame: { width: 300, height: 600 },
-    photo: { width: 150, height: 600 },
-  });
-  assert.deepEqual(photoLayout(300, 6, limits), {
-    frame: { width: 300, height: 100 },
-    photo: { width: 300, height: 50 },
-  });
+test('inside a day each shop gets its own heading and its own rows', () => {
+  const watches = [
+    on('2026-12-09', 'a', 'north', 'North Bench'),
+    on('2026-12-09', 'b', 'north', 'North Bench'),
+    on('2026-12-09', 'c', 'east', 'East Bench'),
+    on('2026-12-08', 'd', 'east', 'East Bench'),
+  ];
+  const rows = feedRows(watches, 4, { days: true, shops: true, today });
+  assert.deepEqual(
+    rows.map((row) => (row.kind === 'cards' ? row.watches.map((watch) => watch.id).join('') : `${row.kind}:${row.label}`)),
+    ['day:Today', 'shop:North Bench', 'ab', 'shop:East Bench', 'c', 'day:Yesterday', 'shop:East Bench', 'd'],
+  );
+  assert.equal(new Set(rows.map((row) => row.key)).size, rows.length);
+});
+
+test('a shop with no name still splits the rows but gets no heading', () => {
+  const watches = [on('2026-12-09', 'a', 'north', null), on('2026-12-09', 'b', 'east', null)];
+  const rows = feedRows(watches, 4, { days: true, shops: true, today });
+  assert.deepEqual(
+    rows.map((row) => row.kind),
+    ['day', 'cards', 'cards'],
+  );
+});
+
+test('a photo keeps its own shape; only a very tall one is held to twice the card width', () => {
+  const tallest = 1 / 2;
+  assert.deepEqual(photoSize(300, 960 / 1280, tallest), { width: 300, height: 400 });
+  assert.deepEqual(photoSize(300, 240 / 180, tallest), { width: 300, height: 225 });
+  assert.deepEqual(photoSize(300, 1 / 4, tallest), { width: 150, height: 600 });
+  assert.deepEqual(photoSize(300, 6, tallest), { width: 300, height: 50 });
+});
+
+test('the text is as wide as the photo, but never narrower than its floor or wider than the slot', () => {
+  assert.equal(cardTextWidth(300, 300, 0.6), 300);
+  assert.equal(cardTextWidth(300, 220, 0.6), 220);
+  assert.equal(cardTextWidth(300, 100, 0.6), 180);
+  assert.equal(cardTextWidth(300, 400, 0.6), 300);
 });

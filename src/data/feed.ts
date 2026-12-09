@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 
 import { supabase } from '@/lib/supabase';
 
@@ -8,9 +8,18 @@ const PAGE_SIZE = 48;
 const PHOTO_BUCKET = 'listing-photos';
 const PHOTO_PIXEL_RATIO = 2;
 
+export type FeedSpec = {
+  brands?: string[];
+  dealers?: string[];
+  prices?: { min: number | null; max: number | null }[];
+  sizes?: string[];
+  eras?: string[];
+};
+
 type Row = {
   id: string;
   dealer_id: string;
+  dealer_name: string | null;
   brand: string | null;
   model: string | null;
   reference: string | null;
@@ -30,6 +39,7 @@ export type FeedPhoto = { sourceUrl: string; storagePath: string | null };
 export type FeedWatch = {
   id: string;
   dealerId: string;
+  dealerName: string | null;
   brand: string | null;
   model: string | null;
   reference: string | null;
@@ -49,6 +59,7 @@ function toFeedWatch(row: Row): FeedWatch {
   return {
     id: row.id,
     dealerId: row.dealer_id,
+    dealerName: row.dealer_name,
     brand: row.brand,
     model: row.model,
     reference: row.reference,
@@ -72,16 +83,17 @@ export function feedPhotoUrl(photo: FeedPhoto, displayPx: number): string {
   return displayPhotoUrl(photo.sourceUrl, displayPx, PHOTO_PIXEL_RATIO);
 }
 
-async function fetchFeedPage(cursor: Cursor | null): Promise<FeedWatch[]> {
-  const { data, error } = await supabase.rpc('buyer_feed', { ...cursor, p_limit: PAGE_SIZE });
+async function fetchFeedPage(cursor: Cursor | null, spec: FeedSpec | null): Promise<FeedWatch[]> {
+  const { data, error } = await supabase.rpc('buyer_feed', { ...cursor, p_limit: PAGE_SIZE, p_spec: spec ?? undefined });
   if (error) throw error;
   return (data as Row[]).map(toFeedWatch);
 }
 
 const SAVED_COLUMNS =
-  'id, dealer_id, brand, model, reference, year, price_cents, price_usd_cents, currency, source_url, created_at, day:pacific_day, listing_photos(source_url, storage_path)' as const;
+  'id, dealer_id, dealer:dealers(name), brand, model, reference, year, price_cents, price_usd_cents, currency, source_url, created_at, day:pacific_day, listing_photos(source_url, storage_path)' as const;
 
-type SavedRow = Omit<Row, 'photo_url' | 'photo_path'> & {
+type SavedRow = Omit<Row, 'photo_url' | 'photo_path' | 'dealer_name'> & {
+  dealer: { name: string } | null;
   listing_photos: { source_url: string; storage_path: string | null }[];
 };
 
@@ -94,15 +106,21 @@ export async function fetchFeedWatches(ids: readonly string[]): Promise<FeedWatc
     .order('position', { referencedTable: 'listing_photos', ascending: true })
     .limit(1, { referencedTable: 'listing_photos' });
   if (error) throw error;
-  return (data as SavedRow[]).map(({ listing_photos: [photo], ...row }) =>
-    toFeedWatch({ ...row, photo_url: photo?.source_url ?? null, photo_path: photo?.storage_path ?? null }),
+  return (data as SavedRow[]).map(({ listing_photos: [photo], dealer, ...row }) =>
+    toFeedWatch({
+      ...row,
+      dealer_name: dealer?.name ?? null,
+      photo_url: photo?.source_url ?? null,
+      photo_path: photo?.storage_path ?? null,
+    }),
   );
 }
 
-export function useFeed() {
+export function useFeed(spec: FeedSpec | null) {
   return useInfiniteQuery({
-    queryKey: ['feed'],
-    queryFn: ({ pageParam }) => fetchFeedPage(pageParam),
+    queryKey: ['feed', spec],
+    queryFn: ({ pageParam }) => fetchFeedPage(pageParam, spec),
+    placeholderData: keepPreviousData,
     initialPageParam: null as Cursor | null,
     getNextPageParam: (page): Cursor | undefined => {
       const last = page.at(-1);

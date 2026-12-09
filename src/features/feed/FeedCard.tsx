@@ -3,13 +3,13 @@ import { Platform, Pressable, Text, View } from 'react-native';
 
 import { feedPhotoUrl, type FeedWatch } from '@/data/feed';
 import { logDealerOpen, type GuestSurface } from '@/data/guestEvents';
-import { feed, space, type, type Theme } from '@/lib/design';
+import { feed, HIT_TARGET, space, type, type Theme } from '@/lib/design';
 import { formatBuyerPrice, statedText } from '@/lib/format';
 import { openExternal } from '@/lib/openExternal';
 import { useThemedStyles } from '@/providers/theme';
 
 import { FeedPhoto } from './FeedPhoto';
-import { photoLayout } from './rows';
+import { cardTextWidth, photoSize } from './rows';
 import { SaveHeart } from './SaveHeart';
 
 const measuredAspects = new Map<string, number>();
@@ -27,7 +27,8 @@ export function FeedCard({ watch, width, surface }: { watch: FeedWatch; width: n
   const styles = useThemedStyles(cardStyles);
   const photoKey = watch.photo?.sourceUrl ?? '';
   const [aspect, setAspect] = useState(() => measuredAspects.get(photoKey) ?? feed.placeholderAspect);
-  const { frame, photo } = photoLayout(width, aspect, feed);
+  const photo = photoSize(width, aspect, feed.tallestAspect);
+  const textWidth = cardTextWidth(width, photo.width, feed.minTextShare);
   const maker = statedText(watch.brand) ?? '';
   const line = statedText(watch.reference) ?? statedText(watch.model) ?? '';
   const price = formatBuyerPrice(watch);
@@ -46,53 +47,70 @@ export function FeedCard({ watch, width, surface }: { watch: FeedWatch; width: n
 
   return (
     <View style={{ width }}>
-      <Pressable
-        testID="feed-card"
-        accessibilityRole="link"
-        accessibilityLabel={label}
-        onPress={open}
-        {...webLink(watch)}>
-        <View style={[styles.frame, frame]}>
-          {photoUri ? <FeedPhoto key={photoUri} uri={photoUri} box={photo} onAspect={measure} /> : null}
+      <View style={{ width: textWidth }}>
+        <Pressable
+          testID="feed-card"
+          accessibilityRole="link"
+          accessibilityLabel={label}
+          onPress={open}
+          {...webLink(watch)}>
+          <View style={[styles.photo, photo]}>
+            {photoUri ? <FeedPhoto key={photoUri} uri={photoUri} box={photo} onAspect={measure} /> : null}
+          </View>
+          <View style={styles.text}>
+            <View style={styles.top}>
+              <Text testID="feed-card-maker" numberOfLines={1} style={styles.maker}>
+                {maker}
+              </Text>
+              {watch.dealerName ? (
+                <Text testID="feed-card-dealer" numberOfLines={1} style={styles.dealer}>
+                  {watch.dealerName}
+                </Text>
+              ) : null}
+            </View>
+            <Text testID="feed-card-reference" numberOfLines={1} style={styles.line}>
+              {line}
+            </Text>
+            <Text numberOfLines={1} style={styles.meta}>
+              {watch.year != null ? (
+                <>
+                  <Text testID="feed-card-year">{watch.year}</Text>
+                  {' · '}
+                </>
+              ) : null}
+              <Text testID="feed-card-price">{price}</Text>
+            </Text>
+          </View>
+        </Pressable>
+        <View style={[styles.save, { left: photo.width - HIT_TARGET }]}>
+          <SaveHeart id={watch.id} />
         </View>
-        <Text testID="feed-card-maker" numberOfLines={1} style={styles.maker}>
-          {maker}
-        </Text>
-        <Text testID="feed-card-reference" numberOfLines={1} style={styles.line}>
-          {line}
-        </Text>
-        <Text numberOfLines={1} style={styles.meta}>
-          {watch.year != null ? (
-            <>
-              <Text testID="feed-card-year">{watch.year}</Text>
-              {' · '}
-            </>
-          ) : null}
-          <Text testID="feed-card-price">{price}</Text>
-        </Text>
-      </Pressable>
-      <View style={styles.save}>
-        <SaveHeart id={watch.id} />
       </View>
     </View>
   );
 }
 
 const cardStyles = (theme: Theme) => ({
-  frame: {
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
+  photo: {
     backgroundColor: theme.color.surface,
   },
   save: {
     position: 'absolute' as const,
     top: 0,
-    right: 0,
+  },
+  text: {
+    marginTop: space.sm,
+  },
+  top: {
+    flexDirection: 'row' as const,
+    alignItems: 'baseline' as const,
+    justifyContent: 'space-between' as const,
+    gap: space.sm,
   },
   maker: {
     ...type.labelStrong,
     color: theme.color.text,
-    marginTop: space.sm,
+    flexShrink: 1,
   },
   line: {
     ...type.label,
@@ -101,5 +119,11 @@ const cardStyles = (theme: Theme) => ({
   meta: {
     ...type.label,
     color: theme.color.textMuted,
+  },
+  dealer: {
+    ...type.caption,
+    color: theme.color.textMuted,
+    flexShrink: 2,
+    textAlign: 'right' as const,
   },
 });
