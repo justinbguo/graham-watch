@@ -32,7 +32,7 @@ export const CONTRACT = {
   testIds: {
     'feed-list': 'Scroll container for the one Pacific-day grid.',
     'feed-day': 'Heading. Text is Today, Yesterday, or Weekday, Mon D. Add , YYYY when that Pacific year is not the current one. Example: Tuesday, Nov 10.',
-    'feed-shop': 'Heading inside a day. The shop name. Every card under it belongs to that shop.',
+    'feed-shop': 'Button heading inside a day. The shop name. Every card under it belongs to that shop. Pressing it folds that shop away and back; aria-expanded says which.',
     'feed-card': 'Link. data-listing-id is the listing id. href is listings.source_url. target is _blank.',
     'feed-card-dealer': 'The shop name, right of the text.',
     'filter-rail': 'Side filters at 1024 wide and up. Below that, filter-open opens the same panel as a sheet.',
@@ -495,7 +495,7 @@ function readSlice() {
       return { kind: 'day', text: node.textContent.trim(), pinned };
     }
     if (node.getAttribute('data-testid') === 'feed-shop') {
-      return { kind: 'shop', text: node.textContent.trim(), pinned };
+      return { kind: 'shop', text: node.getAttribute('aria-label') ?? '', pinned };
     }
     const photo = node.querySelector('[data-testid="feed-card-photo"]');
     const rect = photo ? photo.getBoundingClientRect() : null;
@@ -719,6 +719,15 @@ async function readClick(page) {
 async function readFilter(page, origin) {
   await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
   await page.getByTestId('feed-card').first().waitFor({ state: 'visible', timeout: 8000 });
+  const heading = page.getByTestId('feed-shop').first();
+  const firstCard = () => page.getByTestId('feed-card').first().getAttribute('data-listing-id');
+  const before = await firstCard();
+  await heading.click();
+  await page.waitForTimeout(400);
+  const folded = { expanded: await heading.getAttribute('aria-expanded'), moved: before !== (await firstCard()) };
+  await heading.click();
+  await page.waitForTimeout(400);
+  folded.restored = before === (await firstCard());
   const sheet = page.getByTestId('filter-open');
   const sheeted = (await sheet.count()) > 0;
   if (sheeted) await sheet.click();
@@ -736,7 +745,7 @@ async function readFilter(page, origin) {
   ).catch(() => undefined);
   const names = await page.$$eval('[data-testid="feed-card-dealer"]', (nodes) => [...new Set(nodes.map((node) => node.textContent.trim()))]);
   const cards = await page.getByTestId('feed-card').count();
-  return { dealerId, names, cards, sheeted };
+  return { dealerId, names, cards, sheeted, folded };
 }
 
 async function readProbe(page, origin) {
@@ -1135,6 +1144,10 @@ function checkFilter(views, names) {
     if (want && (picked.names.length !== 1 || picked.names[0] !== want)) {
       examples.push(`${view.name}: picking ${want} shows ${JSON.stringify(picked.names)}`);
     }
+    if (picked.folded.expanded !== 'false' || !picked.folded.moved) {
+      examples.push(`${view.name}: pressing a shop heading did not fold its watches away`);
+    }
+    if (!picked.folded.restored) examples.push(`${view.name}: pressing the heading again did not bring them back`);
     const narrow = view.width < 1024;
     if (narrow !== picked.sheeted) examples.push(`${view.name}: ${narrow ? 'no filter button' : 'a filter button instead of the side rail'}`);
   }

@@ -89,3 +89,19 @@ test('the text is as wide as the photo, but never narrower than its floor or wid
   assert.equal(cardTextWidth(300, 100, 0.6), 180);
   assert.equal(cardTextWidth(300, 400, 0.6), 300);
 });
+
+test('a closed shop keeps its heading and drops its rows', () => {
+  const watches = [
+    on('2026-12-09', 'a', 'north', 'North Bench'),
+    on('2026-12-09', 'b', 'north', 'North Bench'),
+    on('2026-12-09', 'c', 'east', 'East Bench'),
+  ];
+  const closed = new Set(['shop:2026-12-09:north']);
+  const rows = feedRows(watches, 4, { days: true, shops: true, today, closed });
+  assert.deepEqual(
+    rows.map((row) => row.key),
+    ['day:2026-12-09', 'shop:2026-12-09:north', 'shop:2026-12-09:east', 'c'],
+  );
+  const north = rows.find((row) => row.key === 'shop:2026-12-09:north');
+  assert.equal(north?.kind === 'shop' && north.open, false);
+});
