@@ -32,7 +32,11 @@ export const CONTRACT = {
   testIds: {
     'feed-list': 'Scroll container for the one Pacific-day grid.',
     'feed-day': 'Heading. Text is Today, Yesterday, or Weekday, Mon D. Add , YYYY when that Pacific year is not the current one. Example: Tuesday, Nov 10.',
-    'feed-card': 'Link. data-listing-id is the listing id. href is listings.source_url. target is _blank. No shop name.',
+    'feed-shop': 'Button heading inside a day. The shop name. Every card under it belongs to that shop. Pressing it folds that shop away and back; aria-expanded says which.',
+    'feed-card': 'Link. data-listing-id is the listing id. href is listings.source_url. target is _blank.',
+    'feed-card-dealer': 'The shop name, right of the text.',
+    'filter-rail': 'Side filters at 1024 wide and up. Below that, filter-open opens the same panel as a sheet.',
+    'filter-dealers-<id>': 'Shop choice. Pressing it narrows Buy to that shop.',
     'feed-card-photo': 'img whose layout box matches the photo. object-fit is contain.',
     'feed-card-maker': 'Maker.',
     'feed-card-reference': 'Reference, or the model when reference is null.',
@@ -476,9 +480,22 @@ function readSlice() {
     return rect.width > 0 && rect.height > 0;
   });
   const root = shown.at(-1) ?? document;
-  return [...root.querySelectorAll('[data-testid="feed-day"], [data-testid="feed-card"]')].map((node) => {
+  const nodes = [...root.querySelectorAll('[data-testid="feed-day"], [data-testid="feed-shop"], [data-testid="feed-card"]')];
+  const rects = nodes.map((node) => node.getBoundingClientRect());
+  let windowStart = 0;
+  for (let index = 1; index < nodes.length; index += 1) {
+    if (rects[index].top - Math.max(...rects.slice(0, index).map((rect) => rect.bottom)) > 200) {
+      windowStart = index;
+      break;
+    }
+  }
+  return nodes.map((node, index) => {
+    const pinned = index < windowStart;
     if (node.getAttribute('data-testid') === 'feed-day') {
-      return { kind: 'day', text: node.textContent.trim() };
+      return { kind: 'day', text: node.textContent.trim(), pinned };
+    }
+    if (node.getAttribute('data-testid') === 'feed-shop') {
+      return { kind: 'shop', text: node.getAttribute('aria-label') ?? '', pinned };
     }
     const photo = node.querySelector('[data-testid="feed-card-photo"]');
     const rect = photo ? photo.getBoundingClientRect() : null;
@@ -495,6 +512,7 @@ function readSlice() {
       year: yearNode ? yearNode.textContent.trim() : null,
       yearPresent: Boolean(yearNode),
       price: textOf('feed-card-price'),
+      dealer: textOf('feed-card-dealer'),
       text: node.innerText.replace(/\s+/g, ' ').trim(),
       photo: photo
         ? {
@@ -513,7 +531,20 @@ function readGrid() {
   const dialog = document.querySelector('[role="dialog"], [role="alertdialog"]');
   const heading = document.querySelector('[data-testid="feed-day"]');
   const headingRect = heading ? heading.getBoundingClientRect() : null;
+  let firstShop = null;
+  let counting = false;
+  for (const node of document.querySelectorAll('[data-testid="feed-day"], [data-testid="feed-shop"], [data-testid="feed-card"]')) {
+    const id = node.getAttribute('data-testid');
+    if (id === 'feed-card') {
+      if (counting) firstShop += 1;
+    } else if (counting) break;
+    else if (id === 'feed-shop') {
+      counting = true;
+      firstShop = 0;
+    }
+  }
   return {
+    firstShop,
     cards: [...document.querySelectorAll('[data-testid="feed-card"]')].map((node) => {
       const rect = node.getBoundingClientRect();
       return { top: rect.top, left: rect.left, width: rect.width, height: rect.height };
@@ -627,6 +658,7 @@ async function harvest(page) {
   const seen = new Map();
   let headings = [];
   let currentDay = null;
+  let currentShop = null;
   let idle = 0;
   for (let step = 0; step < 240 && seen.size < 280; step += 1) {
     await settlePhotos(page);
@@ -636,13 +668,19 @@ async function harvest(page) {
     for (const item of batch) {
       if (item.kind === 'day') {
         batchHeadings.push(item.text);
+        if (item.pinned) continue;
         currentDay = item.text;
+        currentShop = null;
+        continue;
+      }
+      if (item.kind === 'shop') {
+        if (!item.pinned) currentShop = item.text;
         continue;
       }
       const key = item.id || `missing-${seen.size}`;
       const stored = seen.get(key);
       if (!stored) {
-        seen.set(key, { ...item, dayHeading: currentDay });
+        seen.set(key, { ...item, dayHeading: currentDay, shopHeading: currentShop });
         added += 1;
       } else if (photoDelta(item.photo) < photoDelta(stored.photo)) {
         seen.set(key, { ...stored, photo: item.photo });
@@ -676,6 +714,38 @@ async function readClick(page) {
   const landed = popup ? popup.url() : page.url();
   if (popup) await popup.close().catch(() => undefined);
   return { popup: Boolean(popup), landed, href };
+}
+
+async function readFilter(page, origin) {
+  await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
+  await page.getByTestId('feed-card').first().waitFor({ state: 'visible', timeout: 8000 });
+  const heading = page.getByTestId('feed-shop').first();
+  const firstCard = () => page.getByTestId('feed-card').first().getAttribute('data-listing-id');
+  const before = await firstCard();
+  await heading.click();
+  await page.waitForTimeout(400);
+  const folded = { expanded: await heading.getAttribute('aria-expanded'), moved: before !== (await firstCard()) };
+  await heading.click();
+  await page.waitForTimeout(400);
+  folded.restored = before === (await firstCard());
+  const sheet = page.getByTestId('filter-open');
+  const sheeted = (await sheet.count()) > 0;
+  if (sheeted) await sheet.click();
+  const choice = page.locator('[data-testid^="filter-dealers-"]').first();
+  await choice.waitFor({ state: 'visible', timeout: 8000 });
+  const dealerId = (await choice.getAttribute('data-testid')).replace('filter-dealers-', '');
+  await choice.click();
+  if (sheeted) await page.getByTestId('filter-done').click();
+  await page.waitForFunction(
+    () => {
+      const names = [...document.querySelectorAll('[data-testid="feed-card-dealer"]')].map((node) => node.textContent.trim());
+      return names.length > 0 && new Set(names).size === 1;
+    },
+    { timeout: 8000 },
+  ).catch(() => undefined);
+  const names = await page.$$eval('[data-testid="feed-card-dealer"]', (nodes) => [...new Set(nodes.map((node) => node.textContent.trim()))]);
+  const cards = await page.getByTestId('feed-card').count();
+  return { dealerId, names, cards, sheeted, folded };
 }
 
 async function readProbe(page, origin) {
@@ -786,6 +856,7 @@ async function driveViewport(browser, viewport, shotFile, origin) {
     click: null,
     probeText: '',
     wishlist: null,
+    filter: null,
     error: '',
   };
   try {
@@ -812,6 +883,7 @@ async function driveViewport(browser, viewport, shotFile, origin) {
     view.click = await readClick(page);
     view.probeText = await readProbe(page, origin);
     view.wishlist = await readWishlist(page, origin);
+    view.filter = await readFilter(page, origin);
   } catch (error) {
     view.error = error instanceof Error ? error.message : String(error);
     await page.screenshot({ path: shotFile, fullPage: false }).catch(() => undefined);
@@ -888,7 +960,9 @@ function checkGrid(views) {
     if (view.error) examples.push(`${view.name}: ${view.error}`);
     if (!view.grid.heading) examples.push(`${view.name}: no feed-day heading`);
     else if (row.top != null && view.grid.heading.top >= row.top) examples.push(`${view.name}: the day heading is not above the first row`);
-    if (row.count !== view.columns) examples.push(`${view.name}: first row has ${row.count} cards, expected ${view.columns}`);
+    if (view.grid.firstShop === null) examples.push(`${view.name}: no feed-shop heading`);
+    const expected = view.grid.firstShop ? Math.min(view.columns, view.grid.firstShop) : view.columns;
+    if (row.count !== expected) examples.push(`${view.name}: first row has ${row.count} cards, expected ${expected}`);
   }
   return { n: 1, name: 'first-paint-grid', status: examples.length ? 'FAIL' : 'PASS', examples };
 }
@@ -1046,14 +1120,38 @@ function checkShopOrder(views, db, names) {
       seenShops.add(row.dealer_id);
       lastShop = row.dealer_id;
     }
-    const present = new Set(ids.map((id) => names.get(db.get(id).dealer_id)).filter(Boolean));
     for (const card of view.cards) {
       if (examples.length >= 12) break;
-      const hit = [...present].find((name) => (card.text ?? '').includes(name));
-      if (hit) examples.push(`${view.name}: ${card.id} shows the shop name ${hit}`);
+      const name = names.get(db.get(card.id)?.dealer_id);
+      if (!name) continue;
+      if (card.dealer !== name) examples.push(`${view.name}: ${card.id} shows shop ${JSON.stringify(card.dealer)}, stored ${JSON.stringify(name)}`);
+      if (card.shopHeading !== name) examples.push(`${view.name}: ${card.id} is under shop heading ${JSON.stringify(card.shopHeading)}, its shop is ${name}`);
     }
   }
   return { n: 7, name: 'shop-order', status: examples.length ? 'FAIL' : 'PASS', examples: examples.slice(0, 12) };
+}
+
+function checkFilter(views, names) {
+  const examples = [];
+  for (const view of views) {
+    const picked = view.filter;
+    if (!picked) {
+      examples.push(`${view.name}: the shop filter was not driven`);
+      continue;
+    }
+    const want = names.get(picked.dealerId);
+    if (!picked.cards) examples.push(`${view.name}: the shop filter left no cards`);
+    if (want && (picked.names.length !== 1 || picked.names[0] !== want)) {
+      examples.push(`${view.name}: picking ${want} shows ${JSON.stringify(picked.names)}`);
+    }
+    if (picked.folded.expanded !== 'false' || !picked.folded.moved) {
+      examples.push(`${view.name}: pressing a shop heading did not fold its watches away`);
+    }
+    if (!picked.folded.restored) examples.push(`${view.name}: pressing the heading again did not bring them back`);
+    const narrow = view.width < 1024;
+    if (narrow !== picked.sheeted) examples.push(`${view.name}: ${narrow ? 'no filter button' : 'a filter button instead of the side rail'}`);
+  }
+  return { n: 9, name: 'filter', status: examples.length ? 'FAIL' : 'PASS', examples };
 }
 
 function checkWishlist(views) {
@@ -1215,7 +1313,7 @@ async function openThisWeb(deps) {
     if (webError) deps.fail(webError, 'verify-feed uses the web command. It does not start a second server.');
     return { origin: WEB_ORIGIN, pid: null };
   }
-  if (holding.includes(deps.root) && holding.includes('web-server.mjs')) {
+  if (holding.includes(`${deps.root}${path.sep}`) && holding.includes('web-server.mjs')) {
     return { origin: WEB_ORIGIN, pid: null };
   }
   const webDir = exportWeb(deps);
@@ -1242,6 +1340,7 @@ export async function commandVerifyFeed(deps) {
         'one-list',
         'shop-order',
         'wishlist',
+        'filter',
       ],
       contract: CONTRACT,
     });
@@ -1283,6 +1382,7 @@ export async function commandVerifyFeed(deps) {
     checkOneList(views, db),
     checkShopOrder(views, db, catalogue.names),
     checkWishlist(views),
+    checkFilter(views, catalogue.names),
   ];
   const summarize = (check) => ({ n: check.n, name: check.name, status: check.status, examples: check.examples });
   const viewportChecks = views.map((view) => ({
@@ -1296,6 +1396,7 @@ export async function commandVerifyFeed(deps) {
       checkOneList([view], db),
       checkShopOrder([view], db, catalogue.names),
       checkWishlist([view]),
+      checkFilter([view], catalogue.names),
     ].map(summarize),
   }));
   const verdict = {

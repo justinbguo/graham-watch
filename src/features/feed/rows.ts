@@ -1,9 +1,10 @@
-export type Dated = { id: string; day: string };
+export type Dated = { id: string; day: string; dealerId: string; dealerName: string | null };
 
 export type Size = { width: number; height: number };
 
 export type FeedRow<T extends Dated> =
   | { kind: 'day'; key: string; label: string }
+  | { kind: 'shop'; key: string; label: string; open: boolean }
   | { kind: 'cards'; key: string; watches: T[] };
 
 const CATALOGUE_ZONE = 'America/Los_Angeles';
@@ -41,25 +42,33 @@ export function dayLabel(day: string, today: string): string {
 export function feedRows<T extends Dated>(
   watches: readonly T[],
   columns: number,
-  options: { days: boolean; today: string },
+  options: { days: boolean; shops: boolean; today: string; closed?: ReadonlySet<string> },
 ): FeedRow<T>[] {
   const rows: FeedRow<T>[] = [];
   let day: string | null = null;
+  let dealer: string | null = null;
   let run: T[] = [];
+  let open = true;
   const close = () => {
-    for (let i = 0; i < run.length; i += columns) {
+    for (let i = 0; open && i < run.length; i += columns) {
       const watches = run.slice(i, i + columns);
       rows.push({ kind: 'cards', key: watches.map((watch) => watch.id).join(':'), watches });
     }
     run = [];
   };
   for (const watch of watches) {
-    if (options.days) {
-      if (watch.day !== day) {
-        close();
-        day = watch.day;
-        rows.push({ kind: 'day', key: `day:${watch.day}`, label: dayLabel(watch.day, options.today) });
-      }
+    const newDay = options.days && watch.day !== day;
+    const newShop = options.shops && (newDay || watch.dealerId !== dealer);
+    if (newDay || newShop) close();
+    if (newDay) {
+      day = watch.day;
+      rows.push({ kind: 'day', key: `day:${watch.day}`, label: dayLabel(watch.day, options.today) });
+    }
+    if (newShop) {
+      dealer = watch.dealerId;
+      const key = `shop:${watch.day}:${watch.dealerId}`;
+      open = !(watch.dealerName && options.closed?.has(key));
+      if (watch.dealerName) rows.push({ kind: 'shop', key, label: watch.dealerName, open });
     }
     run.push(watch);
   }
@@ -73,14 +82,11 @@ export function feedColumns(width: number, breakpoints: { fourAcross: number; th
   return 2;
 }
 
-export function photoLayout(
-  width: number,
-  aspect: number,
-  limits: { tallestAspect: number; widestAspect: number },
-): { frame: Size; photo: Size } {
-  const frameAspect = Math.min(Math.max(aspect, limits.tallestAspect), limits.widestAspect);
-  const frame = { width, height: width / frameAspect };
-  const photo =
-    aspect < frameAspect ? { width: frame.height * aspect, height: frame.height } : { width, height: width / aspect };
-  return { frame, photo };
+export function photoSize(width: number, aspect: number, tallestAspect: number): Size {
+  const height = Math.min(width / aspect, width / tallestAspect);
+  return { width: height * aspect, height };
+}
+
+export function cardTextWidth(slot: number, photoWidth: number, minShare: number): number {
+  return Math.min(slot, Math.max(photoWidth, slot * minShare));
 }

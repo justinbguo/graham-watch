@@ -1830,6 +1830,7 @@ export type Database = {
           p_after_dealer?: string
           p_after_id?: string
           p_limit?: number
+          p_spec?: Json
         }
         Returns: {
           brand: string
@@ -1837,6 +1838,7 @@ export type Database = {
           currency: string
           day: string
           dealer_id: string
+          dealer_name: string
           id: string
           model: string
           photo_path: string

@@ -5972,6 +5972,23 @@ await (async () => {
       JSON.stringify(pagedOurs) === JSON.stringify(expected) && new Set(paged).size === paged.length,
       `${JSON.stringify(pagedOurs)} vs ${JSON.stringify(expected)}`,
     );
+    const named = (firstPage.body ?? []).every((row) => typeof row.dealer_name === 'string' && row.dealer_name.length > 0);
+    check('every feed row carries its shop name', named);
+
+    const byShop = await feed({ p_spec: { dealers: [shops[1]] } }, 200);
+    const shopRows = Array.isArray(byShop.body) ? byShop.body : [];
+    const wantShop = fixture.filter((row) => row.dealer_id === shops[1]).map((row) => row.id).sort();
+    check(
+      'a shop filter returns that shop and nothing else',
+      shopRows.length > 0 && shopRows.every((row) => row.dealer_id === shops[1]) && JSON.stringify(shopRows.filter((row) => ours.has(row.id)).map((row) => row.id).sort()) === JSON.stringify(wantShop),
+      `${byShop.status} ${JSON.stringify(byShop.body)?.slice(0, 160)}`,
+    );
+
+    const noBrand = await feed({ p_spec: { brands: ['no-such-brand'] } }, 200);
+    check('a brand nobody sells returns no rows', noBrand.status === 200 && Array.isArray(noBrand.body) && noBrand.body.length === 0, `${noBrand.status} ${JSON.stringify(noBrand.body)?.slice(0, 160)}`);
+
+    const badSpec = await feed({ p_spec: { dealers: 'not-a-list' } }, 10);
+    check('a malformed filter is refused, not ignored', badSpec.status === 400, `${badSpec.status} ${JSON.stringify(badSpec.body)?.slice(0, 160)}`);
   } catch (error) {
     check('the buyer feed fixture seeded', false, error instanceof Error ? error.message : String(error));
   } finally {

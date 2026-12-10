@@ -185,10 +185,11 @@ export const layout = {
   desktopColumnShare: 1,
   /** The glyph column on a wide window: one tab wide, plus air either side. */
   rail: 88,
+  filterRail: 248,
   desktopHeader: 32 + space.sm + space.md + 2,
 } as const;
 
-export type LayoutWidth = Exclude<keyof typeof layout, 'desktopColumnShare' | 'rail' | 'desktopHeader'>;
+export type LayoutWidth = Exclude<keyof typeof layout, 'desktopColumnShare' | 'rail' | 'filterRail' | 'desktopHeader'>;
 
 export const WIDE_BREAKPOINT = 900;
 
@@ -199,7 +200,7 @@ export const feed = {
   rowGap: space.xl,
   placeholderAspect: 4 / 5,
   tallestAspect: 1 / 2,
-  widestAspect: 3,
+  minTextShare: 0.6,
   saveIcon: 24,
 } as const;
 
