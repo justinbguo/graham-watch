@@ -1,6 +1,4 @@
-import type { Size } from './rows';
-
-export function FeedPhoto({ uri, box, onAspect }: { uri: string; box: Size; onAspect: (aspect: number) => void }) {
+export function FeedPhoto({ uri }: { uri: string; width: number }) {
   return (
     <img
       data-testid="feed-card-photo"
@@ -8,11 +6,7 @@ export function FeedPhoto({ uri, box, onAspect }: { uri: string; box: Size; onAs
       alt=""
       decoding="async"
       draggable={false}
-      onLoad={(event) => {
-        const { naturalWidth, naturalHeight } = event.currentTarget;
-        if (naturalWidth && naturalHeight) onAspect(naturalWidth / naturalHeight);
-      }}
-      style={{ display: 'block', width: box.width, height: box.height, objectFit: 'contain' }}
+      style={{ display: 'block', width: '100%', height: 'auto' }}
     />
   );
 }

@@ -2,11 +2,8 @@ import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 
 import { supabase } from '@/lib/supabase';
 
-import { displayPhotoUrl } from './photoUrl';
-
 const PAGE_SIZE = 48;
 const PHOTO_BUCKET = 'listing-photos';
-const PHOTO_PIXEL_RATIO = 2;
 
 export type FeedSpec = {
   brands?: string[];
@@ -77,13 +74,11 @@ function toFeedWatch(row: Row): FeedWatch {
   };
 }
 
-export function feedPhotoUrl(photo: FeedPhoto, displayPx: number): string {
+export function feedPhotoUrl(photo: FeedPhoto): string {
   if (photo.storagePath) {
-    const width = Math.ceil(displayPx * PHOTO_PIXEL_RATIO);
-    return supabase.storage.from(PHOTO_BUCKET).getPublicUrl(photo.storagePath, { transform: { width, quality: 75 } })
-      .data.publicUrl;
+    return supabase.storage.from(PHOTO_BUCKET).getPublicUrl(photo.storagePath).data.publicUrl;
   }
-  return displayPhotoUrl(photo.sourceUrl, displayPx, PHOTO_PIXEL_RATIO);
+  return photo.sourceUrl;
 }
 
 async function fetchFeedPage(cursor: Cursor | null, spec: FeedSpec | null): Promise<FeedWatch[]> {

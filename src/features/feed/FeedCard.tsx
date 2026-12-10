@@ -1,19 +1,15 @@
-import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { feedPhotoUrl, type FeedWatch } from '@/data/feed';
 import { logDealerOpen, type GuestSurface } from '@/data/guestEvents';
-import { feed, HIT_TARGET, space, type, type Theme } from '@/lib/design';
+import { feed, space, type, type Theme } from '@/lib/design';
 import { formatBuyerPrice, statedText } from '@/lib/format';
 import { openExternal } from '@/lib/openExternal';
 import { useThemedStyles } from '@/providers/theme';
 
 import { DealerIcon } from './DealerIcon';
 import { FeedPhoto } from './FeedPhoto';
-import { cardTextWidth, photoFrameSize, photoSize } from './rows';
 import { SaveHeart } from './SaveHeart';
-
-const measuredAspects = new Map<string, number>();
 
 function webLink(watch: FeedWatch): object {
   if (Platform.OS !== 'web') return {};
@@ -26,22 +22,11 @@ function webLink(watch: FeedWatch): object {
 
 export function FeedCard({ watch, width, surface }: { watch: FeedWatch; width: number; surface: GuestSurface }) {
   const styles = useThemedStyles(cardStyles);
-  const photoKey = watch.photo?.sourceUrl ?? '';
-  const [aspect, setAspect] = useState(() => measuredAspects.get(photoKey) ?? feed.placeholderAspect);
-  const photo = photoSize(width, aspect, feed.tallestAspect);
-  const frame = photoFrameSize(width, photo, feed.shortestAspect);
-  const textWidth = cardTextWidth(width, photo.width, feed.minTextShare);
-  const photoLeft = (textWidth - photo.width) / 2;
   const maker = statedText(watch.brand) ?? '';
   const line = statedText(watch.reference) ?? statedText(watch.model) ?? '';
   const price = formatBuyerPrice(watch);
   const label = [maker, line, watch.year, price].filter(Boolean).join(', ');
-  const photoUri = watch.photo ? feedPhotoUrl(watch.photo, width) : null;
-
-  const measure = (next: number) => {
-    measuredAspects.set(photoKey, next);
-    setAspect(next);
-  };
+  const photoUri = watch.photo ? feedPhotoUrl(watch.photo) : null;
 
   const open = () => {
     logDealerOpen(watch, surface);
@@ -49,61 +34,53 @@ export function FeedCard({ watch, width, surface }: { watch: FeedWatch; width: n
   };
 
   return (
-    <View style={[styles.slot, { width }]}>
-      <View style={{ width: textWidth }}>
-        <Pressable
-          testID="feed-card"
-          accessibilityRole="link"
-          accessibilityLabel={label}
-          onPress={open}
-          {...webLink(watch)}>
-          <View style={[styles.photo, frame]}>
-            {photoUri ? <FeedPhoto key={photoUri} uri={photoUri} box={photo} onAspect={measure} /> : null}
-          </View>
-          <View style={styles.text}>
-            <View style={styles.top}>
-              <Text testID="feed-card-maker" numberOfLines={1} style={styles.maker}>
-                {maker}
-              </Text>
-              {watch.dealerName ? (
-                <View style={styles.dealerRow}>
-                  <DealerIcon uri={watch.dealerLogoUrl} size={feed.dealerIcon} />
-                  <Text testID="feed-card-dealer" numberOfLines={1} style={styles.dealer}>
-                    {watch.dealerName}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-            <Text testID="feed-card-reference" numberOfLines={1} style={styles.line}>
-              {line}
-            </Text>
-            <Text numberOfLines={1} style={styles.meta}>
-              {watch.year != null ? (
-                <>
-                  <Text testID="feed-card-year">{watch.year}</Text>
-                  {' · '}
-                </>
-              ) : null}
-              <Text testID="feed-card-price">{price}</Text>
-            </Text>
-          </View>
-        </Pressable>
-        <View style={[styles.save, { left: photoLeft + photo.width - HIT_TARGET }]}>
-          <SaveHeart id={watch.id} />
+    <View style={{ width }}>
+      <Pressable
+        testID="feed-card"
+        accessibilityRole="link"
+        accessibilityLabel={label}
+        onPress={open}
+        {...webLink(watch)}>
+        <View style={[styles.photo, { width }]}>
+          {photoUri ? <FeedPhoto key={photoUri} uri={photoUri} width={width} /> : null}
         </View>
+        <View style={styles.text}>
+          <View style={styles.top}>
+            <Text testID="feed-card-maker" numberOfLines={1} style={styles.maker}>
+              {maker}
+            </Text>
+            {watch.dealerName ? (
+              <View style={styles.dealerRow}>
+                <DealerIcon uri={watch.dealerLogoUrl} size={feed.dealerIcon} />
+                <Text testID="feed-card-dealer" numberOfLines={1} style={styles.dealer}>
+                  {watch.dealerName}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+          <Text testID="feed-card-reference" numberOfLines={1} style={styles.line}>
+            {line}
+          </Text>
+          <Text numberOfLines={1} style={styles.meta}>
+            {watch.year != null ? (
+              <>
+                <Text testID="feed-card-year">{watch.year}</Text>
+                {' · '}
+              </>
+            ) : null}
+            <Text testID="feed-card-price">{price}</Text>
+          </Text>
+        </View>
+      </Pressable>
+      <View style={styles.save}>
+        <SaveHeart id={watch.id} />
       </View>
     </View>
   );
 }
 
 const cardStyles = (theme: Theme) => ({
-  slot: {
-    alignItems: 'center' as const,
-  },
   photo: {
-    alignSelf: 'center' as const,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
     backgroundColor: theme.color.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: theme.color.photoOutline,
@@ -111,6 +88,7 @@ const cardStyles = (theme: Theme) => ({
   save: {
     position: 'absolute' as const,
     top: 0,
+    right: 0,
   },
   text: {
     marginTop: space.sm,
