@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Image } from 'expo-image';
 
-import type { Size } from './rows';
+import { feed } from '@/lib/design';
 
-export function FeedPhoto({ uri, box, onAspect }: { uri: string; box: Size; onAspect: (aspect: number) => void }) {
+export function FeedPhoto({ uri, width }: { uri: string; width: number }) {
+  const [aspect, setAspect] = useState<number>(feed.placeholderAspect);
   return (
     <Image
       testID="feed-card-photo"
@@ -12,9 +14,9 @@ export function FeedPhoto({ uri, box, onAspect }: { uri: string; box: Size; onAs
       transition={0}
       accessible={false}
       onLoad={({ source }) => {
-        if (source.width && source.height) onAspect(source.width / source.height);
+        if (source.width && source.height) setAspect(source.width / source.height);
       }}
-      style={box}
+      style={{ width, height: width / aspect }}
     />
   );
 }
