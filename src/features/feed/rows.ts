@@ -115,6 +115,13 @@ export function photoSize(width: number, aspect: number, tallestAspect: number):
   return { width: height * aspect, height };
 }
 
+export function photoFrameSize(width: number, photo: Size, shortestAspect: number): Size {
+  return {
+    width: photo.width,
+    height: Math.max(photo.height, width / shortestAspect),
+  };
+}
+
 export function cardTextWidth(slot: number, photoWidth: number, minShare: number): number {
   return Math.min(slot, Math.max(photoWidth, slot * minShare));
 }

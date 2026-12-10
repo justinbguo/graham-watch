@@ -7,6 +7,7 @@ import {
   dayLabel,
   feedColumns,
   feedRows,
+  photoFrameSize,
   photoSize,
   refreshScheduleLabel,
 } from './rows.ts';
@@ -81,6 +82,12 @@ test('a photo keeps its own shape; only a very tall one is held to twice the car
   assert.deepEqual(photoSize(300, 240 / 180, tallest), { width: 300, height: 225 });
   assert.deepEqual(photoSize(300, 1 / 4, tallest), { width: 150, height: 600 });
   assert.deepEqual(photoSize(300, 6, tallest), { width: 300, height: 50 });
+});
+
+test('a very short photo gets a taller frame without cropping the image', () => {
+  const shortest = 4 / 3;
+  assert.deepEqual(photoFrameSize(300, { width: 300, height: 400 }, shortest), { width: 300, height: 400 });
+  assert.deepEqual(photoFrameSize(300, { width: 300, height: 150 }, shortest), { width: 300, height: 225 });
 });
 
 test('the text is as wide as the photo, but never narrower than its floor or wider than the slot', () => {
