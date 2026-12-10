@@ -45,7 +45,11 @@ const MIN_PHOTOS_IN_CATALOG = 1;
 const UPSERT_CHUNK = 100;
 
 function keptCatalogueHold(hold: string | null | undefined): string | null {
-  return hold === 'modern' || hold === 'refinished_dial' || hold === 'undated' || hold === 'under_33mm'
+  return hold === 'modern'
+    || hold === 'refinished_dial'
+    || hold === 'undated'
+    || hold === 'under_33mm'
+    || hold === 'baseline'
     ? hold
     : null;
 }
@@ -458,6 +462,14 @@ export async function syncCatalog(
   }
   const knownCatalog = options.known ?? buildKnownCatalog(before);
 
+  const { data: dealerRow, error: dealerError } = await supabase
+    .from('dealers')
+    .select('baselined_at')
+    .eq('id', dealerId)
+    .maybeSingle();
+  if (dealerError) throw new Error(dealerError.message);
+  const baselining = dealerRow?.baselined_at == null;
+
   const {
     provider,
     items,
@@ -487,7 +499,10 @@ export async function syncCatalog(
       items.slice(start, start + UPSERT_CHUNK).map(async (item) => {
         const previous = known.get(item.externalId);
         const contentHash = await contentFingerprint(item);
-        const nextHoldReason = item.holdReason ?? keptCatalogueHold(previous?.hold_reason);
+        const nextHoldReason =
+          item.holdReason
+          ?? keptCatalogueHold(previous?.hold_reason)
+          ?? (baselining ? 'baseline' : null);
         const unchanged =
           previous !== undefined &&
           !preTyped &&
@@ -632,6 +647,14 @@ export async function syncCatalog(
 
   const feedEnded = catalogueComplete({ items, complete: feedComplete }, limit);
   const complete = feedEnded;
+  if (baselining && complete) {
+    const { error: baselineError } = await supabase
+      .from('dealers')
+      .update({ baselined_at: readAt })
+      .eq('id', dealerId)
+      .is('baselined_at', null);
+    if (baselineError) throw new Error(baselineError.message);
+  }
   const counts = await syncAvailability(
     supabase,
     dealerId,

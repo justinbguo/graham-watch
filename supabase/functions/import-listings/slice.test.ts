@@ -19,16 +19,48 @@ type Row = {
   raw: { title?: string; available?: boolean; holdReason?: string };
 };
 
-function memory(pendingPasses = 0) {
+function memory(pendingPasses = 0, baselinedAt: string | null = '2026-01-01T00:00:00.000Z') {
   const rows: Row[] = [];
   const writes: number[] = [];
   const availability: Array<{ count: number; complete: boolean }> = [];
+  const dealer = { id: DEALER, baselined_at: baselinedAt };
   let pendingLeft = pendingPasses;
   return {
     rows,
     writes,
     availability,
+    dealer,
     from(table: string) {
+      if (table === 'dealers') {
+        let patch: { baselined_at?: string | null } | null = null;
+        let requireNullBaseline = false;
+        const chain = {
+          select() {
+            return chain;
+          },
+          eq() {
+            return chain;
+          },
+          is(column: string, value: null) {
+            if (column === 'baselined_at' && value === null) requireNullBaseline = true;
+            return chain;
+          },
+          maybeSingle() {
+            return Promise.resolve({ data: { baselined_at: dealer.baselined_at }, error: null });
+          },
+          update(next: { baselined_at?: string | null }) {
+            patch = next;
+            return chain;
+          },
+          then(resolve: (value: { error: null }) => void) {
+            if (patch && (!requireNullBaseline || dealer.baselined_at === null)) {
+              dealer.baselined_at = patch.baselined_at ?? null;
+            }
+            resolve({ error: null });
+          },
+        };
+        return chain;
+      }
       if (table !== 'source_items') throw new Error(table);
       const filters: Array<(row: Row) => boolean> = [];
       let patch: Partial<Row> | null = null;
@@ -420,4 +452,34 @@ Deno.test('multi-slice reads run availability once on the final slice and prefer
     readAt,
   });
   assertEquals(db.availability, [{ count: 1, complete: true }]);
+});
+
+Deno.test('a new dealer holds its initial catalogue as baseline until the first complete read finishes', async () => {
+  const db = memory(0, null);
+  const pages = [
+    [watch(1), watch(2)],
+    [watch(3)],
+  ];
+
+  const first = await syncPage(db, pages, 1, 2);
+  assertEquals(first.complete, false);
+  assertEquals(first.added, 0);
+  assertEquals(db.dealer.baselined_at, null);
+  assertEquals(db.rows.every((row) => row.hold_reason === 'baseline'), true);
+
+  const second = await syncPage(db, pages, 2, 2);
+  assertEquals(second.complete, true);
+  assertEquals(second.added, 0);
+  assertEquals(db.dealer.baselined_at != null, true);
+  assertEquals(db.rows.length, 3);
+  assertEquals(db.rows.every((row) => row.hold_reason === 'baseline'), true);
+
+  const nextPages = [
+    [watch(1), watch(2), watch(4)],
+  ];
+  const refresh = await syncPage(db, nextPages, 1, 5);
+  assertEquals(refresh.complete, true);
+  assertEquals(refresh.added, 1);
+  assertEquals(db.rows.find((row) => row.external_id === 'shopify:1')?.hold_reason, 'baseline');
+  assertEquals(db.rows.find((row) => row.external_id === 'shopify:4')?.hold_reason, null);
 });
