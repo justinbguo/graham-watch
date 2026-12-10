@@ -1873,6 +1873,8 @@ export type Database = {
           website: string
         }[]
       }
+      catalogue_refresh_dispatch_preview: { Args: never; Returns: Json }
+      catalogue_refresh_due: { Args: { p_now?: string }; Returns: boolean }
       claim_code_digest: {
         Args: { p_code: string; p_salt: string }
         Returns: string
@@ -2054,6 +2056,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      dispatch_catalogue_refresh: { Args: never; Returns: number }
       drop_candidate_listings: {
         Args: { p_now: string }
         Returns: {
