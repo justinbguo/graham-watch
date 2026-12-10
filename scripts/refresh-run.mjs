@@ -103,6 +103,9 @@ export function formatShop(shop) {
       shop.complete ? '' : ', incomplete read'
     }${Number(shop.listingsSkipped) > 0 ? `, ${shop.listingsSkipped} skipped` : ''}`,
   ];
+  if (typeof shop.resumePage === 'number') {
+    lines.push(`  catalogue read continues at page ${shop.resumePage}`);
+  }
   if (shop.publishError) lines.push(`  publish stopped: ${shop.publishError}`);
   if (shop.pending > 0) {
     lines.push(`  ${shop.pending} still waiting; the next run continues them`);
@@ -250,9 +253,8 @@ export async function refreshDealer(dealer, invoke, maxPublishCalls = MAX_PUBLIS
   };
 
   if (typeof row.nextPage === 'number') {
-    shop.ok = false;
     shop.complete = false;
-    shop.error = `Catalogue read stopped at page ${row.nextPage}.`;
+    shop.resumePage = row.nextPage;
     return shop;
   }
 

@@ -85,6 +85,47 @@ export type Database = {
         }
         Relationships: []
       }
+      catalogue_reads: {
+        Row: {
+          added: number
+          changed: number
+          dealer_id: string
+          found: number
+          next_page: number
+          read_at: string
+          skipped: number
+          updated_at: string
+        }
+        Insert: {
+          added?: number
+          changed?: number
+          dealer_id: string
+          found?: number
+          next_page: number
+          read_at: string
+          skipped?: number
+          updated_at?: string
+        }
+        Update: {
+          added?: number
+          changed?: number
+          dealer_id?: string
+          found?: number
+          next_page?: number
+          read_at?: string
+          skipped?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "catalogue_reads_dealer_id_fkey"
+            columns: ["dealer_id"]
+            isOneToOne: true
+            referencedRelation: "dealers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       checkout_defaults: {
         Row: {
           payment_label: string | null
