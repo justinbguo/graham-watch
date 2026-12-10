@@ -86,7 +86,7 @@ node .cursor/skills/verify-graham/control-graham.mjs verify-publish-resume
 node .cursor/skills/verify-graham/control-graham.mjs cleanup
 ```
 
-`npm run verify:feed` is `verify-feed`. It seeds the local catalogue, then opens a signed-out browser at 1440×900, 1280×720, and 390×844. The checks fail until one Pacific-day grid is on screen, with a heading per shop, a shop filter, no sign-in control, and two saves are the wishlist, newest first. `--label` chooses the screenshot folder. The script uses `before`. `GRAHAM_WEB_PORT` serves this worktree on that port. There is no `npm run verify:drops`. The CLI command `verify-drops` is the notify-function proof.
+`npm run verify:feed` is `verify-feed`. It seeds the local catalogue, then opens a signed-out browser at 1440×900, 1280×720, and 390×844. The checks fail until one Pacific-day grid is on screen, Today names the night refresh, each card shows its shop, a shop filter leaves only that shop, there is no shop heading and no sign-in control, and two saves are the wishlist, newest first. The photo check still fails on the 1440 viewport, where the 240px `tiny.png` fixture is drawn wider than its file, so the command exits 1. `--label` chooses the screenshot folder. The script uses `before`. `GRAHAM_WEB_PORT` serves this worktree on that port. There is no `npm run verify:drops`. The CLI command `verify-drops` is the notify-function proof.
 
 Fixture people, created by `seed`:
 
@@ -108,10 +108,9 @@ Stable handles, not coordinates:
 
 - Buy tab: tab `Buy`
 - Wishlist tab: tab `Wishlist`, or `Wishlist, N` when saves are on this device
-- Day heading: `feed-day` (`Today`, `Yesterday`, or a weekday and date)
-- Shop heading: `feed-shop`. Pressing it folds that shop away and back.
-- Card: `feed-card`. The maker and the reference are their own lines. The year and the price share one line. The shop name is `feed-card-dealer`.
-- Filters: `filter-rail` at 1024 wide and up. Below that, `filter-open` opens the same panel. A shop choice is `filter-dealers-<id>`.
+- Day heading: `feed-day` (`Today (Mon D)`, `Yesterday (Mon D)`, or a weekday and date). Today also shows `feed-refresh-schedule`
+- Card: `feed-card`. The maker and the reference are their own lines. The year and the price share one line. The shop name is `feed-card-dealer`. `dealer-icon` is the logo when the shop has one
+- Filters: `filter-rail` on the left at 1024 wide and up. Below that, button `Filters` (`filter-open`) opens the same panel. A shop row is `filter-dealers-<id>`
 - Save: button `Save`, then `Remove from wishlist`
 
 ## Evidence
