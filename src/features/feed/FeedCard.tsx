@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { feedPhotoUrl, type FeedWatch } from '@/data/feed';
 import { logDealerOpen, type GuestSurface } from '@/data/guestEvents';
@@ -8,6 +8,7 @@ import { formatBuyerPrice, statedText } from '@/lib/format';
 import { openExternal } from '@/lib/openExternal';
 import { useThemedStyles } from '@/providers/theme';
 
+import { DealerIcon } from './DealerIcon';
 import { FeedPhoto } from './FeedPhoto';
 import { cardTextWidth, photoSize } from './rows';
 import { SaveHeart } from './SaveHeart';
@@ -29,6 +30,7 @@ export function FeedCard({ watch, width, surface }: { watch: FeedWatch; width: n
   const [aspect, setAspect] = useState(() => measuredAspects.get(photoKey) ?? feed.placeholderAspect);
   const photo = photoSize(width, aspect, feed.tallestAspect);
   const textWidth = cardTextWidth(width, photo.width, feed.minTextShare);
+  const photoLeft = (textWidth - photo.width) / 2;
   const maker = statedText(watch.brand) ?? '';
   const line = statedText(watch.reference) ?? statedText(watch.model) ?? '';
   const price = formatBuyerPrice(watch);
@@ -46,7 +48,7 @@ export function FeedCard({ watch, width, surface }: { watch: FeedWatch; width: n
   };
 
   return (
-    <View style={{ width }}>
+    <View style={[styles.slot, { width }]}>
       <View style={{ width: textWidth }}>
         <Pressable
           testID="feed-card"
@@ -63,9 +65,12 @@ export function FeedCard({ watch, width, surface }: { watch: FeedWatch; width: n
                 {maker}
               </Text>
               {watch.dealerName ? (
-                <Text testID="feed-card-dealer" numberOfLines={1} style={styles.dealer}>
-                  {watch.dealerName}
-                </Text>
+                <View style={styles.dealerRow}>
+                  <DealerIcon uri={watch.dealerLogoUrl} size={feed.dealerIcon} />
+                  <Text testID="feed-card-dealer" numberOfLines={1} style={styles.dealer}>
+                    {watch.dealerName}
+                  </Text>
+                </View>
               ) : null}
             </View>
             <Text testID="feed-card-reference" numberOfLines={1} style={styles.line}>
@@ -82,7 +87,7 @@ export function FeedCard({ watch, width, surface }: { watch: FeedWatch; width: n
             </Text>
           </View>
         </Pressable>
-        <View style={[styles.save, { left: photo.width - HIT_TARGET }]}>
+        <View style={[styles.save, { left: photoLeft + photo.width - HIT_TARGET }]}>
           <SaveHeart id={watch.id} />
         </View>
       </View>
@@ -91,8 +96,14 @@ export function FeedCard({ watch, width, surface }: { watch: FeedWatch; width: n
 }
 
 const cardStyles = (theme: Theme) => ({
+  slot: {
+    alignItems: 'center' as const,
+  },
   photo: {
+    alignSelf: 'center' as const,
     backgroundColor: theme.color.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.color.photoOutline,
   },
   save: {
     position: 'absolute' as const,
@@ -103,7 +114,7 @@ const cardStyles = (theme: Theme) => ({
   },
   top: {
     flexDirection: 'row' as const,
-    alignItems: 'baseline' as const,
+    alignItems: 'center' as const,
     justifyContent: 'space-between' as const,
     gap: space.sm,
   },
@@ -120,10 +131,16 @@ const cardStyles = (theme: Theme) => ({
     ...type.label,
     color: theme.color.textMuted,
   },
+  dealerRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: space.xs,
+    flexShrink: 2,
+  },
   dealer: {
     ...type.caption,
     color: theme.color.textMuted,
-    flexShrink: 2,
+    flexShrink: 1,
     textAlign: 'right' as const,
   },
 });

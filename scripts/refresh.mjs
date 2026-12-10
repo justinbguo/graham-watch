@@ -33,6 +33,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { OPERATOR_HOSTED, parseEnvFile } from './_env.mjs';
 import { config, describeTarget, request, serviceKey } from './_supabase.mjs';
 import { fetchFrankfurter } from './fx-rates.mjs';
+import { buildRefreshEmail, sendRefreshEmail } from './refresh-email.mjs';
 import {
   healthReport,
   isSchemaMiss,
@@ -77,7 +78,7 @@ if (dealerId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
 
 console.log(describeTarget());
 
-if (!dealerId) await refreshFxRates();
+const fxStatus = dealerId ? null : await refreshFxRates();
 
 function annotation(level, title, message) {
   if (process.env.GITHUB_ACTIONS !== 'true') return;
@@ -169,19 +170,31 @@ console.log(
   `\n${results.length} shop(s): ${published} published, ${retired} retired, ${failed} failed, ${waiting} with watches left for the next run.`
 );
 
-await reportHealth(results);
+const health = await reportHealth(results);
 
+let finalExit = exitCode;
+let purgeStatus = null;
 if (exitCode !== 0) {
   const reason = refreshFailureReason(results);
   console.error(reason);
   annotation('error', 'RefreshFailed', reason);
-  process.exit(exitCode);
+} else if (!dealerId) {
+  const purge = await purgeGuests();
+  purgeStatus = purge.detail;
+  if (!purge.ok) finalExit = 1;
 }
 
 if (!dealerId) {
-  const purged = await purgeGuests();
-  if (!purged) process.exit(1);
+  await sendReport({
+    results,
+    health,
+    fxStatus,
+    purgeStatus,
+    exitCode: finalExit,
+  });
 }
+
+if (finalExit !== 0) process.exit(finalExit);
 
 async function refreshFxRates() {
   let parsed;
@@ -190,11 +203,11 @@ async function refreshFxRates() {
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     console.error(`Exchange rates: ${detail}. Keeping the stored table.`);
-    return;
+    return `failed (${detail}); kept stored table`;
   }
   if (!parsed || parsed.rows.length === 0) {
     console.error('Exchange rates: Frankfurter did not return rates. Keeping the stored table.');
-    return;
+    return 'no rates returned; kept stored table';
   }
 
   let saved;
@@ -208,12 +221,12 @@ async function refreshFxRates() {
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     console.error(`Exchange rates: could not store ${parsed.date}: ${detail}`);
-    return;
+    return `store failed (${detail})`;
   }
   if (!saved.ok) {
     const detail = saved.body?.message ?? saved.body?.error ?? JSON.stringify(saved.body);
     console.error(`Exchange rates: could not store ${parsed.date} (${saved.status}): ${detail}`);
-    return;
+    return `store failed (HTTP ${saved.status})`;
   }
 
   let recomputed;
@@ -226,16 +239,18 @@ async function refreshFxRates() {
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     console.error(`Exchange rates: could not recompute dollar prices: ${detail}`);
-    return;
+    return `recompute failed (${detail})`;
   }
   if (!recomputed.ok) {
     const detail = recomputed.body?.message ?? recomputed.body?.error ?? JSON.stringify(recomputed.body);
     console.error(`Exchange rates: could not recompute dollar prices (${recomputed.status}): ${detail}`);
-    return;
+    return `recompute failed (HTTP ${recomputed.status})`;
   }
 
   const updated = typeof recomputed.body === 'number' ? recomputed.body : 0;
-  console.log(`Exchange rates: ${parsed.rows.length} currencies from ${parsed.date}, ${updated} listing(s) recomputed.`);
+  const summary = `${parsed.rows.length} currencies from ${parsed.date}, ${updated} listing(s) recomputed`;
+  console.log(`Exchange rates: ${summary}.`);
+  return summary;
 }
 
 async function purgeGuests() {
@@ -255,12 +270,12 @@ async function purgeGuests() {
     const line = `Guest log: could not purge unclaimed rows (${response.status}): ${detail}`;
     console.error(line);
     annotation('error', 'GuestPurge', line);
-    return false;
+    return { ok: false, detail: `failed (${response.status}): ${detail}` };
   }
 
   const removed = typeof response.body === 'number' ? response.body : 0;
   console.log(`Guest log: purged ${removed} unclaimed event(s) older than 180 days.`);
-  return true;
+  return { ok: true, detail: `purged ${removed} unclaimed event(s)` };
 }
 
 function stepSummary(markdown) {
@@ -292,7 +307,7 @@ async function fetchRuns(dealerIds) {
   const filter = `dealer_id=in.(${dealerIds.join(',')})`;
   for (let offset = 0; ; offset += page) {
     const response = await request(
-      `/rest/v1/refresh_runs?select=dealer_id,finished_at,ok,skipped,added,changed,published,error&${filter}&finished_at=gte.${encodeURIComponent(since)}&order=finished_at.desc&limit=${page}&offset=${offset}`,
+      `/rest/v1/refresh_runs?select=dealer_id,finished_at,ok,skipped,found,added,changed,published,error&${filter}&finished_at=gte.${encodeURIComponent(since)}&order=finished_at.desc&limit=${page}&offset=${offset}`,
       { token: key }
     );
     if (!response.ok) return { ok: false, missing: isSchemaMiss(response.body, response.status), rows, detail: response.body?.message };
@@ -367,11 +382,14 @@ async function reportHealth(results) {
     annotation('warning', 'PhotoGaps', gaps.detail ?? 'Could not read photo gaps.');
   }
 
+  const flagsByDealer = new Map();
   const entries = results.map((shop) => {
     const recorded = saved.recorded ? (history.get(shop.dealerId) ?? []) : [refreshRunRow(shop)];
+    const flags = shopFlags(shop, recorded, gaps.ok ? (photos.get(shop.dealerId) ?? null) : null);
+    flagsByDealer.set(shop.dealerId, flags);
     return {
       label: shop.website ?? shop.dealerId,
-      flags: shopFlags(shop, recorded, gaps.ok ? (photos.get(shop.dealerId) ?? null) : null),
+      flags,
     };
   });
 
@@ -379,4 +397,47 @@ async function reportHealth(results) {
   console.log(`\n${report.text}`);
   stepSummary(`### Shop health\n\n\`\`\`\n${report.text}\n\`\`\`\n`);
   for (const warning of report.warnings) annotation('warning', warning.title, warning.message);
+
+  return {
+    history,
+    includesCurrentRun: saved.recorded,
+    photos,
+    flagsByDealer,
+    notes,
+  };
+}
+
+function githubRunUrl() {
+  const { GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID } = process.env;
+  if (!GITHUB_SERVER_URL || !GITHUB_REPOSITORY || !GITHUB_RUN_ID) return null;
+  return `${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}`;
+}
+
+async function sendReport({ results, health, fxStatus, purgeStatus, exitCode }) {
+  const apiKey = process.env.RESEND_API_KEY;
+  const to = process.env.REFRESH_REPORT_TO;
+  if (!apiKey || !to) return;
+
+  const from = process.env.REFRESH_REPORT_FROM || 'Graham <reports@graham.watch>';
+  const email = buildRefreshEmail({
+    results,
+    history: health.history,
+    includesCurrentRun: health.includesCurrentRun,
+    photos: health.photos,
+    flagsByDealer: health.flagsByDealer,
+    notes: health.notes,
+    fxStatus,
+    purgeStatus,
+    exitCode,
+    runUrl: githubRunUrl(),
+  });
+
+  try {
+    await sendRefreshEmail({ apiKey, from, to, ...email });
+    console.log(`Refresh report emailed to ${to}.`);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error(`Refresh report email failed: ${detail}`);
+    annotation('warning', 'RefreshReportEmail', detail);
+  }
 }

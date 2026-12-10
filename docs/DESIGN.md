@@ -47,7 +47,9 @@ edge is punctuation. Four edges are a box.
 An icon-only control is the glyph and nothing else. The touch target is
 `HIT_TARGET` (44) of empty space around it, which is invisible and enough.
 
-The one shadow is `shadow.card`, under the floating phone tab dock.
+The one shadow is `shadow.card`, under the floating phone tab dock. The one
+other glow is the save heart's web hover (`feed.saveHoverGlow`), a white text
+shadow on the glyph.
 
 ## Typography
 
@@ -147,7 +149,7 @@ Wishlist is the same grid with no day headings, newest save first.
 
 The heart sits in the photo's top-right corner in a `HIT_TARGET` box: the
 outline glyph at `feed.saveIcon` (24), `text` when unsaved and `saved` when
-saved. It is a sibling of the card's link, not inside it, so a press saves
+saved. On web hover the unsaved glyph turns white with a white glow. It is a sibling of the card's link, not inside it, so a press saves
 without opening the dealer.
 
 The photo fills the card width in its own shape, so its height is the width

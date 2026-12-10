@@ -20,6 +20,7 @@ type Row = {
   id: string;
   dealer_id: string;
   dealer_name: string | null;
+  dealer_logo_url: string | null;
   brand: string | null;
   model: string | null;
   reference: string | null;
@@ -40,6 +41,7 @@ export type FeedWatch = {
   id: string;
   dealerId: string;
   dealerName: string | null;
+  dealerLogoUrl: string | null;
   brand: string | null;
   model: string | null;
   reference: string | null;
@@ -60,6 +62,7 @@ function toFeedWatch(row: Row): FeedWatch {
     id: row.id,
     dealerId: row.dealer_id,
     dealerName: row.dealer_name,
+    dealerLogoUrl: row.dealer_logo_url,
     brand: row.brand,
     model: row.model,
     reference: row.reference,
@@ -90,10 +93,10 @@ async function fetchFeedPage(cursor: Cursor | null, spec: FeedSpec | null): Prom
 }
 
 const SAVED_COLUMNS =
-  'id, dealer_id, dealer:dealers(name), brand, model, reference, year, price_cents, price_usd_cents, currency, source_url, created_at, day:pacific_day, listing_photos(source_url, storage_path)' as const;
+  'id, dealer_id, dealer:dealers(name, logo_url), brand, model, reference, year, price_cents, price_usd_cents, currency, source_url, created_at, day:pacific_day, listing_photos(source_url, storage_path)' as const;
 
-type SavedRow = Omit<Row, 'photo_url' | 'photo_path' | 'dealer_name'> & {
-  dealer: { name: string } | null;
+type SavedRow = Omit<Row, 'photo_url' | 'photo_path' | 'dealer_name' | 'dealer_logo_url'> & {
+  dealer: { name: string; logo_url: string | null } | null;
   listing_photos: { source_url: string; storage_path: string | null }[];
 };
 
@@ -110,6 +113,7 @@ export async function fetchFeedWatches(ids: readonly string[]): Promise<FeedWatc
     toFeedWatch({
       ...row,
       dealer_name: dealer?.name ?? null,
+      dealer_logo_url: dealer?.logo_url ?? null,
       photo_url: photo?.source_url ?? null,
       photo_path: photo?.storage_path ?? null,
     }),

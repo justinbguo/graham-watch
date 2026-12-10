@@ -50,7 +50,6 @@ export function BuyFeed() {
         key={JSON.stringify(spec)}
         watches={watches}
         days
-        shops
         surface="buy"
         onEndReached={loadMore}
         footer={

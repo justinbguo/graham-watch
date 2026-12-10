@@ -31,6 +31,7 @@ export const color = {
   glassFill: 'rgba(22, 20, 17, 0.52)',
   glassBorder: 'rgba(255, 255, 255, 0.16)',
   glassWell: 'rgba(255, 255, 255, 0.12)',
+  photoOutline: 'rgba(23, 20, 15, 0.12)',
 } as const;
 
 /** Native blur strength and web fallback for `LiquidGlass`. */
@@ -149,6 +150,7 @@ export const shadow = {
 } as const;
 
 export const radius = {
+  sm: 4,
   md: 6,
   lg: 10,
   full: 9999,
@@ -198,10 +200,12 @@ export const feed = {
   threeAcross: 768,
   columnGap: space.md,
   rowGap: space.xl,
-  placeholderAspect: 4 / 5,
-  tallestAspect: 1 / 2,
+  placeholderAspect: 1,
+  tallestAspect: 1,
   minTextShare: 0.6,
   saveIcon: 24,
+  saveHoverGlow: 8,
+  dealerIcon: 16,
 } as const;
 
 export const size = {

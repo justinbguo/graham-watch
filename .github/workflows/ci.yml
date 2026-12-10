@@ -45,6 +45,7 @@ jobs:
         run: >-
           node --test --experimental-strip-types
           scripts/refresh-run.test.mjs
+          scripts/refresh-email.test.mjs
           scripts/refresh-health.test.mjs
           scripts/deploy-functions.test.mjs
           scripts/listing-parse.test.mjs
