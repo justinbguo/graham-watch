@@ -33,14 +33,14 @@ test('a day is named Today, Yesterday, then its weekday and date', () => {
   assert.equal(dayLabel('2025-12-31', '2026-01-01'), 'Yesterday (Dec 31, 2025)');
 });
 
-test('refresh schedule shows 06:00 UTC in Pacific and UK time', () => {
+test('refresh schedule shows 10:00 PM Pacific and the matching UK time', () => {
   assert.equal(
     refreshScheduleLabel(new Date('2026-12-09T18:00:00Z')),
     'Each night, the catalog refreshes at 10:00 PM PST (6:00 AM GMT)',
   );
   assert.equal(
     refreshScheduleLabel(new Date('2026-07-01T18:00:00Z')),
-    'Each night, the catalog refreshes at 11:00 PM PDT (7:00 AM BST)',
+    'Each night, the catalog refreshes at 10:00 PM PDT (6:00 AM BST)',
   );
 });
 

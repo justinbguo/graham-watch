@@ -77,14 +77,14 @@ Code is `supabase/functions`. `verify_jwt` stays on for every function except `o
 | `send-inquiry` | No caller. The app's inquiry flow is gone. | Sends the inquiry mail and updates the inquiry row. |
 | `operator-bot` | A bot that holds `GRAHAM_OPERATOR_SECRET` and calls the function over HTTPS. No signed-in session. | Discover, inspect, and import. Inspect and import read one Shopify page per call and store the next page on the running `import_jobs` row, so the same body continues the feed. A finished read is reused for six hours, and each later import publishes one batch of two watches and returns `publish.pending`. While a page remains, `catalogue` is `partial` and `publish.pending` is the real queue, which is still empty. Fixture import on a local stack. Approve and unapprove through `bot_set_dealer_permission`. `enrich-icons` refreshes `dealers.logo_url` and does not import listings. It is a dry run unless `dryRun` is false. Reads one shop's listing counts and latest `import_jobs` row. Audit rows in `operator_actions` with `actor` `operator-bot`. |
 
-`npm run refresh` is the daily Catalogue refresh (06:00 UTC, plus `workflow_dispatch`). It re-reads approved shops. A full run fetches ECB rates from Frankfurter once, upserts `fx_rates`, and calls `refresh_listing_usd_prices`. A failed fetch keeps the stored rates and does not fail the job. A full run that exits 0 calls `purge_unclaimed_guest_events` (unclaimed guest rows older than 180 days). A one-shop run (`npm run refresh -- <dealer-id>`) does not purge and does not fetch rates. The loop attempts every approved shop. A plain gateway 503 on one shop stays a warning. `refreshExitCode` returns 1 when every attempted shop is not ok, including a night of only 503s, and when any other shop failure is in the results. A statement timeout on one shop is a warning too, so the purge still runs. A failed purge fails the job. `npm run catalogue:audit` compares each approved shop's public feed with the catalogue and writes nothing.
+`npm run refresh` is the daily Catalogue refresh at 10:00 PM America/Los_Angeles. pg_cron dispatches `.github/workflows/refresh.yml`. The GitHub schedule `0 6 * * *` is the fallback and exits when that Pacific night is already claimed. `workflow_dispatch` can still start a run. It re-reads approved shops. A full run fetches ECB rates from Frankfurter once, upserts `fx_rates`, and calls `refresh_listing_usd_prices`. A failed fetch keeps the stored rates and does not fail the job. A full run that exits 0 calls `purge_unclaimed_guest_events` (unclaimed guest rows older than 180 days). A one-shop run (`npm run refresh -- <dealer-id>`) does not purge and does not fetch rates. The loop attempts every approved shop. A plain gateway 503 on one shop stays a warning. `refreshExitCode` returns 1 when every attempted shop is not ok, including a night of only 503s, and when any other shop failure is in the results. A statement timeout on one shop is a warning too, so the purge still runs. A failed purge fails the job. `npm run catalogue:audit` compares each approved shop's public feed with the catalogue and writes nothing.
 
 ## CI and deploys
 
 | Workflow | When | Jobs |
 | --- | --- | --- |
-| `CI` (`.github/workflows/ci.yml`) | Push to `main`, and every pull request | `app` (`check:comments`, typecheck, web export, planner tests), `operator ui`, `edge functions` (`deno check` on all seven, then `deno test`), `database` (migrations, `test:rls`, `test:refresh-chunk`, generated types) |
-| `Catalogue refresh` | Cron `0 6 * * *`, and manual | `npm run refresh` against hosted |
+| `CI` (`.github/workflows/ci.yml`) | Push to `main`, and every pull request | `app` (`check:comments`, typecheck, web export, planner tests), `operator ui`, `edge functions` (`deno check` on all seven, then `deno test`), `database` (migrations, `test:rls`, `test:refresh-chunk`, `test:refresh-night`, generated types) |
+| `Catalogue refresh` | 10:00 PM America/Los_Angeles via pg_cron, GitHub cron `0 6 * * *` fallback, and manual | `npm run refresh` against hosted |
 | `Deploy edge functions` | Push to `main` that touches `supabase/functions/**`, `supabase/config.toml`, `scripts/deploy-functions.mjs`, or the workflow file. Manual deploys every function. | Ships every function when any function source, a shared folder, config, the deploy script, or the workflow changes. A test-only change ships nothing. Does not apply migrations. |
 
 Vercel deploys the Expo web app from `main`. Preview builds run on pull requests. See [docs/DEVELOPING.md](docs/DEVELOPING.md).
@@ -106,6 +106,8 @@ Edge functions: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
 `GRAHAM_OPERATOR_SECRET` is the project's secret key (`sb_secret_...`), set with `supabase secrets set`. The bot stores that one value and sends it as the bearer token. The calls are in [docs/OPERATING.md](docs/OPERATING.md).
 
 GitHub Actions secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GRAHAM_CRON_SECRET`, `RESEND_API_KEY`, `REFRESH_REPORT_TO`, `REFRESH_REPORT_FROM`.
+
+Supabase Vault: `github_actions_dispatch_token`.
 
 ## Verification
 

@@ -66,6 +66,7 @@
     "test:rls": "GRAHAM_TARGET=local node scripts/test-rls.mjs",
     "verify:feed": "node .cursor/skills/verify-graham/control-graham.mjs verify-feed --label before",
     "test:refresh-chunk": "GRAHAM_TARGET=local node scripts/refresh-chunk.test.mjs",
+    "test:refresh-night": "GRAHAM_TARGET=local node scripts/refresh-night-db.test.mjs",
     "mock:users": "node scripts/mock-users.mjs",
     "import": "node scripts/import.mjs",
     "sweep": "node scripts/sweep.mjs",

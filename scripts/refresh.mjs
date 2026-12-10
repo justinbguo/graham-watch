@@ -40,6 +40,7 @@ import {
   refreshRunRow,
   shopFlags,
 } from './refresh-health.mjs';
+import { catalogueClaimDecision } from './refresh-night.mjs';
 import { formatShop, refreshFailureReason, runRefresh } from './refresh-run.mjs';
 
 function cronSecret() {
@@ -76,9 +77,68 @@ if (dealerId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
   process.exit(1);
 }
 
-console.log(describeTarget());
+let claimedNight = null;
 
-const fxStatus = dealerId ? null : await refreshFxRates();
+async function finishClaimedNight() {
+  if (!claimedNight) return;
+  const night = claimedNight;
+  claimedNight = null;
+  try {
+    const finished = await request('/rest/v1/rpc/finish_catalogue_refresh', {
+      token: key,
+      method: 'POST',
+      body: { p_night: night },
+    });
+    if (!finished.ok) {
+      const message = finished.body?.message ?? finished.body?.error ?? JSON.stringify(finished.body);
+      console.error(`Could not finish catalogue night ${night} (${finished.status}): ${message}`);
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`Could not finish catalogue night ${night}: ${message}`);
+  }
+}
+
+async function exitRefresh(code) {
+  await finishClaimedNight();
+  process.exit(code);
+}
+
+if (!dealerId) {
+  let claim;
+  try {
+    claim = await request('/rest/v1/rpc/claim_catalogue_refresh', {
+      token: key,
+      method: 'POST',
+      body: {
+        p_force: process.env.REFRESH_FORCE === 'true',
+        p_holder: process.env.GITHUB_RUN_ID || 'local',
+      },
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`Could not claim the catalogue night (0): ${message}`);
+    process.exit(1);
+  }
+  if (!claim.ok) {
+    if (!isSchemaMiss(claim.body, claim.status)) {
+      const message = claim.body?.message ?? claim.body?.error ?? JSON.stringify(claim.body);
+      console.error(`Could not claim the catalogue night (${claim.status}): ${message}`);
+      process.exit(1);
+    }
+  } else {
+    const decision = catalogueClaimDecision(claim.body);
+    if (decision.action === 'invalid') {
+      console.error(`Could not claim the catalogue night (${claim.status}): ${decision.message}`);
+      process.exit(1);
+    }
+    if (decision.action === 'skip') {
+      console.log(`Catalogue refresh skipped: ${decision.reason} (${decision.pacificNight}).`);
+      process.exit(0);
+    }
+    claimedNight = decision.pacificNight;
+  }
+}
 
 function annotation(level, title, message) {
   if (process.env.GITHUB_ACTIONS !== 'true') return;
@@ -89,112 +149,125 @@ function annotation(level, title, message) {
   console.error(`::${level} title=${title}::${encoded}`);
 }
 
-const params = new URLSearchParams({
-  select: 'id,name,website',
-  permission: 'eq.approved',
-  website: 'not.is.null',
-  order: 'name.asc',
-});
-if (dealerId) params.set('id', `eq.${dealerId}`);
-
-const listed = await request(`/rest/v1/dealers?${params}`, { token: key });
-if (!listed.ok) {
-  const detail = listed.body?.message ?? listed.body?.error ?? JSON.stringify(listed.body);
-  console.error(`Could not list shops (${listed.status}): ${detail}`);
-  annotation('error', 'RefreshFailed', detail);
-  process.exit(1);
+try {
+  await refreshCatalogue();
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error);
+  await exitRefresh(1);
 }
 
-const dealers = Array.isArray(listed.body) ? listed.body : [];
-if (dealerId && dealers.length === 0) {
-  console.error('No approved shop with that id.');
-  process.exit(1);
-}
+async function refreshCatalogue() {
+  console.log(describeTarget());
+
+  const fxStatus = dealerId ? null : await refreshFxRates();
+
+  const params = new URLSearchParams({
+    select: 'id,name,website',
+    permission: 'eq.approved',
+    website: 'not.is.null',
+    order: 'name.asc',
+  });
+  if (dealerId) params.set('id', `eq.${dealerId}`);
+
+  const listed = await request(`/rest/v1/dealers?${params}`, { token: key });
+  if (!listed.ok) {
+    const detail = listed.body?.message ?? listed.body?.error ?? JSON.stringify(listed.body);
+    console.error(`Could not list shops (${listed.status}): ${detail}`);
+    annotation('error', 'RefreshFailed', detail);
+    await exitRefresh(1);
+  }
+
+  const dealers = Array.isArray(listed.body) ? listed.body : [];
+  if (dealerId && dealers.length === 0) {
+    console.error('No approved shop with that id.');
+    await exitRefresh(1);
+  }
 
 // Shorter than the platform's 150s idle timeout, so a hung isolate becomes
 // a shop error here instead of a client that waits forever.
-const CALL_TIMEOUT_MS = 140_000;
+  const CALL_TIMEOUT_MS = 140_000;
 
-async function invoke(body) {
-  try {
-    const response = await fetch(`${url}/functions/v1/import-listings`, {
-      method: 'POST',
-      headers: {
-        apikey: anonKey,
-        Authorization: `Bearer ${key}`,
-        'Content-Type': 'application/json',
-        'x-graham-cron-secret': secret,
-      },
-      body: JSON.stringify({ action: 'scheduled-refresh', ...body }),
-      signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
-    });
-    const text = await response.text();
-    let parsed = null;
+  async function invoke(body) {
     try {
-      parsed = text ? JSON.parse(text) : null;
-    } catch {
-      parsed = text;
+      const response = await fetch(`${url}/functions/v1/import-listings`, {
+        method: 'POST',
+        headers: {
+          apikey: anonKey,
+          Authorization: `Bearer ${key}`,
+          'Content-Type': 'application/json',
+          'x-graham-cron-secret': secret,
+        },
+        body: JSON.stringify({ action: 'scheduled-refresh', ...body }),
+        signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+      });
+      const text = await response.text();
+      let parsed = null;
+      try {
+        parsed = text ? JSON.parse(text) : null;
+      } catch {
+        parsed = text;
+      }
+      return { ok: response.ok, status: response.status, body: parsed };
+    } catch (error) {
+      return {
+        ok: false,
+        status: 0,
+        body: { error: error instanceof Error ? error.message : 'The function did not answer.' },
+      };
     }
-    return { ok: response.ok, status: response.status, body: parsed };
-  } catch (error) {
-    return {
-      ok: false,
-      status: 0,
-      body: { error: error instanceof Error ? error.message : 'The function did not answer.' },
-    };
   }
-}
 
-let published = 0;
-let retired = 0;
-let failed = 0;
-let waiting = 0;
-const { results, exitCode } = await runRefresh(dealers, invoke, undefined, (shop, elapsedMs) => {
-  const lines = formatShop(shop);
-  const seconds = (elapsedMs / 1000).toFixed(1);
-  lines[0] = `${lines[0]} (${seconds}s)`;
-  if (!shop.ok || shop.publishError || shop.pending > 0) console.error(lines.join('\n'));
-  else console.log(lines.join('\n'));
-  if (!shop.ok || shop.fatal) {
-    failed += 1;
-    annotation('warning', 'ShopFailed', lines.join(' '));
-  } else if (shop.publishError || shop.pending > 0) {
-    if (shop.pending > 0) waiting += 1;
-    annotation('warning', 'ShopIncomplete', lines.slice(1).join(' '));
-  }
-  published += Number(shop.published ?? 0);
-  retired += Number(shop.retired ?? 0);
-});
-
-console.log(
-  `\n${results.length} shop(s): ${published} published, ${retired} retired, ${failed} failed, ${waiting} with watches left for the next run.`
-);
-
-const health = await reportHealth(results);
-
-let finalExit = exitCode;
-let purgeStatus = null;
-if (exitCode !== 0) {
-  const reason = refreshFailureReason(results);
-  console.error(reason);
-  annotation('error', 'RefreshFailed', reason);
-} else if (!dealerId) {
-  const purge = await purgeGuests();
-  purgeStatus = purge.detail;
-  if (!purge.ok) finalExit = 1;
-}
-
-if (!dealerId) {
-  await sendReport({
-    results,
-    health,
-    fxStatus,
-    purgeStatus,
-    exitCode: finalExit,
+  let published = 0;
+  let retired = 0;
+  let failed = 0;
+  let waiting = 0;
+  const { results, exitCode } = await runRefresh(dealers, invoke, undefined, (shop, elapsedMs) => {
+    const lines = formatShop(shop);
+    const seconds = (elapsedMs / 1000).toFixed(1);
+    lines[0] = `${lines[0]} (${seconds}s)`;
+    if (!shop.ok || shop.publishError || shop.pending > 0) console.error(lines.join('\n'));
+    else console.log(lines.join('\n'));
+    if (!shop.ok || shop.fatal) {
+      failed += 1;
+      annotation('warning', 'ShopFailed', lines.join(' '));
+    } else if (shop.publishError || shop.pending > 0) {
+      if (shop.pending > 0) waiting += 1;
+      annotation('warning', 'ShopIncomplete', lines.slice(1).join(' '));
+    }
+    published += Number(shop.published ?? 0);
+    retired += Number(shop.retired ?? 0);
   });
-}
 
-if (finalExit !== 0) process.exit(finalExit);
+  console.log(
+    `\n${results.length} shop(s): ${published} published, ${retired} retired, ${failed} failed, ${waiting} with watches left for the next run.`
+  );
+
+  const health = await reportHealth(results);
+
+  let finalExit = exitCode;
+  let purgeStatus = null;
+  if (exitCode !== 0) {
+    const reason = refreshFailureReason(results);
+    console.error(reason);
+    annotation('error', 'RefreshFailed', reason);
+  } else if (!dealerId) {
+    const purge = await purgeGuests();
+    purgeStatus = purge.detail;
+    if (!purge.ok) finalExit = 1;
+  }
+
+  if (!dealerId) {
+    await sendReport({
+      results,
+      health,
+      fxStatus,
+      purgeStatus,
+      exitCode: finalExit,
+    });
+  }
+
+  await exitRefresh(finalExit);
+}
 
 async function refreshFxRates() {
   let parsed;
