@@ -608,6 +608,7 @@ export type Database = {
       }
       dealers: {
         Row: {
+          baselined_at: string | null
           claimed_by: string | null
           contact_email: string | null
           created_at: string
@@ -629,6 +630,7 @@ export type Database = {
           website: string | null
         }
         Insert: {
+          baselined_at?: string | null
           claimed_by?: string | null
           contact_email?: string | null
           created_at?: string
@@ -650,6 +652,7 @@ export type Database = {
           website?: string | null
         }
         Update: {
+          baselined_at?: string | null
           claimed_by?: string | null
           contact_email?: string | null
           created_at?: string
@@ -1838,6 +1841,7 @@ export type Database = {
           currency: string
           day: string
           dealer_id: string
+          dealer_logo_url: string
           dealer_name: string
           id: string
           model: string
