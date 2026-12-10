@@ -11,7 +11,6 @@ export type FeedRow<T extends Dated> =
 
 const CATALOGUE_ZONE = 'America/Los_Angeles';
 const UK_ZONE = 'Europe/London';
-const REFRESH_UTC_HOUR = 6;
 const DAY_MS = 86_400_000;
 
 export function catalogueToday(now: Date): string {
@@ -67,8 +66,32 @@ function formatRefreshTime(date: Date, timeZone: string): string {
   return zone ? `${time} ${zone}` : time;
 }
 
+function zoneOffsetMs(instant: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(instant);
+  const read = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+  const hour = read('hour') === 24 ? 0 : read('hour');
+  const wall = Date.UTC(read('year'), read('month') - 1, read('day'), hour, read('minute'), read('second'));
+  return wall - instant.getTime();
+}
+
+function pacificRefreshInstant(now: Date): Date {
+  const [year, month, date] = catalogueToday(now).split('-').map(Number);
+  const wall = Date.UTC(year, month - 1, date, 22, 0, 0);
+  const first = wall - zoneOffsetMs(new Date(wall), CATALOGUE_ZONE);
+  return new Date(wall - zoneOffsetMs(new Date(first), CATALOGUE_ZONE));
+}
+
 export function refreshScheduleLabel(now: Date): string {
-  const refreshAt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), REFRESH_UTC_HOUR));
+  const refreshAt = pacificRefreshInstant(now);
   return `Each night, the catalog refreshes at ${formatRefreshTime(refreshAt, CATALOGUE_ZONE)} (${formatRefreshTime(refreshAt, UK_ZONE)})`;
 }
 

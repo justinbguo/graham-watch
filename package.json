@@ -70,6 +70,7 @@
     "import": "node scripts/import.mjs",
     "sweep": "node scripts/sweep.mjs",
     "refresh": "node scripts/refresh.mjs",
+    "refresh:direct": "deno run --allow-net --allow-env --allow-read --allow-write --no-lock --config supabase/functions/deno.ci.json scripts/refresh-direct.ts",
     "catalogue:audit": "node scripts/catalogue-audit.mjs",
     "dealers": "node scripts/dealers.mjs",
     "dealers:local": "GRAHAM_TARGET=local node scripts/dealers.mjs",

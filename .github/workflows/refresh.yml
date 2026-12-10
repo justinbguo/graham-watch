@@ -1,49 +1,42 @@
 name: Catalogue refresh
 
-# Keeps every approved shop current: re-read the catalogue, retire sold watches,
-# auto-publish new and changed ones. Secrets live in
-# the repo settings — the same trio as scripts/.env.operator.local, plus
-# GRAHAM_CRON_SECRET which must also be set as a hosted edge-function secret
-# (import-listings reads it).
-
 on:
   schedule:
-    # 06:00 UTC daily. Vintage shops change slowly; once a day is enough and
-    # keeps the OpenAI bill to changed prose only.
-    - cron: '0 6 * * *'
+    - cron: '37 7 * * *'
   workflow_dispatch:
+    inputs:
+      force:
+        description: Run even when a refresh already succeeded in the last 12 hours
+        type: boolean
+        default: false
+
+concurrency:
+  group: catalogue-refresh
+  cancel-in-progress: false
 
 jobs:
   refresh:
     name: refresh approved shops
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - uses: denoland/setup-deno@v2
         with:
-          node-version: '22'
-          cache: npm
+          deno-version: v2.x
 
-      - run: npm ci
-
-      # One request per shop, then short publish requests. A single request
-      # that refreshed every shop exceeded the isolate's 2s CPU budget and
-      # died HTTP 546 before printing anything. The loop attempts every shop.
-      # The job goes red when any shop fails. A plain gateway 503 stays a
-      # warning, unless every shop failed that way. A rejected request
-      # (missing secret, bad key) goes red too.
-      #
-      # An empty catalogue, missing photos, or a week of nothing new is a
-      # warning annotation. It does not fail this job.
       - name: refresh
         env:
           GRAHAM_TARGET: hosted
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          GRAHAM_CRON_SECRET: ${{ secrets.GRAHAM_CRON_SECRET }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+          JINA_API_KEY: ${{ secrets.JINA_API_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           REFRESH_REPORT_TO: ${{ secrets.REFRESH_REPORT_TO }}
           REFRESH_REPORT_FROM: ${{ secrets.REFRESH_REPORT_FROM }}
-        run: npm run refresh
+          REFRESH_FORCE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.force == 'true' && 'true' || 'false' }}
+        run: npm run refresh:direct
