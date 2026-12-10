@@ -50,16 +50,18 @@ export function parseConcurrency(raw: string | undefined): number {
   return Math.min(MAX_CONCURRENCY, value);
 }
 
-export function shouldSkipFallbackRun(options: {
+/**
+ * The 11:37 PM fallback re-reads only shops with no successful run in the
+ * last 12 hours. A manual or 10 PM run reads every shop.
+ */
+export function shopsToRefresh<T extends { id: string }>(options: {
   eventName: string | undefined;
   force: boolean;
-  recentOkCount: number;
-  totalDealers: number;
-}): boolean {
-  if (options.eventName !== 'schedule' || options.force) return false;
-  if (options.totalDealers <= 0) return false;
-  const threshold = Math.min(10, options.totalDealers);
-  return options.recentOkCount >= threshold;
+  dealers: T[];
+  okDealerIds: ReadonlySet<string>;
+}): T[] {
+  if (options.eventName !== 'schedule' || options.force) return options.dealers;
+  return options.dealers.filter((dealer) => !options.okDealerIds.has(dealer.id));
 }
 
 export async function refreshShopDirect(

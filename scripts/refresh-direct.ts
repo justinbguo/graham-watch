@@ -9,7 +9,7 @@ import {
   parseConcurrency,
   refreshShopDirect,
   runDirectRefresh,
-  shouldSkipFallbackRun,
+  shopsToRefresh,
   type ApprovedDealer,
 } from './refresh-direct-core.ts';
 import { buildRefreshEmail, sendRefreshEmail } from './refresh-email.mjs';
@@ -64,31 +64,35 @@ if (dealerListError) {
   Deno.exit(1);
 }
 
-const dealers = (dealerRows ?? []) as ApprovedDealer[];
-if (dealerId && dealers.length === 0) {
+const approved = (dealerRows ?? []) as ApprovedDealer[];
+if (dealerId && approved.length === 0) {
   console.error('No approved shop with that id.');
   Deno.exit(1);
 }
 
-if (!dealerId) {
+const dealers = dealerId ? approved : await dealersDueNow(approved);
+if (!dealerId && approved.length > 0 && dealers.length === 0) {
+  console.log('Catalogue refresh skipped: every approved shop succeeded in the last 12 hours.');
+  Deno.exit(0);
+}
+
+async function dealersDueNow(all: ApprovedDealer[]) {
   const since = new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString();
-  const { count, error: recentError } = await supabase
+  const { data, error } = await supabase
     .from('refresh_runs')
-    .select('dealer_id', { count: 'exact', head: true })
+    .select('dealer_id')
     .eq('ok', true)
     .gte('finished_at', since);
-  if (
-    !recentError &&
-    shouldSkipFallbackRun({
-      eventName: Deno.env.get('GITHUB_EVENT_NAME'),
-      force: Deno.env.get('REFRESH_FORCE') === 'true',
-      recentOkCount: count ?? 0,
-      totalDealers: dealers.length,
-    })
-  ) {
-    console.log(`Catalogue refresh skipped: ${count} shops already succeeded in the last 12 hours.`);
-    Deno.exit(0);
+  if (error) {
+    console.error(`Could not read recent refreshes, so every shop runs: ${error.message}`);
+    return all;
   }
+  return shopsToRefresh({
+    eventName: Deno.env.get('GITHUB_EVENT_NAME'),
+    force: Deno.env.get('REFRESH_FORCE') === 'true',
+    dealers: all,
+    okDealerIds: new Set((data ?? []).map((row) => String(row.dealer_id))),
+  });
 }
 
 const fxStatus = dealerId ? null : await refreshFxRates();
