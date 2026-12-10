@@ -522,8 +522,9 @@ async function scheduledRefresh(req: Request, body: Record<string, unknown>) {
         startPage: page,
         maxPages: Number.isInteger(budget) ? Math.min(40, Math.max(1, budget)) : 8,
         readAt: typeof body.readAt === 'string' ? body.readAt : undefined,
+        scheduled: true,
       }
-      : undefined;
+      : { scheduled: true };
     const sync = await syncCatalog(
       supabase,
       approved.id,

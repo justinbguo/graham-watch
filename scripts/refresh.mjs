@@ -144,14 +144,14 @@ async function invoke(body) {
   }
 }
 
-const { results, exitCode } = await runRefresh(dealers, invoke);
-
 let published = 0;
 let retired = 0;
 let failed = 0;
 let waiting = 0;
-for (const shop of results) {
+const { results, exitCode } = await runRefresh(dealers, invoke, undefined, (shop, elapsedMs) => {
   const lines = formatShop(shop);
+  const seconds = (elapsedMs / 1000).toFixed(1);
+  lines[0] = `${lines[0]} (${seconds}s)`;
   if (!shop.ok || shop.publishError || shop.pending > 0) console.error(lines.join('\n'));
   else console.log(lines.join('\n'));
   if (!shop.ok || shop.fatal) {
@@ -163,7 +163,7 @@ for (const shop of results) {
   }
   published += Number(shop.published ?? 0);
   retired += Number(shop.retired ?? 0);
-}
+});
 
 console.log(
   `\n${results.length} shop(s): ${published} published, ${retired} retired, ${failed} failed, ${waiting} with watches left for the next run.`

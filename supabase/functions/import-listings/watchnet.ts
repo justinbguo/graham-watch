@@ -5,6 +5,7 @@ import {
   fetchText,
   type AdapterRead,
   type ItemMeta,
+  type KnownCatalog,
   type SourceItem,
   type TextResponse,
 } from './source.ts';
@@ -50,6 +51,7 @@ export type WatchnetIO = {
   startPage?: number;
   maxPages?: number;
   budgetMs?: number;
+  known?: KnownCatalog;
 };
 
 type Candidate = {
@@ -380,6 +382,7 @@ export async function fetchWatchnetItems(
   const readAll = io.maxPages == null || io.maxPages === 1;
   const cap = readAll ? limit : Math.max(1, Math.floor(io.maxPages ?? limit));
 
+  const unchangedExternalIds: string[] = [];
   const unfinished = (
     nextPage: number,
     items: SourceItem[] = [],
@@ -387,6 +390,7 @@ export async function fetchWatchnetItems(
   ): AdapterRead => ({
     items,
     skipped,
+    unchangedExternalIds,
     recognized: true,
     complete: false,
     nextPage,
@@ -464,6 +468,7 @@ export async function fetchWatchnetItems(
 
   const items: SourceItem[] = [];
   const slice = candidates.slice(start - 1);
+  const known = io.known;
   let opened = 0;
   for (let index = 0; index < slice.length; index += 1) {
     const nextPage = start + index;
@@ -471,6 +476,11 @@ export async function fetchWatchnetItems(
       return unfinished(nextPage, items, skipped);
     }
     const candidate = slice[index];
+    const extId = `watchnet:${candidate.viewId}`;
+    if (known && (known.liveExternalIds.has(extId) || known.heldExternalIds.has(extId))) {
+      unchangedExternalIds.push(extId);
+      continue;
+    }
     const page = new URL(candidate.url);
     const response = await load(page, 'text/html');
     if (response === 'budget') return unfinished(nextPage, items, skipped);
@@ -496,5 +506,5 @@ export async function fetchWatchnetItems(
     items.push(mapped);
   }
 
-  return { items, skipped, recognized: true, complete: true };
+  return { items, skipped, unchangedExternalIds, recognized: true, complete: true };
 }

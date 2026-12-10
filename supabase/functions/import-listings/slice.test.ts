@@ -376,3 +376,48 @@ Deno.test('a catalogue larger than one availability call still marks the read co
   const finished = db.availability.filter((call) => call.complete);
   assertEquals(finished, [{ count: 1, complete: true }]);
 });
+
+Deno.test('unchanged rows are not upserted on rerun, preserving text_hash and error', async () => {
+  const db = memory();
+  const pages = [[watch(1), watch(2)]];
+  await syncPage(db, pages, 1, 10);
+
+  const first = db.rows.find((row) => row.external_id === 'shopify:1') as Record<string, unknown>;
+  const second = db.rows.find((row) => row.external_id === 'shopify:2') as Record<string, unknown>;
+  first.text_hash = 'hydrated-text-hash';
+  second.error = 'under 3 photos';
+
+  await syncPage(db, pages, 1, 10);
+  assertEquals(first.text_hash, 'hydrated-text-hash');
+  assertEquals(second.error, 'under 3 photos');
+});
+
+Deno.test('multi-slice reads run availability once on the final slice and prefer linked rows', async () => {
+  const db = memory();
+  const pages = [
+    [watch(1), watch(2)],
+    [watch(3)],
+  ];
+  const readAt = new Date().toISOString();
+
+  await syncCatalog(db as never, DEALER, ORIGIN, 10_000, {
+    startPage: 1,
+    maxPages: 1,
+    pageSize: 2,
+    fetchText: shop(pages),
+    pause: async () => {},
+    readAt,
+  });
+  assertEquals(db.availability, []);
+
+  (db.rows[0] as Record<string, unknown>).listing_id = 'listing-1';
+  await syncCatalog(db as never, DEALER, ORIGIN, 10_000, {
+    startPage: 2,
+    maxPages: 1,
+    pageSize: 2,
+    fetchText: shop(pages),
+    pause: async () => {},
+    readAt,
+  });
+  assertEquals(db.availability, [{ count: 1, complete: true }]);
+});

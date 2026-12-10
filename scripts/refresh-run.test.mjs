@@ -4,7 +4,14 @@ import { createServer } from 'node:http';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { formatShop, refreshDealer, refreshFailureReason, runRefresh, SYNC_PAGE_BUDGET } from './refresh-run.mjs';
+import {
+  formatShop,
+  MAX_SYNC_SLICES,
+  refreshDealer,
+  refreshFailureReason,
+  runRefresh,
+  SYNC_PAGE_BUDGET,
+} from './refresh-run.mjs';
 
 const GOLD = {
   id: '11111111-1111-1111-1111-111111111111',
@@ -366,7 +373,7 @@ test('a catalogue that names a next page is read again before anything is publis
   assert.equal(shop.published, 2);
 });
 
-test('a shop that still names a next page on the eighth slice fails the job and publishes nothing', async () => {
+test('a shop that still names a next page at the slice cap fails the job and publishes nothing', async () => {
   const calls = [];
   const { results, exitCode } = await runRefresh([OLD], async (body) => {
     calls.push(body.phase);
@@ -378,7 +385,7 @@ test('a shop that still names a next page on the eighth slice fails the job and 
     });
   });
 
-  assert.equal(calls.filter((phase) => phase === 'sync').length, 8);
+  assert.equal(calls.filter((phase) => phase === 'sync').length, MAX_SYNC_SLICES);
   assert.equal(calls.includes('publish'), false);
   assert.equal(results[0].pending, 0);
   assert.equal(results[0].ok, false);
@@ -531,7 +538,7 @@ test('a full run that stops on a next page does not purge', async () => {
     const run = await runSweep(sweep.port, null);
     assert.equal(run.code, 1, `${run.stdout}\n${run.stderr}`);
     assert.equal(sweep.hits.includes('/rest/v1/rpc/purge_unclaimed_guest_events'), false);
-    assert.equal(sweep.hits.filter((path) => path === '/functions/v1/import-listings').length, 8);
+    assert.equal(sweep.hits.filter((path) => path === '/functions/v1/import-listings').length, MAX_SYNC_SLICES);
   } finally {
     await new Promise((resolve) => sweep.server.close(resolve));
   }

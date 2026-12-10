@@ -20,10 +20,9 @@
  */
 export const MAX_PUBLISH_CALLS = 400;
 
-/** Shopify pages per catalogue request. Eight pages is 2,000 products. */
-export const SYNC_PAGE_BUDGET = 8;
+export const SYNC_PAGE_BUDGET = 6;
 
-const MAX_SYNC_SLICES = 8;
+export const MAX_SYNC_SLICES = 25;
 
 function plainGatewayWarning(shop) {
   if (shop.fatal || shop.skipped) return false;
@@ -286,11 +285,13 @@ export async function refreshDealer(dealer, invoke, maxPublishCalls = MAX_PUBLIS
   return shop;
 }
 
-export async function runRefresh(dealers, invoke, maxPublishCalls = MAX_PUBLISH_CALLS) {
+export async function runRefresh(dealers, invoke, maxPublishCalls = MAX_PUBLISH_CALLS, onShop) {
   const results = [];
   for (const dealer of dealers) {
+    const started = Date.now();
     const shop = await refreshDealer(dealer, invoke, maxPublishCalls);
     results.push(shop);
+    onShop?.(shop, Date.now() - started);
     if (shop.fatal) break;
   }
   return { results, exitCode: refreshExitCode(results) };

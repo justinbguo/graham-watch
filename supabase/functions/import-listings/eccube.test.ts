@@ -167,3 +167,28 @@ Deno.test('EC-CUBE claims firekids.jp before Shopify', async () => {
   assertEquals(other, null);
   assertEquals(called, 0);
 });
+
+Deno.test('EC-CUBE skips detail fetches for already-known live watches', async () => {
+  const seen: string[] = [];
+  const read = await fetchEccubeItems(`${ORIGIN}/`, 10, 1, {
+    pause,
+    known: {
+      liveExternalIds: new Set(['eccube:18891']),
+      liveUrlKeys: new Set(),
+      heldExternalIds: new Set(['eccube:23', 'eccube:15890']),
+      heldUrlKeys: new Set(),
+      soldExternalIds: new Set(),
+      soldUrlKeys: new Set(),
+    },
+    fetchText: (url) => {
+      seen.push(url.pathname);
+      if (url.pathname === '/robots.txt') return Promise.resolve(respond(robotsTxt));
+      if (url.pathname === '/products/list') return Promise.resolve(respond(listHtml));
+      return Promise.resolve(respond('unexpected detail fetch', 500));
+    },
+  });
+  assertEquals(read?.complete, true);
+  assertEquals(read?.items, []);
+  assertEquals(read?.unchangedExternalIds, ['eccube:23', 'eccube:15890', 'eccube:18891']);
+  assertEquals(seen.includes('/products/detail/18891'), false);
+});

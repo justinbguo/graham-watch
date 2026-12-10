@@ -493,6 +493,29 @@ Deno.test('an empty Wind Vintage grid does not retire the shop', async () => {
 Deno.test('a Wind Vintage page that does not answer leaves the read unfinished', async () => {
   const home = `<!doctype html>Static.SQUARESPACE_CONTEXT = {};
     <h1>Watches</h1>
+    <a href="/flaky" class="image-slide-anchor"></a>
+    <a href="/sale" class="image-slide-anchor"></a>
+    <div class="newsletter-block"></div>`;
+  const read = await fetchSquarespaceItems('https://www.windvintage.com/', 10, 0, {
+    fetchText: async (url) => {
+      if (url.pathname === '/robots.txt') return { status: 200, body: 'User-agent: *\nAllow: /\n' };
+      if (url.pathname === '/') return { status: 200, body: home };
+      if (url.pathname === '/flaky') return { status: 503, body: 'unavailable' };
+      return {
+        status: 200,
+        body: '<h1>Omega</h1><p>PRICE: $4,000 (Item SBUXYT1)</p><a data-sqsp-button>$4,000</a>',
+      };
+    },
+    pause: async () => {},
+  });
+  assertEquals(read?.complete, false);
+  assertEquals(read?.items.map((item) => item.title), ['Omega']);
+  assertEquals(read?.skipped.some((row) => row.reason === 'product page did not answer'), true);
+});
+
+Deno.test('a 404 Wind Vintage link is skipped without marking the read incomplete', async () => {
+  const home = `<!doctype html>Static.SQUARESPACE_CONTEXT = {};
+    <h1>Watches</h1>
     <a href="/gone" class="image-slide-anchor"></a>
     <a href="/sale" class="image-slide-anchor"></a>
     <div class="newsletter-block"></div>`;
@@ -508,9 +531,42 @@ Deno.test('a Wind Vintage page that does not answer leaves the read unfinished',
     },
     pause: async () => {},
   });
-  assertEquals(read?.complete, false);
+  assertEquals(read?.complete, true);
   assertEquals(read?.items.map((item) => item.title), ['Omega']);
-  assertEquals(read?.skipped.some((row) => row.reason === 'product page did not answer'), true);
+  assertEquals(read?.skipped.some((row) => row.reason === 'product page returned 404'), true);
+});
+
+Deno.test('Wind Vintage skips known sold and held links without fetching them', async () => {
+  const home = `<!doctype html>Static.SQUARESPACE_CONTEXT = {};
+    <h1>Watches</h1>
+    <a href="/sold-one" class="image-slide-anchor"></a>
+    <a href="/held-one" class="image-slide-anchor"></a>
+    <a href="/live-one" class="image-slide-anchor"></a>
+    <div class="newsletter-block"></div>`;
+  const fetched: string[] = [];
+  const read = await fetchSquarespaceItems('https://www.windvintage.com/', 10, 0, {
+    fetchText: async (url) => {
+      fetched.push(url.pathname);
+      if (url.pathname === '/robots.txt') return { status: 200, body: 'User-agent: *\nAllow: /\n' };
+      if (url.pathname === '/') return { status: 200, body: home };
+      return {
+        status: 200,
+        body: '<h1>Omega</h1><p>PRICE: $4,000 (Item SBUXYT1)</p><a data-sqsp-button>$4,000</a>',
+      };
+    },
+    pause: async () => {},
+    known: {
+      liveExternalIds: new Set(),
+      liveUrlKeys: new Set(['/live-one']),
+      heldExternalIds: new Set(),
+      heldUrlKeys: new Set(['/held-one']),
+      soldExternalIds: new Set(),
+      soldUrlKeys: new Set(['/sold-one']),
+    },
+  });
+  assertEquals(read?.complete, true);
+  assertEquals(fetched, ['/robots.txt', '/', '/live-one']);
+  assertEquals(read?.unchangedUrlKeys, ['/sold-one', '/held-one']);
 });
 
 const WIND_JOURNE_PATH = '/fpjourne-chronomtre-rsonance-ref-rn-souveraine-platinum-grey-dial-full-set';

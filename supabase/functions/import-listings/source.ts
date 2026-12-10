@@ -33,9 +33,20 @@ export type SkippedItem = {
  * all fell out of that filter looked identical to a shop with no watches, and
  * the only way to tell them apart was to read the adapter.
  */
+export type KnownCatalog = {
+  liveExternalIds: ReadonlySet<string>;
+  liveUrlKeys: ReadonlySet<string>;
+  heldExternalIds: ReadonlySet<string>;
+  heldUrlKeys: ReadonlySet<string>;
+  soldExternalIds: ReadonlySet<string>;
+  soldUrlKeys: ReadonlySet<string>;
+};
+
 export type AdapterRead = {
   items: SourceItem[];
   skipped: SkippedItem[];
+  unchangedExternalIds?: string[];
+  unchangedUrlKeys?: string[];
   /**
    * The feed answered in this adapter's shape. An empty shop is still its
    * platform: falling through to the scraper would pay a model call to

@@ -2,8 +2,10 @@ import { classifyCatalogueItem } from './nonwatch.ts';
 import { assertCrawlDelay, CatalogueRefused, createPacer, policyFromRobotsResponse } from './robots.ts';
 import {
   fetchText,
+  productKey,
   type AdapterRead,
   type ItemMeta,
+  type KnownCatalog,
   type SourceItem,
   type TextResponse,
 } from './source.ts';
@@ -35,6 +37,7 @@ export type ShopwareIO = {
   startPage?: number;
   maxPages?: number;
   budgetMs?: number;
+  known?: KnownCatalog;
 };
 
 type Mapped =
@@ -242,9 +245,11 @@ export async function fetchShopwareItems(
   const readAll = io.maxPages == null || io.maxPages === 1;
   const cap = readAll ? limit : Math.max(1, Math.floor(io.maxPages ?? limit));
 
+  const unchangedUrlKeys: string[] = [];
   const unfinished = (nextPage: number, items: SourceItem[] = [], skipped: AdapterRead['skipped'] = []): AdapterRead => ({
     items,
     skipped,
+    unchangedUrlKeys,
     recognized: true,
     complete: false,
     nextPage,
@@ -291,6 +296,7 @@ export async function fetchShopwareItems(
   const items: SourceItem[] = [];
   const skipped: AdapterRead['skipped'] = [];
   const slice = urls.slice(start - 1);
+  const known = io.known;
   let opened = 0;
   for (let index = 0; index < slice.length; index += 1) {
     const nextPage = start + index;
@@ -299,6 +305,11 @@ export async function fetchShopwareItems(
     }
     const page = new URL(slice[index]);
     if (page.origin !== origin) continue;
+    const key = productKey(page.toString());
+    if (known && (known.soldUrlKeys.has(key) || known.heldUrlKeys.has(key))) {
+      unchangedUrlKeys.push(key);
+      continue;
+    }
     if (!policy.allows(page)) {
       throw new CatalogueRefused(
         `robots.txt does not allow ${page.pathname}, so this catalogue was not read.`,
@@ -325,5 +336,5 @@ export async function fetchShopwareItems(
     items.push(mapped);
   }
 
-  return { items, skipped, recognized: true, complete: true };
+  return { items, skipped, unchangedUrlKeys, recognized: true, complete: true };
 }

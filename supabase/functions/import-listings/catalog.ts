@@ -8,6 +8,7 @@ import {
   catalogueComplete,
   productKey,
   type AdapterRead,
+  type KnownCatalog,
   type SkippedItem,
   type SourceItem,
 } from './source.ts';
@@ -85,7 +86,7 @@ export async function everyRow<T extends { id: string }>(
 async function writeSourceItems(
   supabase: SupabaseClient,
   ids: string[],
-  patch: { publish?: boolean; available?: boolean }
+  patch: { publish?: boolean; available?: boolean; last_seen_at?: string }
 ) {
   for (let start = 0; start < ids.length; start += UPSERT_CHUNK) {
     const { error } = await supabase
@@ -167,44 +168,50 @@ const ADAPTERS: Record<
   select: (url, limit, minPhotos, slice) =>
     fetchSelectItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
-      maxPages: slice?.maxPages,
+      maxPages: slice?.scheduled ? undefined : slice?.maxPages,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
+      known: slice?.known,
     }),
   shopware: (url, limit, minPhotos, slice) =>
     fetchShopwareItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
-      maxPages: slice?.maxPages,
+      maxPages: slice?.scheduled ? undefined : slice?.maxPages,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
+      known: slice?.known,
     }),
   watchnet: (url, limit, minPhotos, slice) =>
     fetchWatchnetItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
-      maxPages: slice?.maxPages,
+      maxPages: slice?.scheduled ? undefined : slice?.maxPages,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
+      known: slice?.known,
     }),
   base: (url, limit, minPhotos, slice) =>
     fetchBaseItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
-      maxPages: slice?.maxPages,
+      maxPages: slice?.scheduled ? undefined : slice?.maxPages,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
+      known: slice?.known,
     }),
   eccube: (url, limit, minPhotos, slice) =>
     fetchEccubeItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
-      maxPages: slice?.maxPages,
+      maxPages: slice?.scheduled ? undefined : slice?.maxPages,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
+      known: slice?.known,
     }),
   carese: (url, limit, minPhotos, slice) =>
     fetchCareseItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
-      maxPages: slice?.maxPages,
+      maxPages: slice?.scheduled ? undefined : slice?.maxPages,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
+      known: slice?.known,
     }),
   shopify: (url, limit, minPhotos, slice) =>
     fetchShopifyItems(url, limit, minPhotos, {
@@ -213,13 +220,15 @@ const ADAPTERS: Record<
       pageSize: slice?.pageSize,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
+      known: slice?.known,
     }),
   squarespace: (url, limit, minPhotos, slice) =>
     fetchSquarespaceItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
-      maxPages: slice?.maxPages,
+      maxPages: slice?.scheduled ? undefined : slice?.maxPages,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
+      known: slice?.known,
     }),
   woocommerce: (url, limit, minPhotos, slice) =>
     fetchWooCommerceItems(url, limit, minPhotos, {
@@ -232,7 +241,7 @@ const ADAPTERS: Record<
   wix: (url, limit, minPhotos, slice) =>
     fetchWixItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
-      maxPages: slice?.maxPages,
+      maxPages: slice?.scheduled ? undefined : slice?.maxPages,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
     }),
@@ -245,6 +254,8 @@ export type CatalogSlice = {
   startPage?: number;
   maxPages?: number;
   pageSize?: number;
+  scheduled?: boolean;
+  known?: KnownCatalog;
   fetchText?: ShopifyIO['fetchText'];
   pause?: ShopifyIO['pause'];
 };
@@ -278,6 +289,8 @@ export type CatalogRead = {
   items: SourceItem[];
   /** What the shop publishes that is not a watch we can hold, and why. */
   skipped: SkippedItem[];
+  unchangedExternalIds?: string[];
+  unchangedUrlKeys?: string[];
   /** Pre-typed by the page read, so these skip the extraction queue entirely. */
   extracted: Map<string, Record<string, unknown>>;
   /** False when the walk stopped before the feed ended. See catalogueComplete. */
@@ -304,6 +317,8 @@ export async function readCatalog(
       provider: found.provider,
       items: found.items,
       skipped: found.skipped,
+      unchangedExternalIds: found.unchangedExternalIds,
+      unchangedUrlKeys: found.unchangedUrlKeys,
       extracted: new Map(),
       complete: found.complete,
       nextPage: found.nextPage,
@@ -378,6 +393,48 @@ export type SyncOptions = CatalogSlice & {
  * the same call serves a dealer tapping refresh, a first connection, and a
  * schedule later on.
  */
+type ExistingSourceRow = {
+  id: string;
+  external_id: string;
+  source_url: string | null;
+  content_hash: string;
+  available: boolean;
+  hold_reason: string | null;
+  listing_id: string | null;
+};
+
+function buildKnownCatalog(rows: ExistingSourceRow[]): KnownCatalog {
+  const liveExternalIds = new Set<string>();
+  const liveUrlKeys = new Set<string>();
+  const heldExternalIds = new Set<string>();
+  const heldUrlKeys = new Set<string>();
+  const soldExternalIds = new Set<string>();
+  const soldUrlKeys = new Set<string>();
+
+  for (const row of rows) {
+    const urlKey = row.source_url ? productKey(row.source_url) : null;
+    if (row.hold_reason != null) {
+      heldExternalIds.add(row.external_id);
+      if (urlKey) heldUrlKeys.add(urlKey);
+    } else if (row.available) {
+      liveExternalIds.add(row.external_id);
+      if (urlKey) liveUrlKeys.add(urlKey);
+    } else {
+      soldExternalIds.add(row.external_id);
+      if (urlKey) soldUrlKeys.add(urlKey);
+    }
+  }
+
+  return {
+    liveExternalIds,
+    liveUrlKeys,
+    heldExternalIds,
+    heldUrlKeys,
+    soldExternalIds,
+    soldUrlKeys,
+  };
+}
+
 export async function syncCatalog(
   supabase: SupabaseClient,
   dealerId: string,
@@ -385,28 +442,33 @@ export async function syncCatalog(
   limit: number,
   options: SyncOptions = {}
 ): Promise<SyncResult> {
-  const { provider, items, skipped, extracted, complete: feedComplete, nextPage } = await readCatalog(
-    sourceUrl,
-    limit,
-    options
-  );
-  const readAt = readStamp(options.readAt);
-
-  const before = await everyRow<{
-    id: string;
-    external_id: string;
-    content_hash: string;
-    hold_reason: string | null;
-  }>((from, to) =>
+  const before = await everyRow<ExistingSourceRow>((from, to) =>
     supabase
       .from('source_items')
-      .select('id, external_id, content_hash, hold_reason')
+      .select('id, external_id, source_url, content_hash, available, hold_reason, listing_id')
       .eq('dealer_id', dealerId)
       .order('id')
       .range(from, to)
   );
 
   const known = new Map(before.map((row) => [row.external_id, row]));
+  const knownByUrl = new Map<string, ExistingSourceRow>();
+  for (const row of before) {
+    if (row.source_url) knownByUrl.set(productKey(row.source_url), row);
+  }
+  const knownCatalog = options.known ?? buildKnownCatalog(before);
+
+  const {
+    provider,
+    items,
+    skipped,
+    unchangedExternalIds = [],
+    unchangedUrlKeys = [],
+    extracted,
+    complete: feedComplete,
+    nextPage,
+  } = await readCatalog(sourceUrl, limit, { ...options, known: knownCatalog });
+  const readAt = readStamp(options.readAt);
 
   // Either the whole read is pre-typed (the page path types every watch on the
   // way past) or none of it is. Mixing the two would make a ragged payload, and
@@ -419,9 +481,25 @@ export async function syncCatalog(
   // nothing else only because publish is a later request.
   let added = 0;
   let changed = 0;
+  const stampIds = new Set<string>();
   for (let start = 0; start < items.length; start += UPSERT_CHUNK) {
-    const rows = await Promise.all(
+    const evaluated = await Promise.all(
       items.slice(start, start + UPSERT_CHUNK).map(async (item) => {
+        const previous = known.get(item.externalId);
+        const contentHash = await contentFingerprint(item);
+        const nextHoldReason = item.holdReason ?? keptCatalogueHold(previous?.hold_reason);
+        const unchanged =
+          previous !== undefined &&
+          !preTyped &&
+          previous.content_hash === contentHash &&
+          previous.available === item.available &&
+          previous.hold_reason === nextHoldReason;
+        if (unchanged) {
+          if ((previous.available && previous.hold_reason == null) || previous.listing_id != null) {
+            stampIds.add(previous.id);
+          }
+          return null;
+        }
         const textHash = await textFingerprint(item);
 
         return {
@@ -431,10 +509,10 @@ export async function syncCatalog(
           source_url: item.sourceUrl,
           raw: item,
           text_hash: textHash,
-          content_hash: await contentFingerprint(item),
+          content_hash: contentHash,
           available: item.available,
           last_seen_at: readAt,
-          hold_reason: item.holdReason ?? keptCatalogueHold(known.get(item.externalId)?.hold_reason),
+          hold_reason: nextHoldReason,
           error: null,
           // publish, applied_hash, photos_hash, listing_id and first_seen_at are
           // omitted on purpose: PostgREST only overwrites the keys it is sent, so
@@ -447,6 +525,8 @@ export async function syncCatalog(
         };
       })
     );
+    const rows = evaluated.filter((row): row is NonNullable<typeof row> => row !== null);
+    if (rows.length === 0) continue;
 
     for (const row of rows) {
       if (row.hold_reason) continue;
@@ -461,12 +541,38 @@ export async function syncCatalog(
     if (error) throw new Error(error.message);
   }
 
-  const adopted = await supabase.rpc('adopt_existing_listings', { p_dealer_id: dealerId });
-  if (adopted.error) throw new Error(adopted.error.message);
+  let unchangedWatchCount = 0;
+  let unchangedForSaleCount = 0;
+  const accountedUnchanged = new Set<string>();
+  for (const extId of unchangedExternalIds) {
+    const row = known.get(extId);
+    if (!row || accountedUnchanged.has(row.id)) continue;
+    accountedUnchanged.add(row.id);
+    if ((row.available && row.hold_reason == null) || row.listing_id != null) {
+      stampIds.add(row.id);
+    }
+    if (row.hold_reason == null) {
+      unchangedWatchCount += 1;
+      if (row.available) unchangedForSaleCount += 1;
+    }
+  }
+  for (const urlKey of unchangedUrlKeys) {
+    const row = knownByUrl.get(urlKey);
+    if (!row || accountedUnchanged.has(row.id)) continue;
+    accountedUnchanged.add(row.id);
+    if ((row.available && row.hold_reason == null) || row.listing_id != null) {
+      stampIds.add(row.id);
+    }
+    if (row.hold_reason == null) {
+      unchangedWatchCount += 1;
+      if (row.available) unchangedForSaleCount += 1;
+    }
+  }
 
-  // Which rows this read actually saw, by the stamp the upsert just wrote.
-  // PostgREST returns 1000 rows unless the caller pages. Danny's catalogue is
-  // about 4,300, and the first page is not the shop.
+  if (stampIds.size > 0) {
+    await writeSourceItems(supabase, [...stampIds], { last_seen_at: readAt });
+  }
+
   const queuedHolds = await everyRow<{ id: string }>((from, to) =>
     supabase
       .from('source_items')
@@ -479,18 +585,52 @@ export async function syncCatalog(
   );
   await writeSourceItems(supabase, queuedHolds.map((row) => row.id), { publish: false });
 
-  const seen = await everyRow<{ id: string }>((from, to) =>
+  const watches = items.filter((item) => !item.holdReason);
+
+  if (nextPage != null) {
+    return {
+      provider,
+      found: watches.length + unchangedWatchCount,
+      added,
+      changed,
+      adopted: 0,
+      retired: 0,
+      relisted: 0,
+      forSale: watches.filter((item) => item.available).length + unchangedForSaleCount,
+      skipped: skipped.length + (items.length - watches.length),
+      complete: false,
+      nextPage,
+    };
+  }
+
+  const adopted = await supabase.rpc('adopt_existing_listings', { p_dealer_id: dealerId });
+  if (adopted.error) throw new Error(adopted.error.message);
+
+  const linkedSeen = await everyRow<{ id: string }>((from, to) =>
     supabase
       .from('source_items')
       .select('id')
       .eq('dealer_id', dealerId)
+      .not('listing_id', 'is', null)
       .gte('last_seen_at', readAt)
       .order('last_seen_at')
       .order('id')
       .range(from, to)
   );
+  const seen = linkedSeen.length > 0
+    ? linkedSeen
+    : await everyRow<{ id: string }>((from, to) =>
+      supabase
+        .from('source_items')
+        .select('id')
+        .eq('dealer_id', dealerId)
+        .gte('last_seen_at', readAt)
+        .order('last_seen_at')
+        .order('id')
+        .range(from, to)
+    );
 
-  const feedEnded = nextPage == null && catalogueComplete({ items, complete: feedComplete }, limit);
+  const feedEnded = catalogueComplete({ items, complete: feedComplete }, limit);
   const complete = feedEnded;
   const counts = await syncAvailability(
     supabase,
@@ -504,10 +644,10 @@ export async function syncCatalog(
   // A product that left a finished feed stays available in source_items
   // otherwise, and the catalogue count keeps offering it.
   if (complete) {
-    const stale = await everyRow<{ id: string }>((from, to) =>
+    const stale = await everyRow<{ id: string; hold_reason: string | null }>((from, to) =>
       supabase
         .from('source_items')
-        .select('id')
+        .select('id, hold_reason')
         .eq('dealer_id', dealerId)
         .lt('last_seen_at', readAt)
         .or('available.eq.true,publish.eq.true')
@@ -515,25 +655,25 @@ export async function syncCatalog(
         .order('id')
         .range(from, to)
     );
-    await writeSourceItems(supabase, stale.map((row) => row.id), {
-      available: false,
-      publish: false,
-    });
+    const staleUnheld = stale.filter((row) => row.hold_reason == null).map((row) => row.id);
+    if (staleUnheld.length > 0) {
+      await writeSourceItems(supabase, staleUnheld, {
+        available: false,
+        publish: false,
+      });
+    }
   }
-
-  const watches = items.filter((item) => !item.holdReason);
 
   return {
     provider,
-    found: watches.length,
+    found: watches.length + unchangedWatchCount,
     added,
     changed,
     adopted: (adopted.data as number) ?? 0,
     retired,
     relisted,
-    forSale: watches.filter((item) => item.available).length,
+    forSale: watches.filter((item) => item.available).length + unchangedForSaleCount,
     skipped: skipped.length + (items.length - watches.length),
     complete,
-    ...(nextPage != null ? { nextPage } : {}),
   };
 }
