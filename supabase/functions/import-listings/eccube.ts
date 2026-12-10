@@ -4,6 +4,7 @@ import {
   fetchText,
   type AdapterRead,
   type ItemMeta,
+  type KnownCatalog,
   type SourceItem,
   type TextResponse,
 } from './source.ts';
@@ -45,6 +46,7 @@ export type EccubeIO = {
   startPage?: number;
   maxPages?: number;
   budgetMs?: number;
+  known?: KnownCatalog;
 };
 
 function decodeHtml(value: string): string {
@@ -333,11 +335,12 @@ export async function fetchEccubeItems(
   const start = Math.max(1, Math.floor(io.startPage ?? 1));
   const readAll = io.maxPages == null || io.maxPages === 1;
 
+  const unchangedExternalIds: string[] = [];
   const unfinished = (
     nextPage: number,
     items: SourceItem[] = [],
     skipped: AdapterRead['skipped'] = [],
-  ): AdapterRead => ({ items, skipped, recognized: true, complete: false, nextPage });
+  ): AdapterRead => ({ items, skipped, unchangedExternalIds, recognized: true, complete: false, nextPage });
 
   const load = async (url: URL): Promise<TextResponse | null | 'budget' | 'refused'> => {
     if (url.origin !== ORIGIN || !policy.allows(url)) return 'refused';
@@ -378,12 +381,18 @@ export async function fetchEccubeItems(
   const queue = [...held, ...candidates];
   const items: SourceItem[] = [];
   const slice = queue.slice(start - 1);
+  const known = io.known;
   let opened = 0;
   const cap = readAll ? limit : Math.max(1, Math.floor(io.maxPages ?? limit));
   for (let index = 0; index < slice.length; index += 1) {
     const nextPage = start + index;
     if (items.length >= limit || (!readAll && opened >= cap)) return unfinished(nextPage, items, skipped);
     const card = slice[index];
+    const extId = `eccube:${card.productId}`;
+    if (known && (known.liveExternalIds.has(extId) || known.heldExternalIds.has(extId))) {
+      unchangedExternalIds.push(extId);
+      continue;
+    }
     if (card.strap || card.pocket) {
       items.push(cardItem(card, card.strap ? 'strap' : 'not_a_watch'));
       continue;
@@ -406,5 +415,5 @@ export async function fetchEccubeItems(
     items.push(mapped);
   }
 
-  return { items, skipped, recognized: true, complete: true };
+  return { items, skipped, unchangedExternalIds, recognized: true, complete: true };
 }

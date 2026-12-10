@@ -8,9 +8,11 @@ import {
   policyFromRobotsResponse,
 } from './robots.ts';
 import {
+  productKey,
   USER_AGENT,
   type AdapterRead,
   type ItemMeta,
+  type KnownCatalog,
   type SourceItem,
   type TextResponse,
 } from './source.ts';
@@ -24,6 +26,7 @@ export type SelectIO = {
   startPage?: number;
   maxPages?: number;
   budgetMs?: number;
+  known?: KnownCatalog;
 };
 
 type Card = {
@@ -317,6 +320,7 @@ export async function fetchSelectItems(
   const read: AdapterRead = {
     items: [],
     skipped: [],
+    unchangedUrlKeys: [],
     recognized: true,
     complete: start - 1 + slice.length >= fetchable.length,
   };
@@ -332,6 +336,7 @@ export async function fetchSelectItems(
     }
   }
 
+  const known = io.known;
   for (let index = 0; index < slice.length; index += 1) {
     if (read.items.length >= limit) {
       read.complete = false;
@@ -340,6 +345,11 @@ export async function fetchSelectItems(
     }
     const card = slice[index];
     const page = new URL(card.href, origin);
+    const key = productKey(page.toString());
+    if (known && (known.liveUrlKeys.has(key) || known.heldUrlKeys.has(key))) {
+      read.unchangedUrlKeys!.push(key);
+      continue;
+    }
     if (!policy.allows(page)) {
       throw new CatalogueRefused(
         `robots.txt does not allow ${page.pathname}, so this catalogue was not read.`,

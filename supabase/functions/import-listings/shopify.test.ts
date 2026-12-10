@@ -495,3 +495,31 @@ Deno.test('the catalogue reader names itself GrahamBot', async () => {
     globalThis.fetch = original;
   }
 });
+
+Deno.test('Shopify short-circuits known sold and held unavailable products', async () => {
+  const products = [
+    watch(1, { variants: [{ available: false, price: '1000.00' }] }),
+    watch(2, { variants: [{ available: false, price: '1000.00' }] }),
+    watch(3, { variants: [{ available: true, price: '1000.00' }] }),
+  ];
+  const fetchTextStub = async (url: URL): Promise<TextResponse> => {
+    if (url.pathname === '/robots.txt') return { status: 200, body: 'User-agent: *\nAllow: /\n' };
+    if (url.pathname === '/meta.json') return { status: 200, body: JSON.stringify({ currency: 'USD', name: 'Bench' }) };
+    return { status: 200, body: JSON.stringify({ products }) };
+  };
+  const read = await fetchShopifyItems('https://shop.example', 100, 0, {
+    fetchText: fetchTextStub,
+    pause: async () => {},
+    known: {
+      liveExternalIds: new Set(['shopify:2']),
+      liveUrlKeys: new Set(),
+      heldExternalIds: new Set(),
+      heldUrlKeys: new Set(),
+      soldExternalIds: new Set(['shopify:1']),
+      soldUrlKeys: new Set(),
+    },
+  });
+  assertEquals(read?.complete, true);
+  assertEquals(read?.unchangedExternalIds, ['shopify:1']);
+  assertEquals(read?.items.map((item) => item.externalId), ['shopify:2', 'shopify:3']);
+});

@@ -393,9 +393,11 @@ Deno.test('a new watch with a known year of 2005 is held before a listing exists
   assertEquals(db.updates.some((update) => update.patch.hold_reason === 'modern'), true);
 });
 
-Deno.test('queuePublish writes a shop in id lists of at most 100', async () => {
+Deno.test('queuePublish writes a shop in id lists of at most 100 and leaves errored rows alone', async () => {
   const ids = Array.from({ length: 250 }, (_, index) => `id-${index}`);
   const written: string[][] = [];
+  const isNullChecks: string[] = [];
+  const patches: Array<Record<string, unknown>> = [];
   const supabase = {
     from(table: string) {
       if (table !== 'source_items') throw new Error(table);
@@ -406,7 +408,8 @@ Deno.test('queuePublish writes a shop in id lists of at most 100', async () => {
         eq() {
           return chain;
         },
-        is() {
+        is(column: string, value: null) {
+          if (value === null) isNullChecks.push(column);
           return chain;
         },
         order() {
@@ -418,7 +421,8 @@ Deno.test('queuePublish writes a shop in id lists of at most 100', async () => {
             error: null,
           });
         },
-        update() {
+        update(patch: Record<string, unknown>) {
+          patches.push(patch);
           return chain;
         },
         in(_column: string, values: string[]) {
@@ -436,4 +440,6 @@ Deno.test('queuePublish writes a shop in id lists of at most 100', async () => {
   assertEquals(new Set(flat).size, ids.length);
   assertEquals(written.every((chunk) => chunk.length <= 100), true);
   assertEquals(written.length > 1, true);
+  assertEquals(isNullChecks.includes('error'), true);
+  assertEquals(patches.every((patch) => patch.publish === true && !('error' in patch)), true);
 });

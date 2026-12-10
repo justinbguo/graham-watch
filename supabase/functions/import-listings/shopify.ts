@@ -13,6 +13,7 @@ import {
   type AdapterRead,
   type ItemMeta,
   type Json,
+  type KnownCatalog,
   type SkippedItem,
   type SourceItem,
   type TextResponse,
@@ -302,6 +303,7 @@ export type ShopifyIO = {
   maxPages?: number;
   /** Test hook. Production uses the edge-function budget in `robots.ts`. */
   budgetMs?: number;
+  known?: KnownCatalog;
 };
 
 type ShopMeta = { currency: string | null; name: string | null; country: string | null };
@@ -389,8 +391,9 @@ export async function fetchShopifyItems(
   const firstJson = parseJson(firstRetry);
   if (!Array.isArray(firstJson?.products)) return null;
 
-  const read: AdapterRead = { items: [], skipped: [], recognized: true, complete: false };
+  const read: AdapterRead = { items: [], skipped: [], unchangedExternalIds: [], recognized: true, complete: false };
   const seen = new Set<string>();
+  const known = io.known;
   let products: Json[] = firstJson.products;
 
   for (let page = startPage; page <= lastPage; page += 1) {
@@ -405,7 +408,13 @@ export async function fetchShopifyItems(
 
     let hitLimit = false;
     for (let index = 0; index < fresh.length; index += 1) {
-      const mapped = mapProduct(fresh[index], base.origin, currency, meta.name);
+      const raw = fresh[index];
+      if (known && isKnownUnavailable(raw, base.origin, known)) {
+        const extId = shopifyExternalId(raw, base.origin);
+        if (extId) read.unchangedExternalIds!.push(extId);
+        continue;
+      }
+      const mapped = mapProduct(raw, base.origin, currency, meta.name);
       keep(read, mapped, minPhotos);
       if (read.items.length >= limit) {
         hitLimit = true;
@@ -446,6 +455,23 @@ export async function fetchShopifyItems(
 
   read.complete = false;
   return read;
+}
+
+function shopifyExternalId(product: Json, origin: string): string | null {
+  if (product?.id != null) return `shopify:${product.id}`;
+  const handle = text(product?.handle);
+  if (!handle) return null;
+  return productKey(new URL(`/products/${handle}`, origin).toString());
+}
+
+function isKnownUnavailable(product: Json, origin: string, known: KnownCatalog): boolean {
+  const extId = shopifyExternalId(product, origin);
+  if (!extId) return false;
+  if (!known.soldExternalIds.has(extId) && !known.heldExternalIds.has(extId)) return false;
+  const variants: Json[] = Array.isArray(product?.variants) ? product.variants : [];
+  const stated = variants.filter((variant: Json) => typeof variant?.available === 'boolean');
+  const available = stated.length === 0 || stated.some((variant: Json) => variant.available === true);
+  return !available;
 }
 
 function unseen(products: Json[], seen: Set<string>): Json[] {

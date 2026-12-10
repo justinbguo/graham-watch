@@ -317,7 +317,9 @@ export async function queuePublish(supabase: SupabaseClient, dealerId: string) {
       .select('id')
       .eq('dealer_id', dealerId)
       .eq('available', true)
+      .eq('publish', false)
       .is('hold_reason', null)
+      .is('error', null)
       .order('id')
       .range(from, from + SOURCE_ID_PAGE - 1);
     if (page.error) throw new Error(page.error.message);
@@ -329,7 +331,7 @@ export async function queuePublish(supabase: SupabaseClient, dealerId: string) {
   for (let start = 0; start < ids.length; start += SOURCE_WRITE_CHUNK) {
     const { error } = await supabase
       .from('source_items')
-      .update({ publish: true, error: null })
+      .update({ publish: true })
       .in('id', ids.slice(start, start + SOURCE_WRITE_CHUNK));
     if (error) throw new Error(error.message);
   }

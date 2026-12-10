@@ -13,6 +13,7 @@ import {
   type AdapterRead,
   type ItemMeta,
   type Json,
+  type KnownCatalog,
   type SourceItem,
   type TextResponse,
 } from './source.ts';
@@ -301,7 +302,10 @@ export type SquarespaceIO = {
   startPage?: number;
   maxPages?: number;
   budgetMs?: number;
+  known?: KnownCatalog;
 };
+
+type HtmlLoad = string | null | 'gone' | 'budget' | 'blocked';
 
 function decodeAttribute(value: string): string {
   return value
@@ -694,10 +698,17 @@ async function readWindVintage(
   limit: number,
   minPhotos: number,
   startPage: number,
-  loadHtml: (url: URL) => Promise<string | null | 'budget' | 'blocked'>,
+  known: KnownCatalog | undefined,
+  loadHtml: (url: URL) => Promise<HtmlLoad>,
 ): Promise<AdapterRead> {
   const urls = windVintageGridUrls(homeHtml, base);
-  const read: AdapterRead = { items: [], skipped: [], recognized: true, complete: true };
+  const read: AdapterRead = {
+    items: [],
+    skipped: [],
+    unchangedUrlKeys: [],
+    recognized: true,
+    complete: true,
+  };
   const seen = new Set<string>();
   if (!urls || urls.length === 0) {
     read.complete = false;
@@ -712,6 +723,11 @@ async function readWindVintage(
       return read;
     }
     const pageUrl = new URL(urls[index]);
+    const key = productKey(pageUrl.toString());
+    if (known && (known.soldUrlKeys.has(key) || known.heldUrlKeys.has(key))) {
+      read.unchangedUrlKeys!.push(key);
+      continue;
+    }
     const loaded = await loadHtml(pageUrl);
     if (loaded === 'budget') {
       read.complete = false;
@@ -722,6 +738,15 @@ async function readWindVintage(
       throw new CatalogueRefused(
         `robots.txt does not allow ${pageUrl.pathname}, so this catalogue was not read.`,
       );
+    }
+    if (loaded === 'gone') {
+      read.skipped.push({
+        sourceUrl: pageUrl.toString(),
+        title: pageUrl.toString(),
+        reason: 'product page returned 404',
+        meta: null,
+      });
+      continue;
     }
     if (typeof loaded !== 'string') {
       read.complete = false;
@@ -769,11 +794,13 @@ export async function fetchSquarespaceItems(
     pause,
   });
 
-  const loadHtml = async (url: URL): Promise<string | null | 'budget' | 'blocked'> => {
+  const loadHtml = async (url: URL): Promise<HtmlLoad> => {
     if (!policy.allows(url)) return 'blocked';
     if (!(await take())) return 'budget';
     const response = await fetchBody(url, 'text/html');
-    if (!response || response.status < 200 || response.status >= 300) return null;
+    if (!response) return null;
+    if (response.status === 404 || response.status === 410) return 'gone';
+    if (response.status < 200 || response.status >= 300) return null;
     return response.body;
   };
 
@@ -792,8 +819,18 @@ export async function fetchSquarespaceItems(
       `robots.txt asks for a ${seconds}s pause between requests, and that pause does not fit in this catalogue read.`,
     );
   }
-  if (first == null || !looksLikeSquarespace(first)) return null;
-  if (wind) return readWindVintage(new URL(base.origin), first, limit, minPhotos, io.startPage ?? 1, loadHtml);
+  if (typeof first !== 'string' || !looksLikeSquarespace(first)) return null;
+  if (wind) {
+    return readWindVintage(
+      new URL(base.origin),
+      first,
+      limit,
+      minPhotos,
+      io.startPage ?? 1,
+      io.known,
+      loadHtml,
+    );
+  }
 
   const read: AdapterRead = { items: [], skipped: [], recognized: true, complete: true };
   const seen = new Set<string>();
@@ -847,7 +884,7 @@ async function loadPolicy(
 async function discoverCollections(
   base: URL,
   policy: { allows(url: URL): boolean },
-  loadHtml: (url: URL) => Promise<string | null | 'budget' | 'blocked'>,
+  loadHtml: (url: URL) => Promise<HtmlLoad>,
 ): Promise<{ pages: { url: URL; html: string }[]; complete: boolean } | null> {
   const sitemapUrl = new URL('/sitemap.xml', base.origin);
   if (!policy.allows(sitemapUrl)) {
@@ -891,7 +928,7 @@ async function readCollection(
   minPhotos: number,
   read: AdapterRead,
   seen: Set<string>,
-  loadHtml: (url: URL) => Promise<string | null | 'budget' | 'blocked'>,
+  loadHtml: (url: URL) => Promise<HtmlLoad>,
 ): Promise<boolean> {
   let current = page;
   let html: string | null = firstHtml;
