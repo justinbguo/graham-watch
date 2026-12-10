@@ -1,0 +1,408 @@
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@^2';
+
+import { MAX_CATALOG_ITEMS, syncCatalog } from '../supabase/functions/import-listings/catalog.ts';
+import { readProfile } from '../supabase/functions/import-listings/discover.ts';
+import { DEFAULT_BATCH, publishBatch, queuePublish } from '../supabase/functions/import-listings/publish.ts';
+import { config, describeTarget, serviceKey } from './_supabase.mjs';
+import { fetchFrankfurter } from './fx-rates.mjs';
+import {
+  parseConcurrency,
+  refreshShopDirect,
+  runDirectRefresh,
+  shouldSkipFallbackRun,
+  type ApprovedDealer,
+} from './refresh-direct-core.ts';
+import { buildRefreshEmail, sendRefreshEmail } from './refresh-email.mjs';
+import {
+  healthReport,
+  isSchemaMiss,
+  refreshRunRow,
+  shopFlags,
+} from './refresh-health.mjs';
+import { formatShop, refreshFailureReason } from './refresh-run.mjs';
+
+const key = serviceKey();
+const { url } = config();
+const dealerId = Deno.args.find((arg) => !arg.startsWith('-')) ?? null;
+
+if (dealerId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(dealerId)) {
+  console.error('That dealer id is not a UUID.');
+  Deno.exit(1);
+}
+
+function annotation(level: 'warning' | 'error', title: string, message: string) {
+  if (Deno.env.get('GITHUB_ACTIONS') !== 'true') return;
+  const encoded = String(message)
+    .replaceAll('%', '%25')
+    .replaceAll('\r', '%0D')
+    .replaceAll('\n', '%0A');
+  console.error(`::${level} title=${title}::${encoded}`);
+}
+
+function stepSummary(markdown: string) {
+  const path = Deno.env.get('GITHUB_STEP_SUMMARY');
+  if (!path) return;
+  Deno.writeTextFileSync(path, `${markdown}\n`, { append: true });
+}
+
+const supabase = createClient(url, key, { auth: { persistSession: false } });
+
+console.log(describeTarget());
+
+let query = supabase
+  .from('dealers')
+  .select('id, name, website, logo_url')
+  .eq('permission', 'approved')
+  .not('website', 'is', null)
+  .order('name');
+if (dealerId) query = query.eq('id', dealerId);
+
+const { data: dealerRows, error: dealerListError } = await query;
+if (dealerListError) {
+  console.error(`Could not list shops: ${dealerListError.message}`);
+  annotation('error', 'RefreshFailed', dealerListError.message);
+  Deno.exit(1);
+}
+
+const dealers = (dealerRows ?? []) as ApprovedDealer[];
+if (dealerId && dealers.length === 0) {
+  console.error('No approved shop with that id.');
+  Deno.exit(1);
+}
+
+if (!dealerId) {
+  const since = new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString();
+  const { count, error: recentError } = await supabase
+    .from('refresh_runs')
+    .select('dealer_id', { count: 'exact', head: true })
+    .eq('ok', true)
+    .gte('finished_at', since);
+  if (
+    !recentError &&
+    shouldSkipFallbackRun({
+      eventName: Deno.env.get('GITHUB_EVENT_NAME'),
+      force: Deno.env.get('REFRESH_FORCE') === 'true',
+      recentOkCount: count ?? 0,
+      totalDealers: dealers.length,
+    })
+  ) {
+    console.log(`Catalogue refresh skipped: ${count} shops already succeeded in the last 12 hours.`);
+    Deno.exit(0);
+  }
+}
+
+const fxStatus = dealerId ? null : await refreshFxRates();
+
+async function rememberIcon(client: SupabaseClient, dealer: ApprovedDealer) {
+  try {
+    const profile = await readProfile(dealer.website, undefined, dealer.logo_url);
+    const patch: Record<string, string> = {};
+    if (profile.description) patch.description = profile.description;
+    if (profile.instagram) patch.instagram = profile.instagram;
+    if (profile.logoUrl && profile.logoUrl !== dealer.logo_url) patch.logo_url = profile.logoUrl;
+    if (!Object.keys(patch).length) return;
+    const { error } = await client.from('dealers').update(patch).eq('id', dealer.id);
+    if (error) console.error('could not store dealer profile', error.message);
+  } catch (error) {
+    console.error('could not refresh dealer icon', error instanceof Error ? error.message : error);
+  }
+}
+
+const concurrency = parseConcurrency(Deno.env.get('REFRESH_CONCURRENCY'));
+let published = 0;
+let retired = 0;
+let failed = 0;
+let waiting = 0;
+
+const { results, exitCode } = await runDirectRefresh(
+  dealers,
+  (dealer) =>
+    refreshShopDirect(dealer, {
+      rememberIcon: (d) => rememberIcon(supabase, d),
+      syncCatalog: (d) => syncCatalog(supabase, d.id, d.website, MAX_CATALOG_ITEMS, { scheduled: true }),
+      recordSync: async (d, sync) => {
+        const { error } = await supabase.rpc('record_dealer_sync', {
+          p_dealer_id: d.id,
+          p_complete: sync.complete,
+          p_error: null,
+          p_found: sync.found,
+          p_added: sync.added,
+          p_changed: sync.changed,
+          p_retired: sync.retired,
+          p_relisted: sync.relisted,
+        });
+        if (error) console.error('could not record dealer sync', error.message);
+      },
+      recordSyncFailure: async (d, message) => {
+        const { error } = await supabase.rpc('record_dealer_sync', {
+          p_dealer_id: d.id,
+          p_complete: false,
+          p_error: message,
+        });
+        if (error) console.error('could not record dealer sync failure', error.message);
+      },
+      queuePublish: (d) => queuePublish(supabase, d.id),
+      publishBatch: (d) => publishBatch(supabase, supabase, d.id, DEFAULT_BATCH),
+    }),
+  {
+    concurrency,
+    onShop: (shop, elapsedMs) => {
+      const lines = formatShop(shop);
+      const seconds = (elapsedMs / 1000).toFixed(1);
+      lines[0] = `${lines[0]} (${seconds}s)`;
+      if (!shop.ok || shop.publishError || shop.pending > 0) console.error(lines.join('\n'));
+      else console.log(lines.join('\n'));
+      if (!shop.ok || shop.fatal) {
+        failed += 1;
+        annotation('warning', 'ShopFailed', lines.join(' '));
+      } else if (shop.publishError || shop.pending > 0) {
+        if (shop.pending > 0) waiting += 1;
+        annotation('warning', 'ShopIncomplete', lines.slice(1).join(' '));
+      }
+      published += Number(shop.published ?? 0);
+      retired += Number(shop.retired ?? 0);
+    },
+  },
+);
+
+console.log(
+  `\n${results.length} shop(s): ${published} published, ${retired} retired, ${failed} failed, ${waiting} with watches left for the next run.`,
+);
+
+const health = await reportHealth(results);
+
+let finalExit = exitCode;
+let purgeStatus: string | null = null;
+if (exitCode !== 0) {
+  const reason = refreshFailureReason(results);
+  console.error(reason);
+  annotation('error', 'RefreshFailed', reason);
+} else if (!dealerId) {
+  const purge = await purgeGuests();
+  purgeStatus = purge.detail;
+  if (!purge.ok) finalExit = 1;
+}
+
+if (!dealerId) {
+  await sendReport({
+    results,
+    health,
+    fxStatus,
+    purgeStatus,
+    exitCode: finalExit,
+  });
+}
+
+if (finalExit !== 0) Deno.exit(finalExit);
+
+async function refreshFxRates() {
+  let parsed;
+  try {
+    parsed = await fetchFrankfurter();
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const line = `Exchange rates: ${detail}. Keeping the stored table.`;
+    console.error(line);
+    return line;
+  }
+  if (!parsed || parsed.rows.length === 0) {
+    const line = 'Exchange rates: Frankfurter did not return rates. Keeping the stored table.';
+    console.error(line);
+    return line;
+  }
+
+  const { error: saveError } = await supabase
+    .from('fx_rates')
+    .upsert(parsed.rows, { onConflict: 'currency' });
+  if (saveError) {
+    const line = `Exchange rates: could not store ${parsed.date}: ${saveError.message}`;
+    console.error(line);
+    return line;
+  }
+
+  const { data: recomputed, error: recomputeError } = await supabase.rpc('refresh_listing_usd_prices');
+  if (recomputeError) {
+    const line = `Exchange rates: could not recompute dollar prices: ${recomputeError.message}`;
+    console.error(line);
+    return line;
+  }
+
+  const updated = typeof recomputed === 'number' ? recomputed : 0;
+  const line = `Exchange rates: ${parsed.rows.length} currencies from ${parsed.date}, ${updated} listing(s) recomputed.`;
+  console.log(line);
+  return line;
+}
+
+async function purgeGuests() {
+  const { data, error } = await supabase.rpc('purge_unclaimed_guest_events');
+  if (error) {
+    const line = `Guest log: could not purge unclaimed rows: ${error.message}`;
+    console.error(line);
+    annotation('error', 'GuestPurge', line);
+    return { ok: false, detail: line };
+  }
+
+  const removed = typeof data === 'number' ? data : 0;
+  const line = `Guest log: purged ${removed} unclaimed event(s) older than 180 days.`;
+  console.log(line);
+  return { ok: true, detail: line };
+}
+
+async function insertRuns(rows: ReturnType<typeof refreshRunRow>[]) {
+  if (rows.length === 0) return { recorded: true, missing: false, detail: null };
+  const { error } = await supabase.from('refresh_runs').insert(rows);
+  if (!error) return { recorded: true, missing: false, detail: null };
+  return {
+    recorded: false,
+    missing: isSchemaMiss(error, 404),
+    detail: error.message,
+  };
+}
+
+async function fetchRuns(dealerIds: string[]) {
+  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const rows: Array<Record<string, unknown>> = [];
+  const page = 1000;
+  for (let offset = 0; ; offset += page) {
+    const { data, error } = await supabase
+      .from('refresh_runs')
+      .select('dealer_id, finished_at, ok, skipped, added, changed, published, error')
+      .in('dealer_id', dealerIds)
+      .gte('finished_at', since)
+      .order('finished_at', { ascending: false })
+      .range(offset, offset + page - 1);
+    if (error) return { ok: false, missing: isSchemaMiss(error, 404), rows, detail: error.message };
+    const batch = Array.isArray(data) ? data : [];
+    rows.push(...batch);
+    if (batch.length < page) return { ok: true, missing: false, rows, detail: null };
+  }
+}
+
+function runsByDealer(rows: Array<Record<string, unknown>>) {
+  const map = new Map<string, Array<Record<string, unknown>>>();
+  for (const row of rows) {
+    const id = String(row.dealer_id);
+    const list = map.get(id) ?? [];
+    list.push(row);
+    map.set(id, list);
+  }
+  return map;
+}
+
+async function fetchPhotoGaps() {
+  const { data, error } = await supabase.rpc('catalogue_photo_gaps');
+  if (error) {
+    return {
+      ok: false,
+      missing: isSchemaMiss(error, 404),
+      rows: [],
+      detail: error.message,
+    };
+  }
+  return {
+    ok: true,
+    missing: false,
+    rows: Array.isArray(data) ? data : [],
+    detail: null,
+  };
+}
+
+async function reportHealth(shopResults: typeof results) {
+  const notes: string[] = [];
+  const rows = shopResults.map(refreshRunRow);
+  const saved = await insertRuns(rows);
+  let history = new Map<string, Array<Record<string, unknown>>>();
+
+  if (!saved.recorded && saved.missing) {
+    notes.push(
+      'Refresh history is not on this database yet. Apply the new migrations with npm run db:push (after a dump) so the next nights can see a quiet streak. Today’s lines above are still the run.',
+    );
+  } else if (!saved.recorded) {
+    notes.push(`Could not record refresh history (${saved.detail}).`);
+    annotation('warning', 'RefreshHistory', saved.detail ?? 'Could not record refresh history.');
+  } else if (shopResults.length > 0) {
+    const loaded = await fetchRuns(shopResults.map((shop) => shop.dealerId));
+    if (loaded.ok) history = runsByDealer(loaded.rows);
+    else {
+      notes.push(`Could not read refresh history (${loaded.detail ?? 'request failed'}).`);
+      annotation('warning', 'RefreshHistory', loaded.detail ?? 'Could not read refresh history.');
+    }
+  }
+
+  const photos = new Map<string, Record<string, unknown>>();
+  const gaps = await fetchPhotoGaps();
+  if (gaps.ok) {
+    for (const row of gaps.rows) photos.set(row.dealer_id, row);
+  } else if (gaps.missing) {
+    notes.push('Photo gap check is not on this database yet. It arrives with the same migration.');
+  } else {
+    notes.push(`Could not read photo gaps (${gaps.detail ?? 'request failed'}).`);
+    annotation('warning', 'PhotoGaps', gaps.detail ?? 'Could not read photo gaps.');
+  }
+
+  const flagsByDealer = new Map<string, ReturnType<typeof shopFlags>>();
+  const entries = shopResults.map((shop) => {
+    const recorded = saved.recorded ? (history.get(shop.dealerId) ?? []) : [refreshRunRow(shop)];
+    const flags = shopFlags(shop, recorded, gaps.ok ? (photos.get(shop.dealerId) ?? null) : null);
+    flagsByDealer.set(shop.dealerId, flags);
+    return {
+      label: shop.website ?? shop.dealerId,
+      flags,
+    };
+  });
+
+  const report = healthReport(entries, notes);
+  console.log(`\n${report.text}`);
+  stepSummary(`### Shop health\n\n\`\`\`\n${report.text}\n\`\`\`\n`);
+  for (const warning of report.warnings) annotation('warning', warning.title, warning.message);
+  return {
+    history,
+    includesCurrentRun: saved.recorded,
+    photos,
+    flagsByDealer,
+    notes,
+  };
+}
+
+function githubRunUrl() {
+  const server = Deno.env.get('GITHUB_SERVER_URL');
+  const repo = Deno.env.get('GITHUB_REPOSITORY');
+  const id = Deno.env.get('GITHUB_RUN_ID');
+  if (!server || !repo || !id) return null;
+  return `${server}/${repo}/actions/runs/${id}`;
+}
+
+async function sendReport(options: {
+  results: typeof results;
+  health: Awaited<ReturnType<typeof reportHealth>>;
+  fxStatus: string | null;
+  purgeStatus: string | null;
+  exitCode: number;
+}) {
+  const apiKey = Deno.env.get('RESEND_API_KEY');
+  const to = Deno.env.get('REFRESH_REPORT_TO');
+  if (!apiKey || !to) return;
+
+  const from = Deno.env.get('REFRESH_REPORT_FROM') || 'Graham <reports@graham.watch>';
+  const email = buildRefreshEmail({
+    results: options.results,
+    history: options.health.history,
+    includesCurrentRun: options.health.includesCurrentRun,
+    photos: options.health.photos,
+    flagsByDealer: options.health.flagsByDealer,
+    notes: options.health.notes,
+    fxStatus: options.fxStatus,
+    purgeStatus: options.purgeStatus,
+    exitCode: options.exitCode,
+    runUrl: githubRunUrl(),
+  } as Parameters<typeof buildRefreshEmail>[0]);
+
+  try {
+    await sendRefreshEmail({ apiKey, from, to, ...email });
+    console.log(`Refresh report emailed to ${to}.`);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error(`Refresh report email failed: ${detail}`);
+    annotation('warning', 'RefreshReportEmail', detail);
+  }
+}
