@@ -106,15 +106,24 @@ const listings = await read(
 );
 const listingIds = listings.map((listing) => listing.id);
 
-const photos = listingIds.length
-  ? await read(`listing_photos?listing_id=in.(${listingIds.join(',')})&select=*&order=position`)
-  : [];
+const CHUNK = 50;
+
+async function readIn(table, column, ids, extra = '') {
+  const rows = [];
+  for (let i = 0; i < ids.length; i += CHUNK) {
+    const slice = ids.slice(i, i + CHUNK);
+    const suffix = extra ? `&${extra}` : '';
+    const batch = await read(`${table}?${column}=in.(${slice.join(',')})&select=*${suffix}`);
+    rows.push(...batch);
+  }
+  return rows;
+}
+
+const photos = await readIn('listing_photos', 'listing_id', listingIds, 'order=position');
 
 // The published rows keep the workspace honest; a slice of the rest gives the
 // import screen a queue to publish from.
-const published = listingIds.length
-  ? await read(`source_items?listing_id=in.(${listingIds.join(',')})&select=*`)
-  : [];
+const published = await readIn('source_items', 'listing_id', listingIds);
 const queued = await read(
   `source_items?dealer_id=in.${inList}&listing_id=is.null&available=is.true&select=*&limit=${UNPUBLISHED_SOURCE_ITEMS}`
 );
@@ -131,7 +140,7 @@ const scrubbedDealers = dealers.map((dealer) => ({
   claimed_by: dealer.claimed_by ? SEED_OWNER : null,
 }));
 
-const scrubbedListings = listings.map((listing) => ({
+const scrubbedListings = listings.map(({ pacific_day: _pacificDay, ...listing }) => ({
   ...listing,
   imported_by: SEED_OWNER,
   import_job_id: null,
