@@ -7,7 +7,7 @@ import {
   parseConcurrency,
   refreshShopDirect,
   runDirectRefresh,
-  shouldSkipFallbackRun,
+  shopsToRefresh,
   type ApprovedDealer,
   type DirectShopDeps,
 } from './refresh-direct-core.ts';
@@ -50,22 +50,24 @@ Deno.test('parseConcurrency falls back to default and clamps to ceiling', () => 
   assertEquals(parseConcurrency('99'), MAX_CONCURRENCY);
 });
 
-Deno.test('fallback schedule skips only when enough shops succeeded recently', () => {
+Deno.test('fallback schedule re-reads only shops without a recent success', () => {
+  const dealers = [dealer(1), dealer(2), dealer(3)];
+  const ok = new Set(['dealer-1', 'dealer-3']);
   assertEquals(
-    shouldSkipFallbackRun({ eventName: 'schedule', force: false, recentOkCount: 35, totalDealers: 40 }),
-    true,
+    shopsToRefresh({ eventName: 'schedule', force: false, dealers, okDealerIds: ok }).map((d) => d.id),
+    ['dealer-2'],
   );
   assertEquals(
-    shouldSkipFallbackRun({ eventName: 'schedule', force: false, recentOkCount: 0, totalDealers: 40 }),
-    false,
+    shopsToRefresh({ eventName: 'schedule', force: true, dealers, okDealerIds: ok }).length,
+    3,
   );
   assertEquals(
-    shouldSkipFallbackRun({ eventName: 'schedule', force: true, recentOkCount: 40, totalDealers: 40 }),
-    false,
+    shopsToRefresh({ eventName: 'workflow_dispatch', force: false, dealers, okDealerIds: ok }).length,
+    3,
   );
   assertEquals(
-    shouldSkipFallbackRun({ eventName: 'workflow_dispatch', force: false, recentOkCount: 40, totalDealers: 40 }),
-    false,
+    shopsToRefresh({ eventName: 'schedule', force: false, dealers, okDealerIds: new Set() }).length,
+    3,
   );
 });
 

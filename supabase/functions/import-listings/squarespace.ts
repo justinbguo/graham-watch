@@ -6,6 +6,7 @@ import {
   createPacer,
   policyFromRobotsResponse,
   type RobotsPolicy,
+  fetchRobots,
 } from './robots.ts';
 import {
   fetchText,
@@ -870,11 +871,7 @@ async function loadPolicy(
   pause: (ms: number) => Promise<void>,
 ) {
   const url = new URL('/robots.txt', origin);
-  let response = await fetchBody(url, 'text/plain');
-  if (!response || response.status === 429 || response.status >= 500) {
-    await pause(PAUSE_MS);
-    response = await fetchBody(url, 'text/plain');
-  }
+  const response = await fetchRobots(url, fetchBody, pause);
   if (!response) {
     throw new CatalogueRefused('Could not read robots.txt, so this catalogue was not read.');
   }

@@ -6,6 +6,7 @@ import {
   CatalogueRefused,
   createPacer,
   policyFromRobotsResponse,
+  fetchRobots,
 } from './robots.ts';
 import {
   productKey,
@@ -285,7 +286,7 @@ export async function fetchSelectItems(
   if (!origin) return null;
   const fetchBody = io.fetchText ?? fetchManual;
   const pause = io.pause ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
-  const robots = await fetchBody(new URL('/robots.txt', origin), 'text/plain');
+  const robots = await fetchRobots(new URL('/robots.txt', origin), fetchBody, pause);
   if (!robots) {
     throw new CatalogueRefused('Could not read robots.txt, so this catalogue was not read.');
   }

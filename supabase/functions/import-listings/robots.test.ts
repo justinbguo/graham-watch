@@ -2,13 +2,67 @@ import { assertEquals, assertThrows } from 'jsr:@std/assert@1';
 
 import {
   CatalogueRefused,
+  ROBOTS_BACKOFF_MS,
   assertCrawlDelay,
   createPacer,
+  fetchRobots,
   parseRobots,
   policyFromRobotsResponse,
   robotsBodyIsHtml,
 } from './robots.ts';
-import { USER_AGENT } from './source.ts';
+import { USER_AGENT, type TextResponse } from './source.ts';
+
+Deno.test('fetchRobots backs off through a 429 window and returns the first answer', async () => {
+  const answers: Array<TextResponse | null> = [
+    { status: 429, body: '' },
+    { status: 429, body: '' },
+    { status: 200, body: 'User-agent: *\n' },
+  ];
+  const pauses: number[] = [];
+  const asked: string[] = [];
+  const response = await fetchRobots(
+    new URL('https://shop.example/robots.txt'),
+    async (url) => {
+      asked.push(url.pathname);
+      return answers.shift() ?? null;
+    },
+    async (ms) => {
+      pauses.push(ms);
+    },
+  );
+  assertEquals(response?.status, 200);
+  assertEquals(asked.length, 3);
+  assertEquals(pauses, ROBOTS_BACKOFF_MS.slice(0, 2));
+});
+
+Deno.test('fetchRobots gives up after the last backoff and returns the throttle', async () => {
+  const pauses: number[] = [];
+  const response = await fetchRobots(
+    new URL('https://shop.example/robots.txt'),
+    async () => ({ status: 429, body: '' }),
+    async (ms) => {
+      pauses.push(ms);
+    },
+  );
+  assertEquals(response?.status, 429);
+  assertEquals(pauses, ROBOTS_BACKOFF_MS);
+});
+
+Deno.test('fetchRobots does not retry a 404 or a 200', async () => {
+  let calls = 0;
+  const response = await fetchRobots(
+    new URL('https://shop.example/robots.txt'),
+    async () => {
+      calls += 1;
+      return { status: 404, body: '' };
+    },
+    async () => {
+      throw new Error('should not pause');
+    },
+  );
+  assertEquals(response?.status, 404);
+  assertEquals(calls, 1);
+});
 
 /**
  * The rules that matter from a current Shopify storefront robots.txt.
