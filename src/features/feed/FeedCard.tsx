@@ -10,7 +10,7 @@ import { useThemedStyles } from '@/providers/theme';
 
 import { DealerIcon } from './DealerIcon';
 import { FeedPhoto } from './FeedPhoto';
-import { cardTextWidth, photoSize } from './rows';
+import { cardTextWidth, photoFrameSize, photoSize } from './rows';
 import { SaveHeart } from './SaveHeart';
 
 const measuredAspects = new Map<string, number>();
@@ -29,6 +29,7 @@ export function FeedCard({ watch, width, surface }: { watch: FeedWatch; width: n
   const photoKey = watch.photo?.sourceUrl ?? '';
   const [aspect, setAspect] = useState(() => measuredAspects.get(photoKey) ?? feed.placeholderAspect);
   const photo = photoSize(width, aspect, feed.tallestAspect);
+  const frame = photoFrameSize(width, photo, feed.shortestAspect);
   const textWidth = cardTextWidth(width, photo.width, feed.minTextShare);
   const photoLeft = (textWidth - photo.width) / 2;
   const maker = statedText(watch.brand) ?? '';
@@ -56,7 +57,7 @@ export function FeedCard({ watch, width, surface }: { watch: FeedWatch; width: n
           accessibilityLabel={label}
           onPress={open}
           {...webLink(watch)}>
-          <View style={[styles.photo, photo]}>
+          <View style={[styles.photo, frame]}>
             {photoUri ? <FeedPhoto key={photoUri} uri={photoUri} box={photo} onAspect={measure} /> : null}
           </View>
           <View style={styles.text}>
@@ -101,6 +102,8 @@ const cardStyles = (theme: Theme) => ({
   },
   photo: {
     alignSelf: 'center' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     backgroundColor: theme.color.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: theme.color.photoOutline,
