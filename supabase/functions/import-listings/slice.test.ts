@@ -11,9 +11,11 @@ type Row = {
   id: string;
   dealer_id: string;
   external_id: string;
+  source_url?: string | null;
   content_hash: string;
   available: boolean;
   hold_reason: string | null;
+  listing_id?: string | null;
   last_seen_at: string;
   publish: boolean;
   raw: { title?: string; available?: boolean; holdReason?: string };
@@ -482,4 +484,109 @@ Deno.test('a new dealer holds its initial catalogue as baseline until the first 
   assertEquals(refresh.added, 1);
   assertEquals(db.rows.find((row) => row.external_id === 'shopify:1')?.hold_reason, 'baseline');
   assertEquals(db.rows.find((row) => row.external_id === 'shopify:4')?.hold_reason, null);
+});
+
+function seedAvailable(db: ReturnType<typeof memory>, id: number, lastSeen: string) {
+  db.rows.push({
+    id: `seed-${id}`,
+    dealer_id: DEALER,
+    external_id: `shopify:${id}`,
+    source_url: `${ORIGIN}/products/explorer-${id}`,
+    content_hash: `seed-${id}`,
+    available: true,
+    hold_reason: null,
+    listing_id: null,
+    last_seen_at: lastSeen,
+    publish: false,
+    raw: { title: `Explorer ${id}`, available: true },
+  });
+}
+
+function rowByExternal(db: ReturnType<typeof memory>, id: number) {
+  return db.rows.find((row) => row.external_id === `shopify:${id}`);
+}
+
+Deno.test('an open read leaves later pages available and a finished read retires only the watch it never saw', async () => {
+  const db = memory();
+  const readAt = new Date().toISOString();
+  const earlier = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  seedAvailable(db, 1, earlier);
+  seedAvailable(db, 2, earlier);
+  seedAvailable(db, 3, earlier);
+  const pages = [[watch(1)], [watch(2)]];
+
+  const first = await syncCatalog(db as never, DEALER, ORIGIN, 10_000, {
+    startPage: 1,
+    maxPages: 1,
+    pageSize: 1,
+    fetchText: shop(pages),
+    pause: async () => {},
+    readAt,
+  });
+  assertEquals(first.nextPage, 2);
+  assertEquals(first.complete, false);
+  assertEquals(db.availability, []);
+  assertEquals(rowByExternal(db, 1)?.available, true);
+  assertEquals(rowByExternal(db, 2)?.available, true);
+  assertEquals(rowByExternal(db, 3)?.available, true);
+
+  const second = await syncCatalog(db as never, DEALER, ORIGIN, 10_000, {
+    startPage: 2,
+    pageSize: 1,
+    fetchText: shop(pages),
+    pause: async () => {},
+    readAt,
+  });
+  assertEquals(second.complete, true);
+  assertEquals(second.nextPage, undefined);
+  assertEquals(db.availability.filter((call) => call.complete).length, 1);
+  assertEquals(rowByExternal(db, 1)?.available, true);
+  assertEquals(rowByExternal(db, 2)?.available, true);
+  assertEquals(rowByExternal(db, 3)?.available, false);
+});
+
+Deno.test('a newer read stamp marks a watch seen under the earlier stamp unavailable', async () => {
+  const db = memory();
+  const readAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const later = new Date().toISOString();
+
+  const first = await syncCatalog(db as never, DEALER, ORIGIN, 10_000, {
+    startPage: 1,
+    maxPages: 1,
+    pageSize: 1,
+    fetchText: shop([[watch(1)]]),
+    pause: async () => {},
+    readAt,
+  });
+  assertEquals(first.complete, false);
+  assertEquals(rowByExternal(db, 1)?.available, true);
+  assertEquals(rowByExternal(db, 1)?.last_seen_at, readAt);
+
+  const second = await syncCatalog(db as never, DEALER, ORIGIN, 10_000, {
+    startPage: 1,
+    maxPages: 1,
+    pageSize: 2,
+    fetchText: shop([[watch(2)]]),
+    pause: async () => {},
+    readAt: later,
+  });
+  assertEquals(second.complete, true);
+  assertEquals(rowByExternal(db, 1)?.available, false);
+  assertEquals(rowByExternal(db, 2)?.available, true);
+});
+
+Deno.test('a scheduled slice keeps a six-day-old read stamp on the watch it reads', async () => {
+  const db = memory();
+  const readAt = new Date(Date.now() - 6 * 24 * 60 * 60 * 1000).toISOString();
+  await syncCatalog(db as never, DEALER, ORIGIN, 10_000, {
+    startPage: 1,
+    maxPages: 1,
+    pageSize: 1,
+    scheduled: true,
+    fetchText: shop([[watch(1)]]),
+    pause: async () => {},
+    readAt,
+  });
+  assertEquals(db.rows[0]?.last_seen_at, readAt);
+  assertEquals(db.rows[0]?.available, true);
 });

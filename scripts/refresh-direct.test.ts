@@ -1,6 +1,8 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 
+import type { SyncResult } from '../supabase/functions/import-listings/catalog.ts';
 import { ExtractorUnavailable } from '../supabase/functions/import-listings/extract.ts';
+import type { OpenRead } from '../supabase/functions/import-listings/resume.ts';
 import {
   DEFAULT_CONCURRENCY,
   MAX_CONCURRENCY,
@@ -42,6 +44,77 @@ function baseDeps(overrides: Partial<DirectShopDeps> = {}): DirectShopDeps {
     ...overrides,
   };
 }
+
+function sliceResult(over: Partial<SyncResult> = {}): SyncResult {
+  return {
+    provider: 'eccube',
+    found: 1,
+    added: 1,
+    changed: 0,
+    adopted: 0,
+    retired: 0,
+    relisted: 0,
+    forSale: 1,
+    held: 0,
+    skipped: 0,
+    complete: false,
+    nextPage: 2,
+    ...over,
+  };
+}
+
+Deno.test('a FIREKIDS-sized read that stops inside the budget resumes on the next run', async () => {
+  const store: { cursor: OpenRead | null; recorded: SyncResult | null; published: number } = {
+    cursor: null,
+    recorded: null,
+    published: 0,
+  };
+  const seen: Array<{ startPage?: number; readAt?: string }> = [];
+  const syncCatalog = async (_dealer: ApprovedDealer, slice?: { startPage?: number; readAt?: string }) => {
+    seen.push({ startPage: slice?.startPage, readAt: slice?.readAt });
+    if (slice?.startPage == null) return sliceResult({ found: 40, added: 40, nextPage: 79 });
+    return sliceResult({ found: 12, added: 12, retired: 2, complete: true, nextPage: undefined });
+  };
+  const resumeDeps = {
+    syncCatalog,
+    loadResume: async () => store.cursor,
+    saveResume: async (_dealer: ApprovedDealer, row: OpenRead) => {
+      store.cursor = row;
+    },
+    clearResume: async () => {
+      store.cursor = null;
+    },
+    recordSync: async (_dealer: ApprovedDealer, sync: SyncResult) => {
+      store.recorded = sync;
+    },
+    queuePublish: async () => {
+      store.published += 1;
+    },
+  };
+  const first = await refreshShopDirect(dealer(1), baseDeps({ ...resumeDeps, budgetMs: -1 }));
+  assertEquals(first.ok, true);
+  assertEquals(first.complete, false);
+  assertEquals(first.resumePage, 79);
+  assertEquals(first.retired, 0);
+  assertEquals(store.published, 0);
+  assertEquals(store.recorded, null);
+  assertEquals(store.cursor?.nextPage, 79);
+  assertEquals(store.cursor?.found, 40);
+  const stamp = store.cursor?.readAt;
+  const second = await refreshShopDirect(dealer(1), baseDeps({ ...resumeDeps, budgetMs: 60_000 }));
+  assertEquals(second.complete, true);
+  assertEquals(second.resumePage, undefined);
+  assertEquals(second.found, 52);
+  assertEquals(second.retired, 2);
+  assertEquals(store.published, 1);
+  assertEquals(store.recorded?.found, 52);
+  assertEquals(store.recorded?.retired, 2);
+  assertEquals(store.recorded?.complete, true);
+  assertEquals(store.cursor, null);
+  assertEquals(seen[0]?.startPage, undefined);
+  assertEquals(seen[1]?.startPage, 79);
+  assertEquals(seen[1]?.readAt, stamp);
+});
 
 Deno.test('parseConcurrency falls back to default and clamps to ceiling', () => {
   assertEquals(parseConcurrency(undefined), DEFAULT_CONCURRENCY);

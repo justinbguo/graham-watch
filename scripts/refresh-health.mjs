@@ -25,7 +25,7 @@ export function isSchemaMiss(body, status) {
 export function refreshRunRow(shop) {
   return {
     dealer_id: shop.dealerId,
-    ok: Boolean(shop.ok) && !shop.publishError && !shop.fatal,
+    ok: Boolean(shop.ok) && !shop.publishError && !shop.fatal && shop.complete !== false,
     skipped: Boolean(shop.skipped),
     fatal: Boolean(shop.fatal),
     error: shop.error ?? shop.publishError ?? null,

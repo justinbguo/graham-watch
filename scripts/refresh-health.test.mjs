@@ -43,6 +43,13 @@ test('a refresh row keeps the listing skip count apart from the skipped-shop fla
   assert.equal(row.ok, true);
 });
 
+test('an unfinished catalogue read is not a successful run', () => {
+  const row = refreshRunRow({ ...SHOP, ok: true, complete: false, resumePage: 79 });
+  assert.equal(row.ok, false);
+  assert.equal(row.complete, false);
+  assert.equal(refreshExitCode([{ ...SHOP, ok: true, complete: false }]), 0);
+});
+
 test('a publish failure is stored as not ok, with the publish error', () => {
   const row = refreshRunRow({ ...SHOP, ok: true, publishError: 'OPENAI_API_KEY is not set.' });
   assert.equal(row.ok, false);

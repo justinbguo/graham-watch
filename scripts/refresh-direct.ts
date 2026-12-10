@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@^2';
 
 import { MAX_CATALOG_ITEMS, syncCatalog } from '../supabase/functions/import-listings/catalog.ts';
+import { catalogueReadStoreMissing, freshRead, type OpenRead } from '../supabase/functions/import-listings/resume.ts';
 import { readProfile } from '../supabase/functions/import-listings/discover.ts';
 import { DEFAULT_BATCH, publishBatch, queuePublish } from '../supabase/functions/import-listings/publish.ts';
 import { config, describeTarget, serviceKey } from './_supabase.mjs';
@@ -121,13 +122,70 @@ let waiting = 0;
 
 const DIRECT_BUDGET_MS = 10 * 60_000;
 
+async function loadCatalogueRead(client: SupabaseClient, dealerId: string): Promise<OpenRead | null> {
+  const { data, error } = await client
+    .from('catalogue_reads')
+    .select('next_page, read_at, found, added, changed, skipped')
+    .eq('dealer_id', dealerId)
+    .maybeSingle();
+  if (catalogueReadStoreMissing(error)) return null;
+  if (error) throw new Error(error.message);
+  const fresh = freshRead(
+    data
+      ? {
+          nextPage: data.next_page,
+          readAt: data.read_at,
+          found: data.found,
+          added: data.added,
+          changed: data.changed,
+          skipped: data.skipped,
+        }
+      : null,
+  );
+  if (data && !fresh) {
+    const { error: dropError } = await client.from('catalogue_reads').delete().eq('dealer_id', dealerId);
+    if (dropError && !catalogueReadStoreMissing(dropError)) throw new Error(dropError.message);
+  }
+  return fresh;
+}
+
+async function saveCatalogueRead(client: SupabaseClient, dealerId: string, row: OpenRead) {
+  const { error } = await client.from('catalogue_reads').upsert({
+    dealer_id: dealerId,
+    next_page: row.nextPage,
+    read_at: row.readAt,
+    found: row.found,
+    added: row.added,
+    changed: row.changed,
+    skipped: row.skipped,
+    updated_at: new Date().toISOString(),
+  });
+  if (catalogueReadStoreMissing(error)) return;
+  if (error) throw new Error(error.message);
+}
+
+async function clearCatalogueRead(client: SupabaseClient, dealerId: string) {
+  const { error } = await client.from('catalogue_reads').delete().eq('dealer_id', dealerId);
+  if (catalogueReadStoreMissing(error)) return;
+  if (error) throw new Error(error.message);
+}
+
 const { results, exitCode } = await runDirectRefresh(
   dealers,
   (dealer) =>
     refreshShopDirect(dealer, {
       rememberIcon: (d) => rememberIcon(supabase, d),
-      syncCatalog: (d) =>
-        syncCatalog(supabase, d.id, d.website, MAX_CATALOG_ITEMS, { scheduled: true, budgetMs: DIRECT_BUDGET_MS }),
+      budgetMs: DIRECT_BUDGET_MS,
+      loadResume: (d) => loadCatalogueRead(supabase, d.id),
+      saveResume: (d, row) => saveCatalogueRead(supabase, d.id, row),
+      clearResume: (d) => clearCatalogueRead(supabase, d.id),
+      syncCatalog: (d, slice) =>
+        syncCatalog(supabase, d.id, d.website, MAX_CATALOG_ITEMS, {
+          scheduled: true,
+          budgetMs: slice?.budgetMs ?? DIRECT_BUDGET_MS,
+          startPage: slice?.startPage,
+          readAt: slice?.readAt,
+        }),
       recordSync: async (d, sync) => {
         const { error } = await supabase.rpc('record_dealer_sync', {
           p_dealer_id: d.id,

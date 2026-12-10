@@ -373,7 +373,7 @@ test('a catalogue that names a next page is read again before anything is publis
   assert.equal(shop.published, 2);
 });
 
-test('a shop that still names a next page at the slice cap fails the job and publishes nothing', async () => {
+test('a shop that still names a next page at the slice cap leaves the read open', async () => {
   const calls = [];
   const { results, exitCode } = await runRefresh([OLD], async (body) => {
     calls.push(body.phase);
@@ -382,14 +382,67 @@ test('a shop that still names a next page at the slice cap fails the job and pub
       pending: 0,
       complete: false,
       found: 10,
+      retired: 0,
     });
   });
 
+  const shop = results[0];
+  const resumePage = 1 + MAX_SYNC_SLICES * SYNC_PAGE_BUDGET;
   assert.equal(calls.filter((phase) => phase === 'sync').length, MAX_SYNC_SLICES);
   assert.equal(calls.includes('publish'), false);
-  assert.equal(results[0].pending, 0);
-  assert.equal(results[0].ok, false);
-  assert.equal(exitCode, 1);
+  assert.equal(shop.pending, 0);
+  assert.equal(shop.ok, true);
+  assert.equal(shop.complete, false);
+  assert.equal(shop.error, null);
+  assert.equal(shop.resumePage, resumePage);
+  assert.equal(shop.retired, 0);
+  assert.equal(exitCode, 0);
+  assert.match(formatShop(shop)[1], /incomplete read/);
+  assert.equal(formatShop(shop).includes(`  catalogue read continues at page ${resumePage}`), true);
+});
+
+test('a second run continues the open page and publishes when the read finishes', async () => {
+  let cursor = null;
+  const served = [];
+  const end = 1 + MAX_SYNC_SLICES * SYNC_PAGE_BUDGET;
+  const invoke = async (body) => {
+    if (body.phase !== 'sync') {
+      return {
+        ok: true,
+        status: 200,
+        body: { bounded: true, results: [{ ok: true, published: 2, processed: 2, pending: 0 }] },
+      };
+    }
+    const page = body.page === 1 && cursor != null ? cursor : body.page;
+    served.push(page);
+    const finished = page >= end;
+    cursor = finished ? null : page + SYNC_PAGE_BUDGET;
+    return syncResponse({
+      ...(finished ? {} : { nextPage: cursor }),
+      pending: finished ? 2 : 0,
+      complete: finished,
+      found: 4,
+      retired: 0,
+    });
+  };
+
+  const first = await runRefresh([OLD], invoke);
+  assert.equal(first.exitCode, 0);
+  assert.equal(first.results[0].ok, true);
+  assert.equal(first.results[0].complete, false);
+  assert.equal(first.results[0].error, null);
+  assert.equal(first.results[0].published, 0);
+  assert.equal(first.results[0].retired, 0);
+  assert.equal(first.results[0].resumePage, end);
+
+  const second = await runRefresh([OLD], invoke);
+  assert.equal(second.exitCode, 0);
+  assert.equal(second.results[0].ok, true);
+  assert.equal(second.results[0].complete, true);
+  assert.equal(second.results[0].published, 2);
+  assert.equal(new Set(served).size, served.length);
+  assert.equal(served.filter((page) => page === 1).length, 1);
+  assert.equal(served.at(-1), end);
 });
 
 test('a shop that finishes on the eighth slice still publishes', async () => {
@@ -532,13 +585,14 @@ test('a one-shop run that finishes skips the purge', async () => {
   }
 });
 
-test('a full run that stops on a next page does not purge', async () => {
+test('a full run that leaves a catalogue read open exits clean and purges', async () => {
   const sweep = await startSweep(true);
   try {
     const run = await runSweep(sweep.port, null);
-    assert.equal(run.code, 1, `${run.stdout}\n${run.stderr}`);
-    assert.equal(sweep.hits.includes('/rest/v1/rpc/purge_unclaimed_guest_events'), false);
+    assert.equal(run.code, 0, `${run.stdout}\n${run.stderr}`);
+    assert.equal(sweep.hits.includes('/rest/v1/rpc/purge_unclaimed_guest_events'), true);
     assert.equal(sweep.hits.filter((path) => path === '/functions/v1/import-listings').length, MAX_SYNC_SLICES);
+    assert.match(run.stdout, /catalogue read continues at page 9/);
   } finally {
     await new Promise((resolve) => sweep.server.close(resolve));
   }

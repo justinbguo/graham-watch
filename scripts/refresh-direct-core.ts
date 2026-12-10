@@ -1,7 +1,14 @@
 import { ExtractorUnavailable } from '../supabase/functions/import-listings/extract.ts';
 import type { BatchResult } from '../supabase/functions/import-listings/publish.ts';
 import type { SyncResult } from '../supabase/functions/import-listings/catalog.ts';
+import type { OpenRead } from '../supabase/functions/import-listings/resume.ts';
 import { refreshExitCode } from './refresh-run.mjs';
+
+export type CatalogSlice = {
+  startPage?: number;
+  readAt?: string;
+  budgetMs?: number;
+};
 
 export type ApprovedDealer = {
   id: string;
@@ -30,20 +37,26 @@ export type DirectShopResult = {
   pending: number;
   complete: boolean;
   publishError: string | null;
+  resumePage?: number;
 };
 
 export type DirectShopDeps = {
   rememberIcon: (dealer: ApprovedDealer) => Promise<void>;
-  syncCatalog: (dealer: ApprovedDealer) => Promise<SyncResult>;
+  syncCatalog: (dealer: ApprovedDealer, slice?: CatalogSlice) => Promise<SyncResult>;
   recordSync: (dealer: ApprovedDealer, sync: SyncResult) => Promise<void>;
   recordSyncFailure: (dealer: ApprovedDealer, message: string) => Promise<void>;
   queuePublish: (dealer: ApprovedDealer) => Promise<void>;
   publishBatch: (dealer: ApprovedDealer) => Promise<BatchResult>;
+  budgetMs?: number;
+  loadResume?: (dealer: ApprovedDealer) => Promise<OpenRead | null>;
+  saveResume?: (dealer: ApprovedDealer, row: OpenRead) => Promise<void>;
+  clearResume?: (dealer: ApprovedDealer) => Promise<void>;
 };
 
 export const DEFAULT_CONCURRENCY = 3;
 export const MAX_CONCURRENCY = 12;
 export const MAX_PUBLISH_BATCHES = 200;
+const MAX_DIRECT_SLICES = 500;
 
 export function parseConcurrency(raw: string | undefined): number {
   const value = Number(raw);
@@ -88,11 +101,58 @@ export async function refreshShopDirect(
     publishError: null,
   };
 
-  let sync: SyncResult;
+  let sync: SyncResult | undefined;
+  const totals = { found: 0, held: 0, changed: 0, added: 0, retired: 0, relisted: 0, skipped: 0 };
   try {
     await deps.rememberIcon(dealer);
-    sync = await deps.syncCatalog(dealer);
-    await deps.recordSync(dealer, sync);
+    const open = (await deps.loadResume?.(dealer)) ?? null;
+    const readAt = open?.readAt ?? new Date().toISOString();
+    let startPage = open?.nextPage;
+    totals.found = open?.found ?? 0;
+    totals.added = open?.added ?? 0;
+    totals.changed = open?.changed ?? 0;
+    totals.skipped = open?.skipped ?? 0;
+    const deadline = deps.budgetMs == null ? null : Date.now() + deps.budgetMs;
+    for (let slice = 0; slice < MAX_DIRECT_SLICES; slice += 1) {
+      if (slice > 0 && deadline != null && Date.now() >= deadline) break;
+      sync = await deps.syncCatalog(dealer, {
+        startPage,
+        readAt,
+        budgetMs: deadline == null ? undefined : Math.max(0, deadline - Date.now()),
+      });
+      totals.found += sync.found;
+      totals.held += sync.held;
+      totals.changed += sync.changed;
+      totals.added += sync.added;
+      totals.retired += sync.retired;
+      totals.relisted += sync.relisted;
+      totals.skipped += sync.skipped;
+      if (sync.nextPage == null) {
+        await deps.clearResume?.(dealer);
+        await deps.recordSync(dealer, {
+          ...sync,
+          found: totals.found,
+          held: totals.held,
+          changed: totals.changed,
+          added: totals.added,
+          retired: totals.retired,
+          relisted: totals.relisted,
+          skipped: totals.skipped,
+          complete: true,
+        });
+        break;
+      }
+      startPage = sync.nextPage;
+      await deps.saveResume?.(dealer, {
+        nextPage: sync.nextPage,
+        readAt,
+        found: totals.found,
+        added: totals.added,
+        changed: totals.changed,
+        skipped: totals.skipped,
+      });
+      if (deadline == null) break;
+    }
   } catch (caught) {
     const message = caught instanceof Error ? caught.message : 'Refresh failed.';
     await deps.recordSyncFailure(dealer, message);
@@ -103,18 +163,23 @@ export async function refreshShopDirect(
     };
   }
 
+  if (!sync) return { ...base, error: 'Refresh failed.' };
+
   const shop: DirectShopResult = {
     ...base,
     ok: true,
-    found: sync.found,
-    held: sync.held,
-    changed: sync.changed,
-    added: sync.added,
-    retired: sync.retired,
-    relisted: sync.relisted,
-    listingsSkipped: sync.skipped,
-    complete: sync.complete,
+    found: totals.found,
+    held: totals.held,
+    changed: totals.changed,
+    added: totals.added,
+    retired: totals.retired,
+    relisted: totals.relisted,
+    listingsSkipped: totals.skipped,
+    complete: sync.nextPage == null,
+    resumePage: sync.nextPage ?? undefined,
   };
+
+  if (sync.nextPage != null) return shop;
 
   try {
     await deps.queuePublish(dealer);
