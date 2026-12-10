@@ -86,7 +86,7 @@ node .cursor/skills/verify-graham/control-graham.mjs verify-publish-resume
 node .cursor/skills/verify-graham/control-graham.mjs cleanup
 ```
 
-`npm run verify:feed` is `verify-feed`. It seeds the local catalogue, then opens a signed-out browser at 1440×900, 1280×720, and 390×844. The checks fail until one Pacific-day grid is on screen, with no sign-in control, and two saves are the wishlist, newest first. `--label` chooses the screenshot folder. The script uses `before`. `GRAHAM_WEB_PORT` serves this worktree on that port. There is no `npm run verify:drops`. The CLI command `verify-drops` is the notify-function proof.
+`npm run verify:feed` is `verify-feed`. It seeds the local catalogue, then opens a signed-out browser at 1440×900, 1280×720, and 390×844. The checks fail until one Pacific-day grid is on screen, with a heading per shop, a shop filter, no sign-in control, and two saves are the wishlist, newest first. `--label` chooses the screenshot folder. The script uses `before`. `GRAHAM_WEB_PORT` serves this worktree on that port. There is no `npm run verify:drops`. The CLI command `verify-drops` is the notify-function proof.
 
 Fixture people, created by `seed`:
 
@@ -109,7 +109,9 @@ Stable handles, not coordinates:
 - Buy tab: tab `Buy`
 - Wishlist tab: tab `Wishlist`, or `Wishlist, N` when saves are on this device
 - Day heading: `feed-day` (`Today`, `Yesterday`, or a weekday and date)
-- Card: `feed-card`. The maker, reference, year, and price are separate lines.
+- Shop heading: `feed-shop`. Pressing it folds that shop away and back.
+- Card: `feed-card`. The maker and the reference are their own lines. The year and the price share one line. The shop name is `feed-card-dealer`.
+- Filters: `filter-rail` at 1024 wide and up. Below that, `filter-open` opens the same panel. A shop choice is `filter-dealers-<id>`.
 - Save: button `Save`, then `Remove from wishlist`
 
 ## Evidence

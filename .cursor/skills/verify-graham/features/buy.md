@@ -29,6 +29,5 @@ Preconditions:
 
 - A volume from an older checkout can answer a dealers read while `buyer_feed` is missing. Reset with `supabase db reset --local` and run `up` again. Never pass `--linked`.
 - The feed hides a Rolex, a year after 1985, a case width under 33mm, a shop that is not approved, and a watch with fewer than three photos. A null year stays, a null case size stays, and 33mm stays.
-- Demo mode (`EXPO_PUBLIC_DEMO=1`) never hits this stack. Do not export the web build with that variable set.
 - `screenshot /` does not sign in. `--as` is ignored.
 - A fixture listing left by `verify-drops` can sit in Today ahead of these shops, because Test Bench's id sorts first. That card's host does not resolve, and the dealer-page check fails. Run `verify-feed` before that import, or reset the local database first.
