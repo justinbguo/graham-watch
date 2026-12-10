@@ -1,6 +1,6 @@
 import { caseMeasurementMm } from './caseWidth.ts';
 import { classifyCatalogueItem } from './nonwatch.ts';
-import { assertCrawlDelay, CatalogueRefused, createPacer, policyFromRobotsResponse } from './robots.ts';
+import { assertCrawlDelay, CatalogueRefused, createPacer, policyFromRobotsResponse, fetchRobots } from './robots.ts';
 import {
   fetchText,
   type AdapterRead,
@@ -301,11 +301,7 @@ async function loadPolicy(
   pause: (ms: number) => Promise<void>,
 ) {
   const url = new URL('/robots.txt', origin);
-  let response = await fetchBody(url, 'text/plain');
-  if (!response || response.status === 429 || response.status >= 500) {
-    await pause(PAUSE_MS);
-    response = await fetchBody(url, 'text/plain');
-  }
+  const response = await fetchRobots(url, fetchBody, pause);
   if (!response) {
     throw new CatalogueRefused('Could not read robots.txt, so this catalogue was not read.');
   }

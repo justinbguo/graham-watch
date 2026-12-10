@@ -5,6 +5,7 @@ import {
   createPacer,
   policyFromRobotsResponse,
   type RobotsPolicy,
+  fetchRobots,
 } from './robots.ts';
 import { htmlToText } from './scrape.ts';
 import {
@@ -521,11 +522,7 @@ async function robotsPolicy(
   pause: (ms: number) => Promise<void>
 ): Promise<RobotsPolicy> {
   const url = new URL('/robots.txt', origin);
-  let response = await fetchBody(url, 'text/plain');
-  if (transient(response)) {
-    await pause(SHOPIFY_PAUSE_MS);
-    response = await fetchBody(url, 'text/plain');
-  }
+  const response = await fetchRobots(url, fetchBody, pause, transient);
   if (!response) {
     throw new CatalogueRefused('Could not read robots.txt, so this catalogue was not read.');
   }
