@@ -1,5 +1,6 @@
 import { assertEquals, assertRejects } from 'jsr:@std/assert@1';
 
+import { adapterItems } from './catalog.ts';
 import { CatalogueRefused } from './robots.ts';
 import { catalogueComplete, fetchText, USER_AGENT, type Json, type TextResponse } from './source.ts';
 import { catalogueTitle, fetchShopifyItems, mapProduct, MAX_PAGES, SHOPIFY_PAUSE_MS } from './shopify.ts';
@@ -522,4 +523,27 @@ Deno.test('Shopify short-circuits known sold and held unavailable products', asy
   assertEquals(read?.complete, true);
   assertEquals(read?.unchangedExternalIds, ['shopify:1']);
   assertEquals(read?.items.map((item) => item.externalId), ['shopify:2', 'shopify:3']);
+});
+
+Deno.test('a scheduled slice with a six-page budget reads one products.json page', async () => {
+  const calls: string[] = [];
+  const pages = Array.from({ length: 7 }, (_, index) => [watch(index * 2 + 1), watch(index * 2 + 2)]);
+  const fetchTextStub = async (url: URL): Promise<TextResponse> => {
+    calls.push(url.pathname);
+    if (url.pathname === '/robots.txt') return { status: 200, body: 'User-agent: *\nAllow: /\n' };
+    if (url.pathname === '/meta.json') return { status: 200, body: JSON.stringify({ currency: 'USD', name: 'Bench' }) };
+    const page = Number(url.searchParams.get('page') ?? '1');
+    return { status: 200, body: JSON.stringify({ products: pages[page - 1] ?? [] }) };
+  };
+  const read = await adapterItems('https://shop.example', 100, 0, {
+    scheduled: true,
+    maxPages: 6,
+    pageSize: 2,
+    fetchText: fetchTextStub,
+    pause: async () => {},
+  });
+  assertEquals(calls.filter((path) => path === '/products.json').length, 1);
+  assertEquals(read?.nextPage, 2);
+  assertEquals(read?.complete, false);
+  assertEquals(read?.items.map((item) => item.externalId), ['shopify:1', 'shopify:2']);
 });

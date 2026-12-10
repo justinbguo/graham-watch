@@ -3,7 +3,8 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@^2';
 
 import { createClient } from 'npm:@supabase/supabase-js@^2';
 
-import { MAX_CATALOG_ITEMS, readCatalog, syncCatalog } from './catalog.ts';
+import { MAX_CATALOG_ITEMS, readCatalog, readStamp, syncCatalog } from './catalog.ts';
+import { catalogueReadStoreMissing, freshRead } from './resume.ts';
 import { fixtureImportAllowed, listingsFromWooProducts, parseFixtureListings } from './fixture.ts';
 import { holdLabel } from './nonwatch.ts';
 import { ExtractorUnavailable } from './extract.ts';
@@ -515,16 +516,57 @@ async function scheduledRefresh(req: Request, body: Record<string, unknown>) {
     }
 
     await rememberIcon(supabase, approved.id, approved.website, approved.logo_url);
-    const page = Number(body.page);
+    const { data: saved, error: savedError } = await supabase
+      .from('catalogue_reads')
+      .select('next_page, read_at, found, added, changed, skipped')
+      .eq('dealer_id', approved.id)
+      .maybeSingle();
+    const storeMissing = catalogueReadStoreMissing(savedError);
+    if (savedError && !storeMissing) throw new Error(savedError.message);
+    const fresh = freshRead(
+      saved && !savedError
+        ? {
+          nextPage: saved.next_page,
+          readAt: saved.read_at,
+          found: saved.found,
+          added: saved.added,
+          changed: saved.changed,
+          skipped: saved.skipped,
+        }
+        : null,
+    );
+    if (!storeMissing && saved && !fresh) {
+      const { error: dropError } = await supabase
+        .from('catalogue_reads')
+        .delete()
+        .eq('dealer_id', approved.id);
+      if (dropError) throw new Error(dropError.message);
+    }
+
     const budget = Number(body.pageBudget);
-    const slice = Number.isInteger(page) && page >= 1
+    const maxPages = Number.isInteger(budget) ? Math.min(40, Math.max(1, budget)) : 8;
+    const requested = Number(body.page);
+    const carry = fresh
       ? {
-        startPage: page,
-        maxPages: Number.isInteger(budget) ? Math.min(40, Math.max(1, budget)) : 8,
-        readAt: typeof body.readAt === 'string' ? body.readAt : undefined,
-        scheduled: true,
+        found: fresh.found,
+        added: fresh.added,
+        changed: fresh.changed,
+        retired: 0,
+        relisted: 0,
+        skipped: fresh.skipped,
       }
-      : { scheduled: true };
+      : readCarry(body.carry);
+    const readAt = fresh
+      ? fresh.readAt
+      : readStamp(typeof body.readAt === 'string' ? body.readAt : undefined);
+    const startPage = fresh
+      ? fresh.nextPage
+      : Number.isInteger(requested) && requested >= 1
+        ? requested
+        : null;
+    const slice = startPage == null
+      ? { readAt, scheduled: true }
+      : { startPage, maxPages, readAt, scheduled: true };
     const sync = await syncCatalog(
       supabase,
       approved.id,
@@ -532,7 +574,6 @@ async function scheduledRefresh(req: Request, body: Record<string, unknown>) {
       MAX_CATALOG_ITEMS,
       slice
     );
-    const carry = readCarry(body.carry);
     const totals = {
       found: carry.found + sync.found,
       added: carry.added + sync.added,
@@ -545,7 +586,29 @@ async function scheduledRefresh(req: Request, body: Record<string, unknown>) {
     // size as the whole shop, and publishing would start before the read ended.
     const resume = typeof sync.nextPage === 'number';
     let pending = 0;
-    if (!resume) {
+    if (resume && !storeMissing) {
+      const { error: saveError } = await supabase.from('catalogue_reads').upsert(
+        {
+          dealer_id: approved.id,
+          next_page: sync.nextPage,
+          read_at: readAt,
+          found: totals.found,
+          added: totals.added,
+          changed: totals.changed,
+          skipped: totals.skipped,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'dealer_id' },
+      );
+      if (saveError) throw new Error(saveError.message);
+    } else if (!resume) {
+      if (!storeMissing) {
+        const { error: dropError } = await supabase
+          .from('catalogue_reads')
+          .delete()
+          .eq('dealer_id', approved.id);
+        if (dropError) throw new Error(dropError.message);
+      }
       await recordSync(supabase, approved.id, { ...sync, ...totals });
       await queuePublish(supabase, approved.id);
       const counts = await supabase.rpc('pending_source_item_count', {

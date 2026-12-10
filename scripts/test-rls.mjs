@@ -2552,6 +2552,21 @@ console.log('\noperators');
     `got ${ledgerDenied.status}`
   );
 
+  const resumeDenied = await api('/rest/v1/catalogue_reads', {
+    token: buyer.token,
+    method: 'POST',
+    body: {
+      dealer_id: dealerId,
+      next_page: 2,
+      read_at: new Date().toISOString(),
+    },
+  });
+  check(
+    'an operator cannot write an open catalogue read',
+    resumeDenied.status >= 400,
+    `got ${resumeDenied.status}`
+  );
+
   const recorded = await fetch(`${URL}/rest/v1/refresh_runs`, {
     method: 'POST',
     headers: { ...admin, Prefer: 'return=representation' },
