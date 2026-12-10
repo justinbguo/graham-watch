@@ -6,7 +6,6 @@ import { useThemedStyles } from '@/providers/theme';
 
 export function DealerIcon({ uri, size }: { uri: string | null; size: number }) {
   const styles = useThemedStyles(iconStyles);
-  // Track the failed URL so a recycled row does not inherit another shop's error.
   const [broken, setBroken] = useState<string | null>(null);
 
   if (!uri || broken === uri) return null;

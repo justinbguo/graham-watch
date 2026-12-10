@@ -204,7 +204,6 @@ export const feed = {
   tallestAspect: 1,
   minTextShare: 0.6,
   saveIcon: 24,
-  /** Web hover glow on the save heart. Native has no hover, so it never shows there. */
   saveHoverGlow: 8,
   dealerIcon: 16,
 } as const;
