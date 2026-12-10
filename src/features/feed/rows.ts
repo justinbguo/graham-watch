@@ -1,13 +1,17 @@
-export type Dated = { id: string; day: string; dealerId: string; dealerName: string | null };
+export type Dated = {
+  id: string;
+  day: string;
+};
 
 export type Size = { width: number; height: number };
 
 export type FeedRow<T extends Dated> =
-  | { kind: 'day'; key: string; label: string }
-  | { kind: 'shop'; key: string; label: string; open: boolean }
+  | { kind: 'day'; key: string; label: string; isToday: boolean }
   | { kind: 'cards'; key: string; watches: T[] };
 
 const CATALOGUE_ZONE = 'America/Los_Angeles';
+const UK_ZONE = 'Europe/London';
+const REFRESH_UTC_HOUR = 6;
 const DAY_MS = 86_400_000;
 
 export function catalogueToday(now: Date): string {
@@ -28,47 +32,71 @@ export function dayLabel(day: string, today: string): string {
   const date = dayStart(day);
   const now = dayStart(today);
   const ago = Math.round((now.getTime() - date.getTime()) / DAY_MS);
-  if (ago === 0) return 'Today';
-  if (ago === 1) return 'Yesterday';
+  const yearOption = date.getUTCFullYear() === now.getUTCFullYear() ? {} : { year: 'numeric' as const };
+  if (ago === 0 || ago === 1) {
+    const shortDate = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'UTC',
+      month: 'short',
+      day: 'numeric',
+      ...yearOption,
+    }).format(date);
+    return ago === 0 ? `Today (${shortDate})` : `Yesterday (${shortDate})`;
+  }
   return new Intl.DateTimeFormat('en-US', {
     timeZone: 'UTC',
     weekday: 'long',
     month: 'short',
     day: 'numeric',
-    ...(date.getUTCFullYear() === now.getUTCFullYear() ? {} : { year: 'numeric' }),
+    ...yearOption,
   }).format(date);
+}
+
+function formatRefreshTime(date: Date, timeZone: string): string {
+  const time = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date);
+  const zoneLocale = timeZone === UK_ZONE ? 'en-GB' : 'en-US';
+  const zone = new Intl.DateTimeFormat(zoneLocale, {
+    timeZone,
+    timeZoneName: 'short',
+  })
+    .formatToParts(date)
+    .find((part) => part.type === 'timeZoneName')?.value;
+  return zone ? `${time} ${zone}` : time;
+}
+
+export function refreshScheduleLabel(now: Date): string {
+  const refreshAt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), REFRESH_UTC_HOUR));
+  return `Each night, the catalog refreshes at ${formatRefreshTime(refreshAt, CATALOGUE_ZONE)} (${formatRefreshTime(refreshAt, UK_ZONE)})`;
 }
 
 export function feedRows<T extends Dated>(
   watches: readonly T[],
   columns: number,
-  options: { days: boolean; shops: boolean; today: string; closed?: ReadonlySet<string> },
+  options: { days: boolean; today: string },
 ): FeedRow<T>[] {
   const rows: FeedRow<T>[] = [];
   let day: string | null = null;
-  let dealer: string | null = null;
   let run: T[] = [];
-  let open = true;
   const close = () => {
-    for (let i = 0; open && i < run.length; i += columns) {
+    for (let i = 0; i < run.length; i += columns) {
       const watches = run.slice(i, i + columns);
       rows.push({ kind: 'cards', key: watches.map((watch) => watch.id).join(':'), watches });
     }
     run = [];
   };
   for (const watch of watches) {
-    const newDay = options.days && watch.day !== day;
-    const newShop = options.shops && (newDay || watch.dealerId !== dealer);
-    if (newDay || newShop) close();
-    if (newDay) {
+    if (options.days && watch.day !== day) {
+      close();
       day = watch.day;
-      rows.push({ kind: 'day', key: `day:${watch.day}`, label: dayLabel(watch.day, options.today) });
-    }
-    if (newShop) {
-      dealer = watch.dealerId;
-      const key = `shop:${watch.day}:${watch.dealerId}`;
-      open = !(watch.dealerName && options.closed?.has(key));
-      if (watch.dealerName) rows.push({ kind: 'shop', key, label: watch.dealerName, open });
+      rows.push({
+        kind: 'day',
+        key: `day:${watch.day}`,
+        label: dayLabel(watch.day, options.today),
+        isToday: watch.day === options.today,
+      });
     }
     run.push(watch);
   }
