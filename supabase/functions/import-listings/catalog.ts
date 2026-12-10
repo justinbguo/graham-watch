@@ -587,7 +587,6 @@ export async function syncCatalog(
 
   const watches = items.filter((item) => !item.holdReason);
 
-  // Run adoption and availability once at the end of a multi-slice read.
   if (nextPage != null) {
     return {
       provider,
@@ -607,9 +606,6 @@ export async function syncCatalog(
   const adopted = await supabase.rpc('adopt_existing_listings', { p_dealer_id: dealerId });
   if (adopted.error) throw new Error(adopted.error.message);
 
-  // Which rows this read actually saw, by the stamp the upsert just wrote.
-  // PostgREST returns 1000 rows unless the caller pages. Danny's catalogue is
-  // about 4,300, and the first page is not the shop.
   const linkedSeen = await everyRow<{ id: string }>((from, to) =>
     supabase
       .from('source_items')

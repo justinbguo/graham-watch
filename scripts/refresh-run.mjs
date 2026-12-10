@@ -20,7 +20,6 @@
  */
 export const MAX_PUBLISH_CALLS = 400;
 
-/** Shopify pages per catalogue request. Six pages is 1,500 products. */
 export const SYNC_PAGE_BUDGET = 6;
 
 export const MAX_SYNC_SLICES = 25;
