@@ -85,6 +85,27 @@ export type Database = {
         }
         Relationships: []
       }
+      catalogue_refresh_nights: {
+        Row: {
+          finished_at: string | null
+          holder: string
+          pacific_night: string
+          started_at: string
+        }
+        Insert: {
+          finished_at?: string | null
+          holder: string
+          pacific_night: string
+          started_at: string
+        }
+        Update: {
+          finished_at?: string | null
+          holder?: string
+          pacific_night?: string
+          started_at?: string
+        }
+        Relationships: []
+      }
       checkout_defaults: {
         Row: {
           payment_label: string | null
@@ -1873,6 +1894,19 @@ export type Database = {
           website: string
         }[]
       }
+      catalogue_refresh_dispatch_preview: { Args: never; Returns: Json }
+      catalogue_refresh_dispatch_request: {
+        Args: never
+        Returns: {
+          body: Json
+          url: string
+        }[]
+      }
+      catalogue_refresh_due: { Args: { p_now?: string }; Returns: boolean }
+      claim_catalogue_refresh: {
+        Args: { p_force: boolean; p_holder: string; p_now?: string }
+        Returns: Json
+      }
       claim_code_digest: {
         Args: { p_code: string; p_salt: string }
         Returns: string
@@ -2054,6 +2088,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      dispatch_catalogue_refresh: { Args: never; Returns: number }
       drop_candidate_listings: {
         Args: { p_now: string }
         Returns: {
@@ -2127,6 +2162,10 @@ export type Database = {
         Returns: {
           id: string
         }[]
+      }
+      finish_catalogue_refresh: {
+        Args: { p_night: string }
+        Returns: undefined
       }
       followed_new_listing_ids: {
         Args: never

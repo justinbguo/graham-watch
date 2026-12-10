@@ -47,6 +47,7 @@ jobs:
           scripts/refresh-run.test.mjs
           scripts/refresh-email.test.mjs
           scripts/refresh-health.test.mjs
+          scripts/refresh-night.test.mjs
           scripts/deploy-functions.test.mjs
           scripts/listing-parse.test.mjs
           scripts/photo-url.test.mjs
@@ -182,6 +183,9 @@ jobs:
 
       - name: refresh chunk
         run: npm run test:refresh-chunk
+
+      - name: refresh night
+        run: npm run test:refresh-night
 
       - name: generated types match the schema
         run: |

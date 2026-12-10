@@ -243,8 +243,10 @@ Only extraction costs money, at roughly one `gpt-4o-mini` call per changed watch
 first import lands around ten cents and a nightly re-read where five watches
 changed is a rounding error.
 
-Nightly automation (`npm run refresh`, GitHub Actions at 06:00 UTC) syncs every
-approved shop and auto-publishes new and changed watches. A dealer or operator
+Nightly automation (`npm run refresh`, pg_cron at 10:00 PM America/Los_Angeles,
+with the GitHub schedule `0 6 * * *` as the fallback that exits when that
+Pacific night is already claimed) syncs every approved shop and auto-publishes
+new and changed watches. A dealer or operator
 can still press Refresh by hand; that path keeps the picker so a person can
 choose what to import. The schedule does not, because freshness without a human
 in the loop is the point.

@@ -471,6 +471,14 @@ function startSweep(open) {
       json(sweepSync(open));
       return;
     }
+    if (url.pathname === '/rest/v1/rpc/claim_catalogue_refresh') {
+      json({ run: true, pacific_night: '2026-12-10', reason: 'claimed' });
+      return;
+    }
+    if (url.pathname === '/rest/v1/rpc/finish_catalogue_refresh') {
+      json(null);
+      return;
+    }
     if (url.pathname === '/rest/v1/rpc/purge_unclaimed_guest_events') {
       json(0);
       return;

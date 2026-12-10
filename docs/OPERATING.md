@@ -460,8 +460,11 @@ npm run refresh -- <dealer-id>  # one shop
 
 Needs `GRAHAM_CRON_SECRET` in `scripts/.env.operator.local` (and the same value
 on the hosted `import-listings` function) plus the ordinary service-role trio.
-GitHub Actions runs the same command nightly at 06:00 UTC
-(`.github/workflows/refresh.yml`); set the four secrets on the repo.
+pg_cron dispatches the same command at 10:00 PM America/Los_Angeles
+(`.github/workflows/refresh.yml`). The GitHub schedule `0 6 * * *` is the
+fallback and exits when that Pacific night is already claimed. Set the four
+secrets on the repo. pg_cron reads the Vault secret
+`github_actions_dispatch_token` and does not dispatch until that secret is set.
 
 A paused shop is not in that list. Pause is a permission (`paused`), same as
 revoked not being `approved`, so the nightly query never calls the function

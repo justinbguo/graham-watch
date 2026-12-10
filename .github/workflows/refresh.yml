@@ -8,15 +8,23 @@ name: Catalogue refresh
 
 on:
   schedule:
-    # 06:00 UTC daily. Vintage shops change slowly; once a day is enough and
-    # keeps the OpenAI bill to changed prose only.
     - cron: '0 6 * * *'
   workflow_dispatch:
+    inputs:
+      force:
+        description: Claim this Pacific night even when a run already holds it
+        type: boolean
+        default: false
+
+concurrency:
+  group: catalogue-refresh
+  cancel-in-progress: false
 
 jobs:
   refresh:
     name: refresh approved shops
     runs-on: ubuntu-latest
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
 
@@ -46,4 +54,5 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           REFRESH_REPORT_TO: ${{ secrets.REFRESH_REPORT_TO }}
           REFRESH_REPORT_FROM: ${{ secrets.REFRESH_REPORT_FROM }}
+          REFRESH_FORCE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.force == 'true' && 'true' || 'false' }}
         run: npm run refresh
