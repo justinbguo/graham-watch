@@ -38,7 +38,7 @@ export const CONTRACT = {
     'dealer-icon': 'The shop logo. Absent when dealers.logo_url is null. The feed fixture shops have no logo.',
     'filter-rail': 'Side filters at 1024 wide and up. Below that, filter-open opens the same panel as a sheet.',
     'filter-dealers-<id>': 'Shop choice. Pressing it narrows Buy to that shop.',
-    'feed-card-photo': 'img whose layout box matches the photo. object-fit is contain. A frame around a photo wider than 4:3 is taller than the image.',
+    'feed-card-photo': 'img at the card width, height following the file. No object-fit and no resized URL.',
     'feed-card-maker': 'Maker.',
     'feed-card-reference': 'Reference, or the model when reference is null.',
     'feed-card-year': 'Year. Omit the node when year is null.',
@@ -1044,10 +1044,17 @@ function checkPhotoUrls(views) {
     if (bad) examples.push(`${url} (${bad})`);
     if (examples.length >= 8) break;
   }
-  const localWidth = urls.some(
-    (url) => url.includes(`${PHOTO_ORIGIN}/photos/`) && /[?&]width=/.test(url) && !forbiddenParam(url),
+  const raw = urls.some(
+    (url) => url.includes(`${PHOTO_ORIGIN}/photos/`) && !/[?&](?:width|height|quality|resize)=/i.test(url),
   );
-  if (!localWidth) examples.push('no local feed photo was requested with a width parameter');
+  if (!raw) examples.push('no raw local feed photo was requested');
+  const resized = urls.find(
+    (url) =>
+      url.includes(`${PHOTO_ORIGIN}/photos/`) &&
+      /[?&](?:width|height|quality|resize)=/i.test(url) &&
+      !url.includes('/photos/portrait.png?width=640'),
+  );
+  if (resized) examples.push(`${resized} (the app asked for a resized file)`);
   return { n: 4, name: 'photo-request-params', status: examples.length ? 'FAIL' : 'PASS', examples };
 }
 

@@ -6,7 +6,7 @@ Buy is the catalogue. Every watch on the deck sits under one heading per Pacific
 
 - `feed`: the Buy tab, route `/`. `buyer_feed` returns 48 rows a page for the current filter spec. The client does not sort.
 - `day-heading`: `Today (Mon D)`, `Yesterday (Mon D)`, or a weekday and date. A previous Pacific year includes the year. Today includes `feed-refresh-schedule`.
-- `card`: maker, reference or model, year, price, and `feed-card-dealer`. `dealer-icon` when `dealer_logo_url` is set. The photo uses `contain` at card width and keeps its shape, up to twice as tall as that width. A photo wider than 4:3 sits in a frame at least 4:3 tall, so the image is not cropped. The text is as wide as the photo, never narrower than 60% of the slot.
+- `card`: maker, reference or model, year, price, and `feed-card-dealer`. `dealer-icon` when `dealer_logo_url` is set. The photo is the stored file, drawn at the card's width, with height following the file. There is no crop and no resized URL. The text is the width of the card.
 - `filters`: `filter-rail` on the left at 1024 wide and up. Below that, `filter-open` opens the same panel as a sheet. Shop and brand counts come from `listing_facets_v2`.
 - `dealer-open`: the card is a link to `listings.source_url`. Web uses a new tab. The press also logs `dealer_click`.
 - `columns`: four cards across when the list beside the rail is 1024 wide, three at 768, two below.
