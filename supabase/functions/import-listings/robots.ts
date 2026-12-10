@@ -1,9 +1,5 @@
 import { type TextResponse, USER_AGENT } from './source.ts';
 
-/**
- * Pauses between robots.txt retries. GitHub runner IPs were throttled (429)
- * on 21 shops for about a minute at once. One 1s retry was not enough.
- */
 export const ROBOTS_BACKOFF_MS = [5_000, 15_000, 45_000];
 
 export async function fetchRobots(

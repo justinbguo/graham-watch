@@ -50,10 +50,6 @@ export function parseConcurrency(raw: string | undefined): number {
   return Math.min(MAX_CONCURRENCY, value);
 }
 
-/**
- * The 11:37 PM fallback re-reads only shops with no successful run in the
- * last 12 hours. A manual or 10 PM run reads every shop.
- */
 export function shopsToRefresh<T extends { id: string }>(options: {
   eventName: string | undefined;
   force: boolean;
