@@ -117,7 +117,25 @@ export function productKey(raw: string): string {
 export type Json = any;
 
 /** A fetched body, or null when the socket failed before a status arrived. */
-export type TextResponse = { status: number; body: string };
+export type TextResponse = { status: number; body: string; retryAfterMs?: number | null };
+
+const MAX_RETRY_AFTER_MS = 120_000;
+
+export function parseRetryAfterMs(raw: string | null, now = Date.now()): number | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^\d+$/.test(trimmed)) {
+    const seconds = Number(trimmed);
+    if (!Number.isFinite(seconds) || seconds <= 0) return null;
+    return Math.min(seconds * 1000, MAX_RETRY_AFTER_MS);
+  }
+  const at = Date.parse(trimmed);
+  if (!Number.isFinite(at)) return null;
+  const delta = at - now;
+  if (delta <= 0) return null;
+  return Math.min(delta, MAX_RETRY_AFTER_MS);
+}
 
 /**
  * Whether a read may retire watches it did not see.
@@ -140,7 +158,11 @@ export async function fetchText(url: URL, accept: string): Promise<TextResponse 
       headers: headersForHost(url, null, { 'User-Agent': USER_AGENT, Accept: accept }),
       signal: AbortSignal.timeout(TIMEOUT.source),
     });
-    return { status: response.status, body: await response.text() };
+    return {
+      status: response.status,
+      body: await response.text(),
+      retryAfterMs: parseRetryAfterMs(response.headers.get('retry-after')),
+    };
   } catch {
     return null;
   }

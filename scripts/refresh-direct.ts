@@ -98,6 +98,7 @@ async function dealersDueNow(all: ApprovedDealer[]) {
 const fxStatus = dealerId ? null : await refreshFxRates();
 
 async function rememberIcon(client: SupabaseClient, dealer: ApprovedDealer) {
+  if (dealer.logo_url) return;
   try {
     const profile = await readProfile(dealer.website, undefined, dealer.logo_url);
     const patch: Record<string, string> = {};
@@ -118,12 +119,15 @@ let retired = 0;
 let failed = 0;
 let waiting = 0;
 
+const DIRECT_BUDGET_MS = 10 * 60_000;
+
 const { results, exitCode } = await runDirectRefresh(
   dealers,
   (dealer) =>
     refreshShopDirect(dealer, {
       rememberIcon: (d) => rememberIcon(supabase, d),
-      syncCatalog: (d) => syncCatalog(supabase, d.id, d.website, MAX_CATALOG_ITEMS, { scheduled: true }),
+      syncCatalog: (d) =>
+        syncCatalog(supabase, d.id, d.website, MAX_CATALOG_ITEMS, { scheduled: true, budgetMs: DIRECT_BUDGET_MS }),
       recordSync: async (d, sync) => {
         const { error } = await supabase.rpc('record_dealer_sync', {
           p_dealer_id: d.id,

@@ -523,3 +523,33 @@ Deno.test('Shopify short-circuits known sold and held unavailable products', asy
   assertEquals(read?.unchangedExternalIds, ['shopify:1']);
   assertEquals(read?.items.map((item) => item.externalId), ['shopify:2', 'shopify:3']);
 });
+
+Deno.test('Shopify backs off on 429 during products.json and completes the read', async () => {
+  let feedCalls = 0;
+  const pauses: number[] = [];
+  const cooldowns: number[] = [];
+  const gate = {
+    run: <T>(task: () => Promise<T>) => task(),
+    cooldown: (ms: number) => cooldowns.push(ms),
+  };
+  const fetchTextStub = async (url: URL): Promise<TextResponse> => {
+    if (url.pathname === '/robots.txt') return { status: 200, body: 'User-agent: *\nAllow: /\n' };
+    if (url.pathname === '/meta.json') return { status: 200, body: JSON.stringify({ currency: 'USD', name: 'Bench' }) };
+    if (url.pathname === '/cart.js') return { status: 200, body: JSON.stringify({ currency: 'USD' }) };
+    feedCalls += 1;
+    if (feedCalls <= 2) return { status: 429, body: '', retryAfterMs: feedCalls === 1 ? 8_000 : null };
+    return { status: 200, body: JSON.stringify({ products: [watch(1)] }) };
+  };
+  const read = await fetchShopifyItems('https://shop.example', 100, 0, {
+    fetchText: fetchTextStub,
+    pause: async (ms) => {
+      pauses.push(ms);
+    },
+    gate,
+  });
+  assertEquals(read?.complete, true);
+  assertEquals(read?.items.length, 1);
+  assertEquals(feedCalls, 3);
+  assertEquals(cooldowns, [8_000, 15_000]);
+  assertEquals(pauses.slice(-2), [8_000, 15_000]);
+});

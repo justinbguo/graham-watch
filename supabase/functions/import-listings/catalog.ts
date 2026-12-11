@@ -222,6 +222,7 @@ const ADAPTERS: Record<
       startPage: slice?.startPage,
       maxPages: slice?.maxPages,
       pageSize: slice?.pageSize,
+      budgetMs: slice?.budgetMs,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
       known: slice?.known,
@@ -258,6 +259,7 @@ export type CatalogSlice = {
   startPage?: number;
   maxPages?: number;
   pageSize?: number;
+  budgetMs?: number;
   scheduled?: boolean;
   known?: KnownCatalog;
   fetchText?: ShopifyIO['fetchText'];
