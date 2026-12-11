@@ -31,13 +31,14 @@ const VIEW_SWITCH = /^(?:New arrivals|Existing stock)$/;
 export const CONTRACT = {
   testIds: {
     'feed-list': 'Scroll container for the one Pacific-day grid.',
-    'feed-day': 'Heading. Text is Today, Yesterday, or Weekday, Mon D. Add , YYYY when that Pacific year is not the current one. Example: Tuesday, Nov 10.',
-    'feed-shop': 'Button heading inside a day. The shop name. Every card under it belongs to that shop. Pressing it folds that shop away and back; aria-expanded says which.',
+    'feed-day': 'Heading. Today (Mon D), Yesterday (Mon D), or Weekday, Mon D. Add , YYYY when that Pacific year is not the current one.',
+    'feed-refresh-schedule': 'On the Today heading. Each night, the catalog refreshes at a Pacific time and a UK time.',
     'feed-card': 'Link. data-listing-id is the listing id. href is listings.source_url. target is _blank.',
-    'feed-card-dealer': 'The shop name, right of the text.',
+    'feed-card-dealer': 'The shop name, right of the maker. dealer-icon sits to its left when the shop has a logo.',
+    'dealer-icon': 'The shop logo. Absent when dealers.logo_url is null. The feed fixture shops have no logo.',
     'filter-rail': 'Side filters at 1024 wide and up. Below that, filter-open opens the same panel as a sheet.',
     'filter-dealers-<id>': 'Shop choice. Pressing it narrows Buy to that shop.',
-    'feed-card-photo': 'img whose layout box matches the photo. object-fit is contain.',
+    'feed-card-photo': 'img at the card width, height following the file. No object-fit and no resized URL.',
     'feed-card-maker': 'Maker.',
     'feed-card-reference': 'Reference, or the model when reference is null.',
     'feed-card-year': 'Year. Omit the node when year is null.',
@@ -97,22 +98,28 @@ function shiftDate(date, delta) {
   return { year: utc.getUTCFullYear(), month: utc.getUTCMonth() + 1, day: utc.getUTCDate() };
 }
 
+function monthDay(day) {
+  const instant = new Date(Date.UTC(day.year, day.month - 1, day.day));
+  const month = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short' }).format(instant);
+  return `${month} ${day.day}`;
+}
+
 function headingFor(iso, now = new Date()) {
   const day = pacificDate(iso);
   const today = pacificDate(now.toISOString());
-  if (dateKey(day) === dateKey(today)) return 'Today';
-  if (dateKey(day) === dateKey(shiftDate(today, -1))) return 'Yesterday';
-  const instant = new Date(Date.UTC(day.year, day.month - 1, day.day, 20));
-  const weekday = new Intl.DateTimeFormat('en-US', { timeZone: ZONE, weekday: 'long' }).format(instant);
-  const month = new Intl.DateTimeFormat('en-US', { timeZone: ZONE, month: 'short' }).format(instant);
-  const label = `${weekday}, ${month} ${day.day}`;
+  const date = monthDay(day);
+  if (dateKey(day) === dateKey(today)) return `Today (${date})`;
+  if (dateKey(day) === dateKey(shiftDate(today, -1))) return `Yesterday (${date})`;
+  const instant = new Date(Date.UTC(day.year, day.month - 1, day.day));
+  const weekday = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long' }).format(instant);
+  const label = `${weekday}, ${date}`;
   return day.year === today.year ? label : `${label}, ${day.year}`;
 }
 
 function parseHeading(text, now = new Date()) {
   const today = pacificDate(now.toISOString());
-  if (text === 'Today') return today;
-  if (text === 'Yesterday') return shiftDate(today, -1);
+  if (text.startsWith('Today (')) return today;
+  if (text.startsWith('Yesterday (')) return shiftDate(today, -1);
   const match = /^[A-Z][a-z]+, ([A-Z][a-z]{2}) (\d{1,2})(?:, (\d{4}))?$/.exec(text);
   if (!match) return null;
   const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(match[1]) + 1;
@@ -531,20 +538,10 @@ function readGrid() {
   const dialog = document.querySelector('[role="dialog"], [role="alertdialog"]');
   const heading = document.querySelector('[data-testid="feed-day"]');
   const headingRect = heading ? heading.getBoundingClientRect() : null;
-  let firstShop = null;
-  let counting = false;
-  for (const node of document.querySelectorAll('[data-testid="feed-day"], [data-testid="feed-shop"], [data-testid="feed-card"]')) {
-    const id = node.getAttribute('data-testid');
-    if (id === 'feed-card') {
-      if (counting) firstShop += 1;
-    } else if (counting) break;
-    else if (id === 'feed-shop') {
-      counting = true;
-      firstShop = 0;
-    }
-  }
+  const schedule = document.querySelector('[data-testid="feed-refresh-schedule"]');
   return {
-    firstShop,
+    shopHeadings: document.querySelectorAll('[data-testid="feed-shop"]').length,
+    schedule: schedule ? schedule.textContent.trim() : '',
     cards: [...document.querySelectorAll('[data-testid="feed-card"]')].map((node) => {
       const rect = node.getBoundingClientRect();
       return { top: rect.top, left: rect.left, width: rect.width, height: rect.height };
@@ -719,15 +716,6 @@ async function readClick(page) {
 async function readFilter(page, origin) {
   await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
   await page.getByTestId('feed-card').first().waitFor({ state: 'visible', timeout: 8000 });
-  const heading = page.getByTestId('feed-shop').first();
-  const firstCard = () => page.getByTestId('feed-card').first().getAttribute('data-listing-id');
-  const before = await firstCard();
-  await heading.click();
-  await page.waitForTimeout(400);
-  const folded = { expanded: await heading.getAttribute('aria-expanded'), moved: before !== (await firstCard()) };
-  await heading.click();
-  await page.waitForTimeout(400);
-  folded.restored = before === (await firstCard());
   const sheet = page.getByTestId('filter-open');
   const sheeted = (await sheet.count()) > 0;
   if (sheeted) await sheet.click();
@@ -745,7 +733,7 @@ async function readFilter(page, origin) {
   ).catch(() => undefined);
   const names = await page.$$eval('[data-testid="feed-card-dealer"]', (nodes) => [...new Set(nodes.map((node) => node.textContent.trim()))]);
   const cards = await page.getByTestId('feed-card').count();
-  return { dealerId, names, cards, sheeted, folded };
+  return { dealerId, names, cards, sheeted };
 }
 
 async function readProbe(page, origin) {
@@ -821,6 +809,8 @@ async function readWishlist(page, origin) {
     expected,
     ids: slice.filter((item) => item.kind === 'card').map((item) => item.id),
     headings: [...new Set(slice.filter((item) => item.kind === 'day').map((item) => item.text))],
+    shops: slice.filter((item) => item.kind === 'shop').map((item) => item.text),
+    dealers: slice.filter((item) => item.kind === 'card').map((item) => item.dealer),
   };
 }
 
@@ -958,11 +948,14 @@ function checkGrid(views) {
     const cover = blocker(view.grid);
     if (cover) examples.push(`${view.name}: ${cover}`);
     if (view.error) examples.push(`${view.name}: ${view.error}`);
+    if (view.grid.shopHeadings) examples.push(`${view.name}: a shop heading is on the grid`);
     if (!view.grid.heading) examples.push(`${view.name}: no feed-day heading`);
+    else if (!view.grid.heading.text.startsWith('Today (')) examples.push(`${view.name}: first heading is ${JSON.stringify(view.grid.heading.text)}`);
     else if (row.top != null && view.grid.heading.top >= row.top) examples.push(`${view.name}: the day heading is not above the first row`);
-    if (view.grid.firstShop === null) examples.push(`${view.name}: no feed-shop heading`);
-    const expected = view.grid.firstShop ? Math.min(view.columns, view.grid.firstShop) : view.columns;
-    if (row.count !== expected) examples.push(`${view.name}: first row has ${row.count} cards, expected ${expected}`);
+    else if (!view.grid.schedule.includes('Each night, the catalog refreshes at')) {
+      examples.push(`${view.name}: Today has no refresh line`);
+    }
+    if (row.count !== view.columns) examples.push(`${view.name}: first row has ${row.count} cards, expected ${view.columns}`);
   }
   return { n: 1, name: 'first-paint-grid', status: examples.length ? 'FAIL' : 'PASS', examples };
 }
@@ -1051,10 +1044,17 @@ function checkPhotoUrls(views) {
     if (bad) examples.push(`${url} (${bad})`);
     if (examples.length >= 8) break;
   }
-  const localWidth = urls.some(
-    (url) => url.includes(`${PHOTO_ORIGIN}/photos/`) && /[?&]width=/.test(url) && !forbiddenParam(url),
+  const raw = urls.some(
+    (url) => url.includes(`${PHOTO_ORIGIN}/photos/`) && !/[?&](?:width|height|quality|resize)=/i.test(url),
   );
-  if (!localWidth) examples.push('no local feed photo was requested with a width parameter');
+  if (!raw) examples.push('no raw local feed photo was requested');
+  const resized = urls.find(
+    (url) =>
+      url.includes(`${PHOTO_ORIGIN}/photos/`) &&
+      /[?&](?:width|height|quality|resize)=/i.test(url) &&
+      !url.includes('/photos/portrait.png?width=640'),
+  );
+  if (resized) examples.push(`${resized} (the app asked for a resized file)`);
   return { n: 4, name: 'photo-request-params', status: examples.length ? 'FAIL' : 'PASS', examples };
 }
 
@@ -1125,7 +1125,7 @@ function checkShopOrder(views, db, names) {
       const name = names.get(db.get(card.id)?.dealer_id);
       if (!name) continue;
       if (card.dealer !== name) examples.push(`${view.name}: ${card.id} shows shop ${JSON.stringify(card.dealer)}, stored ${JSON.stringify(name)}`);
-      if (card.shopHeading !== name) examples.push(`${view.name}: ${card.id} is under shop heading ${JSON.stringify(card.shopHeading)}, its shop is ${name}`);
+      if (card.shopHeading) examples.push(`${view.name}: ${card.id} is under a shop heading`);
     }
   }
   return { n: 7, name: 'shop-order', status: examples.length ? 'FAIL' : 'PASS', examples: examples.slice(0, 12) };
@@ -1144,10 +1144,6 @@ function checkFilter(views, names) {
     if (want && (picked.names.length !== 1 || picked.names[0] !== want)) {
       examples.push(`${view.name}: picking ${want} shows ${JSON.stringify(picked.names)}`);
     }
-    if (picked.folded.expanded !== 'false' || !picked.folded.moved) {
-      examples.push(`${view.name}: pressing a shop heading did not fold its watches away`);
-    }
-    if (!picked.folded.restored) examples.push(`${view.name}: pressing the heading again did not bring them back`);
     const narrow = view.width < 1024;
     if (narrow !== picked.sheeted) examples.push(`${view.name}: ${narrow ? 'no filter button' : 'a filter button instead of the side rail'}`);
   }
@@ -1165,7 +1161,12 @@ function checkWishlist(views) {
     if (saved.error) examples.push(`${view.name}: ${saved.error}`);
     if (saved.error === 'Wishlist tab did not become selected') continue;
     if (saved.headings?.length) examples.push(`${view.name}: wishlist has day headings ${saved.headings.join(', ')}`);
+    if (saved.shops?.length) examples.push(`${view.name}: wishlist has shop headings ${saved.shops.join(', ')}`);
     const ids = saved.ids ?? [];
+    const dealers = saved.dealers ?? [];
+    if (ids.length === 2 && dealers.slice(0, 2).some((name) => !name)) {
+      examples.push(`${view.name}: a saved card has no shop name`);
+    }
     const expected = saved.expected ?? [];
     if (ids.length !== 2 || expected.length !== 2) {
       examples.push(`${view.name}: wishlist has ${ids.length} cards, expected 2`);
