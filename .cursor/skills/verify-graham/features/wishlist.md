@@ -1,6 +1,6 @@
 # Wishlist
 
-Wishlist is the same card grid as Buy, without day headings, newest save first. The card shows the shop name on the right, and the shop logo beside it when the shop has one. Filters stay on Buy. Saved ids live on this device under `graham.saved`. They are not a row in the database. The tab badge is the number of watches still on the catalogue. A sold or hidden watch drops out because the anon read no longer returns it. The heart on a card saves or removes that watch and does not open the dealer.
+Wishlist is the same card grid as Buy, without day headings, newest save first. The card shows the shop name on the right, and the shop logo beside it when the shop has one. Pulling the list reloads the saved watches. Filters stay on Buy. Saved ids live on this device under `graham.saved`. They are not a row in the database. The tab badge is the number of watches still on the catalogue. A sold or hidden watch drops out because the anon read no longer returns it. The heart on a card saves or removes that watch and does not open the dealer.
 
 ## Sub-features
 
