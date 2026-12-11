@@ -48,8 +48,11 @@ export async function fetchRobots(
   onThrottle?: (waitMs: number) => void,
 ): Promise<TextResponse | null> {
   let response = await fetchBody(url, 'text/plain');
+  // Runner IPs sometimes get an HTML challenge at robots.txt that clears on retry.
+  const challenged = (r: TextResponse | null) =>
+    r != null && r.status >= 200 && r.status < 300 && robotsBodyIsHtml(r.body);
   for (const wait of ROBOTS_BACKOFF_MS) {
-    if (!shouldRetry(response)) break;
+    if (!shouldRetry(response) && !challenged(response)) break;
     const delay = Math.min(Math.max(wait, response?.retryAfterMs ?? 0), MAX_ROBOTS_WAIT_MS);
     if (response?.status === 429) onThrottle?.(delay);
     await pause(delay);
