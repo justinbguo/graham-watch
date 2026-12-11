@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { Button, Centered, Message, Spinner } from '@/components/ui';
 import { useSavedWatches } from '@/data/saved';
 
@@ -5,6 +7,12 @@ import { FeedGrid } from './FeedGrid';
 
 export function Wishlist() {
   const saved = useSavedWatches();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefresh = () => {
+    setRefreshing(true);
+    void saved.refetch().finally(() => setRefreshing(false));
+  };
 
   if (saved.isPending) return <Spinner />;
   if (saved.watches.length === 0) {
@@ -22,5 +30,13 @@ export function Wishlist() {
     );
   }
 
-  return <FeedGrid watches={saved.watches} days={false} surface="wishlist" />;
+  return (
+    <FeedGrid
+      watches={saved.watches}
+      days={false}
+      surface="wishlist"
+      refreshing={refreshing}
+      onRefresh={handleRefresh}
+    />
+  );
 }

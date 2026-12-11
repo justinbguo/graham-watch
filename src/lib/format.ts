@@ -5,11 +5,16 @@ type BuyerPriced = {
 };
 
 function formatMoney(cents: number, currency: string): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 0,
-  }).format(cents / 100);
+  try {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: 0,
+    }).format(cents / 100);
+  } catch {
+    const amount = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(cents / 100);
+    return `${currency} ${amount}`;
+  }
 }
 
 function currencyCode(currency: string | null): string {

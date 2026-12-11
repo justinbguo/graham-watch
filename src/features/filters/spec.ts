@@ -46,6 +46,18 @@ export function toggled(filters: Filters, group: FilterGroup, value: string): Fi
   return { ...filters, [group]: next };
 }
 
+export function mergeChosenFacets<T extends { value: string; label: string; count: number }>(
+  facets: readonly T[],
+  chosen: readonly string[],
+  labels: ReadonlyMap<string, string>,
+): { value: string; label: string; count: number }[] {
+  const present = new Set(facets.map((facet) => facet.value));
+  const missing = chosen
+    .filter((value) => !present.has(value))
+    .map((value) => ({ value, label: labels.get(value) ?? value, count: 0 }));
+  return missing.length ? [...facets, ...missing] : [...facets];
+}
+
 export function toFeedSpec(filters: Filters): FeedSpec | null {
   const spec: FeedSpec = {};
   if (filters.brands.length) spec.brands = [...filters.brands].sort();

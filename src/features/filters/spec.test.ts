@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { activeCount, NO_FILTERS, toFeedSpec, toggled } from './spec.ts';
+import { activeCount, mergeChosenFacets, NO_FILTERS, toFeedSpec, toggled } from './spec.ts';
 
 test('no choices is no spec, so the feed sends nothing', () => {
   assert.equal(toFeedSpec(NO_FILTERS), null);
@@ -36,4 +36,20 @@ test('shops and presets travel as ids', () => {
   filters = toggled(filters, 'sizes', 'small');
   filters = toggled(filters, 'eras', 'modern');
   assert.deepEqual(toFeedSpec(filters), { dealers: ['shop-1'], sizes: ['small'], eras: ['modern'] });
+});
+
+test('chosen facets with zero matches stay visible using remembered labels', () => {
+  const labels = new Map([
+    ['shop-1', 'Analog Shift'],
+    ['shop-2', 'Wind Vintage'],
+  ]);
+  const merged = mergeChosenFacets(
+    [{ value: 'shop-1', label: 'Analog Shift', count: 3 }],
+    ['shop-1', 'shop-2'],
+    labels,
+  );
+  assert.deepEqual(merged, [
+    { value: 'shop-1', label: 'Analog Shift', count: 3 },
+    { value: 'shop-2', label: 'Wind Vintage', count: 0 },
+  ]);
 });

@@ -1,5 +1,5 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { radius, space, type, type Theme } from '@/lib/design';
@@ -8,6 +8,7 @@ import { useTheme, useThemedStyles } from '@/providers/theme';
 import {
   activeCount,
   ERA_PRESETS,
+  mergeChosenFacets,
   NO_FILTERS,
   PRICE_PRESETS,
   SIZE_PRESETS,
@@ -124,6 +125,12 @@ export function FilterPanel({
   onChange: (next: Filters) => void;
 }) {
   const styles = useThemedStyles(panelStyles);
+  const dealerLabels = useRef(new Map<string, string>());
+  const brandLabels = useRef(new Map<string, string>());
+  for (const facet of facets.dealers) dealerLabels.current.set(facet.value, facet.label);
+  for (const facet of facets.brands) brandLabels.current.set(facet.value, facet.label);
+  const dealers = mergeChosenFacets(facets.dealers, filters.dealers, dealerLabels.current);
+  const brands = mergeChosenFacets(facets.brands, filters.brands, brandLabels.current);
   const toggle = (group: FilterGroup) => (value: string) => onChange(toggled(filters, group, value));
   return (
     <View testID="filter-panel">
@@ -145,22 +152,22 @@ export function FilterPanel({
       <Group title="Case size">
         <Chips presets={SIZE_PRESETS} chosen={filters.sizes} onToggle={toggle('sizes')} />
       </Group>
-      {facets.dealers.length > 0 ? (
+      {dealers.length > 0 ? (
         <Group title="Shop">
           <Choices
             group="dealers"
-            facets={facets.dealers}
+            facets={dealers}
             chosen={filters.dealers}
             limit={SHOWN}
             onToggle={toggle('dealers')}
           />
         </Group>
       ) : null}
-      {facets.brands.length > 0 ? (
+      {brands.length > 0 ? (
         <Group title="Brand">
           <Choices
             group="brands"
-            facets={facets.brands}
+            facets={brands}
             chosen={filters.brands}
             limit={SHOWN}
             onToggle={toggle('brands')}

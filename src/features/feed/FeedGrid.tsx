@@ -8,26 +8,31 @@ import { useThemedStyles } from '@/providers/theme';
 
 import { FeedCard } from './FeedCard';
 import { catalogueToday, feedColumns, feedRows, refreshScheduleLabel, type FeedRow } from './rows';
+import { useCatalogueClock } from './useCatalogueClock';
 
 export function FeedGrid({
   watches,
   days,
   surface,
   onEndReached,
+  refreshing,
+  onRefresh,
   footer,
 }: {
   watches: readonly FeedWatch[];
   days: boolean;
   surface: GuestSurface;
   onEndReached?: () => void;
+  refreshing?: boolean;
+  onRefresh?: () => void;
   footer?: ReactElement | null;
 }) {
   const styles = useThemedStyles(gridStyles);
   const [listWidth, setListWidth] = useState(0);
   const contentWidth = Math.min(listWidth, layout.feed) - inset.screen * 2;
   const columns = feedColumns(listWidth, feed);
-  const cardWidth = Math.floor((contentWidth - feed.columnGap * (columns - 1)) / columns);
-  const now = useMemo(() => new Date(), []);
+  const cardWidth = Math.max(0, Math.floor((contentWidth - feed.columnGap * (columns - 1)) / columns));
+  const now = useCatalogueClock();
   const refreshSchedule = useMemo(() => refreshScheduleLabel(now), [now]);
   const rows = useMemo(
     () => (listWidth ? feedRows(watches, columns, { days, today: catalogueToday(now) }) : []),
@@ -41,7 +46,7 @@ export function FeedGrid({
           <Text testID="feed-day" accessibilityRole="header" style={styles.day}>
             {item.label}
           </Text>
-          {item.isToday ? (
+          {item.isFirst ? (
             <Text testID="feed-refresh-schedule" style={styles.refreshSchedule}>
               {refreshSchedule}
             </Text>
@@ -67,6 +72,8 @@ export function FeedGrid({
       onLayout={(event) => setListWidth(event.nativeEvent.layout.width)}
       onEndReached={onEndReached}
       onEndReachedThreshold={2}
+      refreshing={refreshing}
+      onRefresh={onRefresh}
       ListFooterComponent={footer}
       initialNumToRender={8}
       windowSize={7}

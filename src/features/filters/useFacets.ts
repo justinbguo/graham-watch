@@ -20,12 +20,11 @@ async function fetchFacets(spec: FeedSpec | null): Promise<Facets> {
   return { brands: pick('brand'), dealers: pick('dealer') };
 }
 
-export function useFacets(spec: FeedSpec | null): Facets {
+export function useFacets(spec: FeedSpec | null): { facets: Facets; refetch: () => Promise<unknown> } {
   const query = useQuery({
     queryKey: ['feed-facets', spec],
     queryFn: () => fetchFacets(spec),
     placeholderData: keepPreviousData,
-    staleTime: 60_000,
   });
-  return query.data ?? NONE;
+  return { facets: query.data ?? NONE, refetch: query.refetch };
 }

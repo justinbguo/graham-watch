@@ -5,8 +5,10 @@ import {
   cardTextWidth,
   catalogueToday,
   dayLabel,
+  dedupeWatches,
   feedColumns,
   feedRows,
+  msUntilNextCatalogueDay,
   photoFrameSize,
   photoSize,
   refreshScheduleLabel,
@@ -42,6 +44,23 @@ test('refresh schedule shows 10:00 PM Pacific and the matching UK time', () => {
     refreshScheduleLabel(new Date('2026-07-01T18:00:00Z')),
     'Each night, the catalog refreshes at 10:00 PM PDT (6:00 AM BST)',
   );
+  assert.equal(
+    refreshScheduleLabel(new Date('2026-03-15T18:00:00Z')),
+    'Each night, the catalog refreshes at 10:00 PM PDT (5:00 AM GMT)',
+  );
+});
+
+test('msUntilNextCatalogueDay hits Pacific midnight across standard and DST days', () => {
+  assert.equal(msUntilNextCatalogueDay(new Date('2026-12-10T07:59:30Z')), 30_000);
+  assert.equal(msUntilNextCatalogueDay(new Date('2026-03-08T08:00:00Z')), 23 * 3_600_000);
+  assert.equal(msUntilNextCatalogueDay(new Date('2026-11-01T07:00:00Z')), 25 * 3_600_000);
+});
+
+test('dedupeWatches keeps the first occurrence in order', () => {
+  assert.deepEqual(
+    dedupeWatches([{ id: 'a' }, { id: 'b' }, { id: 'a' }, { id: 'c' }, { id: 'b' }]),
+    [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
+  );
 });
 
 test('watches split into day headings and rows of the column count', () => {
@@ -52,10 +71,22 @@ test('watches split into day headings and rows of the column count', () => {
     ['Today (Dec 9)', 'ab', 'c', 'Yesterday (Dec 8)', 'd', 'Sunday, Dec 6', 'e'],
   );
   assert.deepEqual(
-    rows.filter((row) => row.kind === 'day').map((row) => row.isToday),
+    rows.filter((row) => row.kind === 'day').map((row) => row.isFirst),
     [true, false, false],
   );
   assert.equal(new Set(rows.map((row) => row.key)).size, rows.length);
+});
+
+test('the first day heading is marked first even when today has no watches yet', () => {
+  const watches = [on('2026-12-08', 'a'), on('2026-12-07', 'b')];
+  const rows = feedRows(watches, 2, { days: true, today });
+  assert.deepEqual(
+    rows.filter((row) => row.kind === 'day').map((row) => ({ label: row.label, isFirst: row.isFirst })),
+    [
+      { label: 'Yesterday (Dec 8)', isFirst: true },
+      { label: 'Monday, Dec 7', isFirst: false },
+    ],
+  );
 });
 
 test('without days the rows run straight through', () => {

@@ -18,3 +18,7 @@ test('a yen listing uses the same hundredths as every other currency', () => {
   assert.equal(formatBuyerPrice({ price_cents: 12_800_000, currency: 'JPY', price_usd_cents: null }), '¥128,000');
   assert.equal(formatBuyerPrice({ price_cents: 1_599_500, currency: 'USD', price_usd_cents: 1_599_500 }), '$15,995');
 });
+
+test('an unrecognized currency code falls back without throwing', () => {
+  assert.equal(formatBuyerPrice({ price_cents: 450_000, currency: 'US$', price_usd_cents: null }), 'US$ 4,500');
+});

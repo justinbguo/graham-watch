@@ -6,7 +6,7 @@ export type Dated = {
 export type Size = { width: number; height: number };
 
 export type FeedRow<T extends Dated> =
-  | { kind: 'day'; key: string; label: string; isToday: boolean }
+  | { kind: 'day'; key: string; label: string; isFirst: boolean }
   | { kind: 'cards'; key: string; watches: T[] };
 
 const CATALOGUE_ZONE = 'America/Los_Angeles';
@@ -83,16 +83,37 @@ function zoneOffsetMs(instant: Date, timeZone: string): number {
   return wall - instant.getTime();
 }
 
-function pacificRefreshInstant(now: Date): Date {
-  const [year, month, date] = catalogueToday(now).split('-').map(Number);
-  const wall = Date.UTC(year, month - 1, date, 22, 0, 0);
+function pacificWallInstant(year: number, month: number, date: number, hour: number): Date {
+  const wall = Date.UTC(year, month - 1, date, hour, 0, 0);
   const first = wall - zoneOffsetMs(new Date(wall), CATALOGUE_ZONE);
   return new Date(wall - zoneOffsetMs(new Date(first), CATALOGUE_ZONE));
+}
+
+function pacificRefreshInstant(now: Date): Date {
+  const [year, month, date] = catalogueToday(now).split('-').map(Number);
+  return pacificWallInstant(year, month, date, 22);
+}
+
+export function msUntilNextCatalogueDay(now: Date): number {
+  const [year, month, date] = catalogueToday(now).split('-').map(Number);
+  const nextMidnight = pacificWallInstant(year, month, date + 1, 0);
+  return Math.max(1000, nextMidnight.getTime() - now.getTime());
 }
 
 export function refreshScheduleLabel(now: Date): string {
   const refreshAt = pacificRefreshInstant(now);
   return `Each night, the catalog refreshes at ${formatRefreshTime(refreshAt, CATALOGUE_ZONE)} (${formatRefreshTime(refreshAt, UK_ZONE)})`;
+}
+
+export function dedupeWatches<T extends { id: string }>(watches: readonly T[]): T[] {
+  const seen = new Set<string>();
+  const unique: T[] = [];
+  for (const watch of watches) {
+    if (seen.has(watch.id)) continue;
+    seen.add(watch.id);
+    unique.push(watch);
+  }
+  return unique;
 }
 
 export function feedRows<T extends Dated>(
@@ -102,6 +123,7 @@ export function feedRows<T extends Dated>(
 ): FeedRow<T>[] {
   const rows: FeedRow<T>[] = [];
   let day: string | null = null;
+  let firstDay = true;
   let run: T[] = [];
   const close = () => {
     for (let i = 0; i < run.length; i += columns) {
@@ -118,8 +140,9 @@ export function feedRows<T extends Dated>(
         kind: 'day',
         key: `day:${watch.day}`,
         label: dayLabel(watch.day, options.today),
-        isToday: watch.day === options.today,
+        isFirst: firstDay,
       });
+      firstDay = false;
     }
     run.push(watch);
   }
