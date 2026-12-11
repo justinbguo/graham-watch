@@ -5,12 +5,13 @@ import {
   ROBOTS_BACKOFF_MS,
   assertCrawlDelay,
   createPacer,
+  createSharedGate,
   fetchRobots,
   parseRobots,
   policyFromRobotsResponse,
   robotsBodyIsHtml,
 } from './robots.ts';
-import { USER_AGENT, type TextResponse } from './source.ts';
+import { USER_AGENT, parseRetryAfterMs, type TextResponse } from './source.ts';
 
 Deno.test('fetchRobots backs off through a 429 window and returns the first answer', async () => {
   const answers: Array<TextResponse | null> = [
@@ -62,6 +63,65 @@ Deno.test('fetchRobots does not retry a 404 or a 200', async () => {
   );
   assertEquals(response?.status, 404);
   assertEquals(calls, 1);
+});
+
+Deno.test('fetchRobots honors retryAfterMs and notifies onThrottle on 429', async () => {
+  const answers: Array<TextResponse | null> = [
+    { status: 429, body: '', retryAfterMs: 12_000 },
+    { status: 200, body: 'User-agent: *\n' },
+  ];
+  const pauses: number[] = [];
+  const throttles: number[] = [];
+  const response = await fetchRobots(
+    new URL('https://shop.example/robots.txt'),
+    async () => answers.shift() ?? null,
+    async (ms) => {
+      pauses.push(ms);
+    },
+    undefined,
+    (ms) => throttles.push(ms),
+  );
+  assertEquals(response?.status, 200);
+  assertEquals(pauses, [12_000]);
+  assertEquals(throttles, [12_000]);
+});
+
+Deno.test('parseRetryAfterMs handles seconds, HTTP dates, caps, and invalid headers', () => {
+  const now = Date.parse('2026-12-11T18:00:00Z');
+  assertEquals(parseRetryAfterMs('30', now), 30_000);
+  assertEquals(parseRetryAfterMs('999', now), 120_000);
+  assertEquals(parseRetryAfterMs('Fri, 11 Dec 2026 18:00:45 GMT', now), 45_000);
+  assertEquals(parseRetryAfterMs('0', now), null);
+  assertEquals(parseRetryAfterMs('bogus', now), null);
+  assertEquals(parseRetryAfterMs(null, now), null);
+});
+
+Deno.test('createSharedGate serializes concurrent callers and applies shared cooldowns', async () => {
+  let clock = 1_000;
+  const pauses: number[] = [];
+  const order: string[] = [];
+  const gate = createSharedGate({
+    floorMs: 1_500,
+    now: () => clock,
+    pause: async (ms) => {
+      pauses.push(ms);
+      clock += ms;
+    },
+  });
+
+  const first = gate.run(async () => {
+    order.push(`a@${clock}`);
+    gate.cooldown(10_000);
+    return 'a';
+  });
+  const second = gate.run(async () => {
+    order.push(`b@${clock}`);
+    return 'b';
+  });
+
+  assertEquals(await Promise.all([first, second]), ['a', 'b']);
+  assertEquals(order, ['a@1000', 'b@11000']);
+  assertEquals(pauses, [10_000]);
 });
 
 /**

@@ -1,6 +1,43 @@
 import { type TextResponse, USER_AGENT } from './source.ts';
 
 export const ROBOTS_BACKOFF_MS = [5_000, 15_000, 45_000];
+const MAX_ROBOTS_WAIT_MS = 90_000;
+
+export type SharedGate = {
+  run<T>(task: () => Promise<T>): Promise<T>;
+  cooldown(ms: number): void;
+};
+
+export function createSharedGate(options: {
+  floorMs: number;
+  pause?: (ms: number) => Promise<void>;
+  now?: () => number;
+}): SharedGate {
+  const pause = options.pause ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const now = options.now ?? Date.now;
+  let chain: Promise<void> = Promise.resolve();
+  let readyAt = 0;
+
+  return {
+    cooldown(ms: number) {
+      if (!Number.isFinite(ms) || ms <= 0) return;
+      readyAt = Math.max(readyAt, now() + ms);
+    },
+    run<T>(task: () => Promise<T>): Promise<T> {
+      const next = chain.then(async () => {
+        const wait = readyAt - now();
+        if (wait > 0) await pause(wait);
+        readyAt = Math.max(readyAt, now() + options.floorMs);
+        return await task();
+      });
+      chain = next.then(
+        () => undefined,
+        () => undefined,
+      );
+      return next;
+    },
+  };
+}
 
 export async function fetchRobots(
   url: URL,
@@ -8,11 +45,14 @@ export async function fetchRobots(
   pause: (ms: number) => Promise<void>,
   shouldRetry: (response: TextResponse | null) => boolean = (response) =>
     !response || response.status === 429 || response.status >= 500,
+  onThrottle?: (waitMs: number) => void,
 ): Promise<TextResponse | null> {
   let response = await fetchBody(url, 'text/plain');
   for (const wait of ROBOTS_BACKOFF_MS) {
     if (!shouldRetry(response)) break;
-    await pause(wait);
+    const delay = Math.min(Math.max(wait, response?.retryAfterMs ?? 0), MAX_ROBOTS_WAIT_MS);
+    if (response?.status === 429) onThrottle?.(delay);
+    await pause(delay);
     response = await fetchBody(url, 'text/plain');
   }
   return response;

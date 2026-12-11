@@ -1,10 +1,14 @@
 import { catalogueTypeLeaf, classifyCatalogueItem } from './nonwatch.ts';
 import {
+  CATALOGUE_RUN_BUDGET_MS,
   CatalogueRefused,
+  ROBOTS_BACKOFF_MS,
   assertCrawlDelay,
   createPacer,
+  createSharedGate,
   policyFromRobotsResponse,
   type RobotsPolicy,
+  type SharedGate,
   fetchRobots,
 } from './robots.ts';
 import { htmlToText } from './scrape.ts';
@@ -36,6 +40,9 @@ export const MAX_PAGES = 40;
  * robots.txt can only raise it. One second is what the readiness read used.
  */
 export const SHOPIFY_PAUSE_MS = 1_000;
+export const SHOPIFY_GLOBAL_PAUSE_MS = 1_500;
+
+const SHARED_SHOPIFY_GATE = createSharedGate({ floorMs: SHOPIFY_GLOBAL_PAUSE_MS });
 
 /**
  * Watch dealers on Shopify also sell straps, books, tools and service plans,
@@ -305,6 +312,7 @@ export type ShopifyIO = {
   /** Test hook. Production uses the edge-function budget in `robots.ts`. */
   budgetMs?: number;
   known?: KnownCatalog;
+  gate?: SharedGate;
 };
 
 type ShopMeta = { currency: string | null; name: string | null; country: string | null };
@@ -332,10 +340,16 @@ export async function fetchShopifyItems(
   const startPage = Math.min(MAX_PAGES, Math.max(1, Math.floor(io.startPage ?? 1)));
   const budget = Math.min(MAX_PAGES, Math.max(1, Math.floor(io.maxPages ?? MAX_PAGES)));
   const lastPage = Math.min(MAX_PAGES, startPage + budget - 1);
-  const fetchBody = io.fetchText ?? fetchText;
+  const rawFetch = io.fetchText ?? fetchText;
+  const gate = io.gate ?? (!io.fetchText && !io.pause ? SHARED_SHOPIFY_GATE : null);
+  const fetchBody = gate
+    ? (url: URL, accept: string) => gate.run(() => rawFetch(url, accept))
+    : rawFetch;
   const pause = io.pause ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const startedAt = Date.now();
+  const runBudget = io.budgetMs ?? CATALOGUE_RUN_BUDGET_MS;
 
-  const policy = await robotsPolicy(base.origin, fetchBody, pause);
+  const policy = await robotsPolicy(base.origin, fetchBody, pause, (waitMs) => gate?.cooldown(waitMs));
   assertCrawlDelay(policy.crawlDelayMs);
   const take = createPacer({
     crawlDelayMs: policy.crawlDelayMs,
@@ -343,6 +357,32 @@ export async function fetchShopifyItems(
     budgetMs: io.budgetMs,
     pause,
   });
+
+  const fetchWithThrottleRetry = async (url: URL, accept: string): Promise<TextResponse | null> => {
+    let response = await fetchBody(url, accept);
+    if (!transient(response)) return response;
+    if (response?.status === 429) {
+      for (const wait of ROBOTS_BACKOFF_MS) {
+        const delay = Math.min(Math.max(wait, response.retryAfterMs ?? 0), 90_000);
+        if (Date.now() - startedAt + delay > runBudget) {
+          stoppedForBudget = true;
+          return null;
+        }
+        gate?.cooldown(delay);
+        await pause(delay);
+        response = await fetchBody(url, accept);
+        if (!transient(response)) return response;
+        if (response?.status !== 429) return null;
+      }
+      return null;
+    }
+    if (!(await take())) {
+      stoppedForBudget = true;
+      return null;
+    }
+    const second = await fetchBody(url, accept);
+    return transient(second) ? null : second;
+  };
 
   let stoppedForBudget = false;
   const load = async (url: URL, accept: string): Promise<TextResponse | null> => {
@@ -354,14 +394,7 @@ export async function fetchShopifyItems(
       return null;
     }
     stoppedForBudget = false;
-    const first = await fetchBody(url, accept);
-    if (!transient(first)) return first;
-    if (!(await take())) {
-      stoppedForBudget = true;
-      return null;
-    }
-    const second = await fetchBody(url, accept);
-    return transient(second) ? null : second;
+    return await fetchWithThrottleRetry(url, accept);
   };
 
   const probe = pageUrl(endpoint, startPage, pageSize, null);
@@ -378,14 +411,7 @@ export async function fetchShopifyItems(
   if (!(await take())) {
     throw new CatalogueRefused(budgetRefusal(policy.crawlDelayMs));
   }
-  const first = await fetchBody(firstUrl, 'application/json');
-  let firstRetry = first;
-  if (transient(first)) {
-    firstRetry = (await take()) ? await fetchBody(firstUrl, 'application/json') : null;
-    if (transient(firstRetry)) firstRetry = null;
-  }
-  // A 404 is "not Shopify". A feed that never answers is not permission to
-  // scrape the homepage instead and call that the whole catalogue.
+  const firstRetry = await fetchWithThrottleRetry(firstUrl, 'application/json');
   if (!firstRetry) {
     throw new CatalogueRefused('The product feed did not answer, so this catalogue was not read.');
   }
@@ -519,14 +545,14 @@ function parseJson(response: TextResponse | null): Json | null {
 async function robotsPolicy(
   origin: string,
   fetchBody: (url: URL, accept: string) => Promise<TextResponse | null>,
-  pause: (ms: number) => Promise<void>
+  pause: (ms: number) => Promise<void>,
+  onThrottle?: (waitMs: number) => void,
 ): Promise<RobotsPolicy> {
   const url = new URL('/robots.txt', origin);
-  const response = await fetchRobots(url, fetchBody, pause, transient);
+  const response = await fetchRobots(url, fetchBody, pause, transient, onThrottle);
   if (!response) {
     throw new CatalogueRefused('Could not read robots.txt, so this catalogue was not read.');
   }
-  // A missing file allows the site. HTML is a challenge, not permission.
   return policyFromRobotsResponse(response.status, response.body);
 }
 

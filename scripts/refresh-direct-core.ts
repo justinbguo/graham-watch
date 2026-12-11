@@ -40,7 +40,7 @@ export type DirectShopDeps = {
   publishBatch: (dealer: ApprovedDealer) => Promise<BatchResult>;
 };
 
-export const DEFAULT_CONCURRENCY = 6;
+export const DEFAULT_CONCURRENCY = 3;
 export const MAX_CONCURRENCY = 12;
 export const MAX_PUBLISH_BATCHES = 200;
 
