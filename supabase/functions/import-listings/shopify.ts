@@ -40,7 +40,7 @@ export const MAX_PAGES = 40;
  * robots.txt can only raise it. One second is what the readiness read used.
  */
 export const SHOPIFY_PAUSE_MS = 1_000;
-export const SHOPIFY_GLOBAL_PAUSE_MS = 1_500;
+export const SHOPIFY_GLOBAL_PAUSE_MS = 3_000;
 
 const SHARED_SHOPIFY_GATE = createSharedGate({ floorMs: SHOPIFY_GLOBAL_PAUSE_MS });
 
