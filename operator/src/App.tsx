@@ -1,28 +1,19 @@
 import type { Session } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
 
-import { Accounts } from './Accounts';
 import { Activity } from './Activity';
 import { AddShops } from './AddShops';
-import { Applications } from './Applications';
 import { Dealers } from './Dealers';
 import { Guests } from './Guests';
-import { Inbox, type InboxFocus } from './Inbox';
+import { Refreshes } from './Refreshes';
 import { SignIn } from './SignIn';
-import { Users } from './Users';
 import { supabase, target } from './supabase';
 
-// Dealers first, because that is the screen an operator opens the console to
-// use: importing watches and publishing a shop both happen there. Users is the
-// activity dashboard. Applications is a queue that is empty most days.
 const SCREENS = {
   dealers: 'Dealers',
-  inbox: 'Inbox',
-  users: 'Users',
-  accounts: 'Accounts',
+  refreshes: 'Refreshes',
   guests: 'Guests',
   activity: 'Activity',
-  applications: 'Applications',
   add: 'Add shops',
 } as const;
 
@@ -31,13 +22,8 @@ type Screen = keyof typeof SCREENS;
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
-  // Keyed by user id, not a bare boolean. Signing out and back in as a
-  // different account would otherwise show the last answer for one render, and
-  // that render is the whole operator UI.
   const [access, setAccess] = useState<{ userId: string; ok: boolean } | null>(null);
   const [screen, setScreen] = useState<Screen>('dealers');
-  const [inboxFocus, setInboxFocus] = useState<InboxFocus | null>(null);
-  const [accountFocus, setAccountFocus] = useState<string | null>(null);
 
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => {
@@ -48,8 +34,6 @@ export function App() {
     return () => data.subscription.unsubscribe();
   }, []);
 
-  // Asked once per session. Without it a non-operator would see empty lists and
-  // buttons that fail, which reads as a broken app rather than a refusal.
   useEffect(() => {
     if (!session) return;
     const userId = session.user.id;
@@ -118,33 +102,15 @@ export function App() {
       </header>
 
       <main className="body">
-        {screen === 'applications' ? (
-          <Applications />
-        ) : screen === 'users' ? (
-          <Users />
-        ) : screen === 'accounts' ? (
-          <Accounts focusId={accountFocus} />
+        {screen === 'refreshes' ? (
+          <Refreshes />
         ) : screen === 'guests' ? (
-          <Guests
-            onOpenAccount={(userId) => {
-              setAccountFocus(userId);
-              setScreen('accounts');
-            }}
-          />
+          <Guests />
         ) : screen === 'activity' ? (
           <Activity />
         ) : screen === 'dealers' ? (
-          <Dealers
-            onOpenInbox={(dealer) => {
-              setInboxFocus({ dealerId: dealer.id, dealerName: dealer.name });
-              setScreen('inbox');
-            }}
-          />
-        ) : screen === 'inbox' ? (
-          <Inbox focus={inboxFocus} onClearFocus={() => setInboxFocus(null)} />
+          <Dealers onOpenRefreshes={() => setScreen('refreshes')} />
         ) : (
-          // Lands on Dealers after a run, because the next two steps — importing
-          // watches and publishing the shop — both live there.
           <AddShops onAdded={() => setScreen('dealers')} />
         )}
       </main>

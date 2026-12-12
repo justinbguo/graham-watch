@@ -41,7 +41,7 @@ type Profile = { description: string | null; instagram: string | null };
 /** The shop whose catalogue is open, and what the read that opened it found. */
 type Picking = { dealer: Row; note: string | null; skipSync?: boolean };
 
-export function Dealers({ onOpenInbox }: { onOpenInbox?: (dealer: Row) => void }) {
+export function Dealers({ onOpenRefreshes }: { onOpenRefreshes?: () => void }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
   const [error, setError] = useState<string | null>(null);
@@ -394,7 +394,7 @@ export function Dealers({ onOpenInbox }: { onOpenInbox?: (dealer: Row) => void }
       </header>
 
       {error ? <p className="error">{error}</p> : null}
-      {schedule ? <RefreshBanner schedule={schedule} /> : null}
+      {schedule ? <RefreshBanner schedule={schedule} onOpenRefreshes={onOpenRefreshes} /> : null}
       {progress ? <p className="muted small import-headline">{progress}</p> : null}
       {importLog.length > 0 && !picking ? (
         <ImportActivityLog
@@ -549,7 +549,7 @@ export function Dealers({ onOpenInbox }: { onOpenInbox?: (dealer: Row) => void }
                     </td>
 
                     <td className="status">
-                      <ShopStatus dealer={dealer} onOpenInbox={onOpenInbox} />
+                      <ShopStatus dealer={dealer} />
                     </td>
 
                     <td className="actions">
@@ -718,7 +718,7 @@ function ShopPermission({
   );
 }
 
-function ShopStatus({ dealer, onOpenInbox }: { dealer: Row; onOpenInbox?: (dealer: Row) => void }) {
+function ShopStatus({ dealer }: { dealer: Row }) {
   const flags = dealer.neglect_flags ?? [];
   return (
     <div className="status-stack">
@@ -728,33 +728,31 @@ function ShopStatus({ dealer, onOpenInbox }: { dealer: Row; onOpenInbox?: (deale
           {flag === 'quiet' ? 'quiet' : flag === 'unanswered' ? 'unanswered' : flag}
         </span>
       ))}
-      {dealer.unanswered_count > 0 ? (
-        <button
-          type="button"
-          className="ghost compact inbox-link"
-          title="Read threads and inquiries for this shop"
-          onClick={() => onOpenInbox?.(dealer)}>
-          {dealer.unanswered_count} waiting
-        </button>
-      ) : onOpenInbox ? (
-        <button
-          type="button"
-          className="ghost compact inbox-link"
-          title="Read threads for this shop"
-          onClick={() => onOpenInbox(dealer)}>
-          Inbox
-        </button>
-      ) : null}
     </div>
   );
 }
 
-function RefreshBanner({ schedule }: { schedule: RefreshSchedule }) {
+function RefreshBanner({
+  schedule,
+  onOpenRefreshes,
+}: {
+  schedule: RefreshSchedule;
+  onOpenRefreshes?: () => void;
+}) {
   const alert = refreshAlert(schedule);
   return (
     <div className={`refresh-banner ${alert.level}`} role="status">
-      <strong>{alert.title}</strong>
-      <span className="muted small">{alert.detail}</span>
+      <div className="refresh-banner-row">
+        <div>
+          <strong>{alert.title}</strong>
+          <div className="muted small">{alert.detail}</div>
+        </div>
+        {onOpenRefreshes ? (
+          <button type="button" className="ghost compact" onClick={onOpenRefreshes}>
+            Inspect runs
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }

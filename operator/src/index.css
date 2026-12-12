@@ -2107,3 +2107,63 @@ h3.small {
   line-height: 20px;
   font-weight: 500;
 }
+
+.refresh-banner-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--md);
+}
+
+.block-tight {
+  margin-bottom: var(--md);
+}
+
+tr.clickable {
+  cursor: pointer;
+}
+
+tr.row-selected td {
+  background: var(--fill);
+}
+
+.session-item {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: var(--sm) var(--md);
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  white-space: normal;
+  font-weight: 400;
+}
+
+.session-item:hover {
+  background: var(--fill);
+}
+
+.session-item.on {
+  background: var(--fill-hover);
+  box-shadow: inset 3px 0 0 var(--brass);
+}
+
+.session-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sm);
+}
+
+.hold-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--xs);
+  margin-top: var(--xs);
+}
+

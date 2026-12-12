@@ -2375,6 +2375,28 @@ console.log('\noperators');
     `got ${scheduleBefore.status}`
   );
 
+  const runsBefore = await api('/rest/v1/rpc/operator_refresh_runs', {
+    token: buyer.token,
+    method: 'POST',
+    body: { p_days: 14 },
+  });
+  check(
+    'a buyer cannot read refresh runs',
+    runsBefore.status >= 400,
+    `got ${runsBefore.status}`
+  );
+
+  const shopRefreshBefore = await api('/rest/v1/rpc/operator_shop_refresh_detail', {
+    token: buyer.token,
+    method: 'POST',
+    body: { p_dealer_id: dealerId },
+  });
+  check(
+    'a buyer cannot read shop refresh detail',
+    shopRefreshBefore.status >= 400,
+    `got ${shopRefreshBefore.status}`
+  );
+
   const logBefore = await api('/rest/v1/rpc/operator_activity', {
     token: buyer.token,
     method: 'POST',
@@ -2428,6 +2450,31 @@ console.log('\noperators');
     'an operator can read the refresh schedule',
     schedule.status < 300 && Array.isArray(schedule.body),
     `${schedule.status} ${JSON.stringify(schedule.body)?.slice(0, 200)}`
+  );
+
+  const refreshRuns = await api('/rest/v1/rpc/operator_refresh_runs', {
+    token: buyer.token,
+    method: 'POST',
+    body: { p_days: 14 },
+  });
+  check(
+    'an operator can read refresh runs',
+    refreshRuns.status < 300 && Array.isArray(refreshRuns.body),
+    `${refreshRuns.status} ${JSON.stringify(refreshRuns.body)?.slice(0, 200)}`
+  );
+
+  const shopRefresh = await api('/rest/v1/rpc/operator_shop_refresh_detail', {
+    token: buyer.token,
+    method: 'POST',
+    body: { p_dealer_id: dealerId },
+  });
+  check(
+    'an operator can read shop refresh detail',
+    shopRefresh.status < 300 &&
+      shopRefresh.body?.dealer?.id === dealerId &&
+      Array.isArray(shopRefresh.body?.runs) &&
+      Array.isArray(shopRefresh.body?.item_errors),
+    `${shopRefresh.status} ${JSON.stringify(shopRefresh.body)?.slice(0, 200)}`
   );
 
   const byOperator = await publish(buyer.token, 'revoked');
@@ -3057,6 +3104,8 @@ console.log('\nwhat anon can reach');
     ['lookup_claimable_dealer', { p_website: 'https://example.com' }],
     ['operator_delete_dealer', { p_dealer_id: dealerId }],
     ['operator_refresh_schedule', {}],
+    ['operator_refresh_runs', { p_days: 14 }],
+    ['operator_shop_refresh_detail', { p_dealer_id: dealerId }],
     ['operator_conversations', {}],
     ['operator_conversation_messages', { p_conversation_id: dealerId }],
     ['operator_inquiries', {}],

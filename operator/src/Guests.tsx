@@ -1,15 +1,27 @@
 import { useEffect, useState } from 'react';
 
-import { formatPacific } from './accountsModel';
-import { guestTitle, parseGuest, parseGuests, visibleGuests, type Guest, type GuestDetail, type GuestEvent } from './guestsModel';
+import {
+  guestTitle,
+  parseGuest,
+  parseGuests,
+  sessionsNewestFirst,
+  summarizeSession,
+  visibleGuests,
+  type Guest,
+  type GuestDetail,
+  type GuestEvent,
+  type GuestSession,
+} from './guestsModel';
 import { formatPrice, photoUrl } from './importer';
 import { supabase } from './supabase';
+import { formatDuration, formatPacific } from './time';
 
-export function Guests({ onOpenAccount }: { onOpenAccount: (userId: string) => void }) {
+export function Guests() {
   const [guests, setGuests] = useState<Guest[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showOperators, setShowOperators] = useState(false);
-  const [opened, setOpened] = useState<string | null>(null);
+  const [openedGuestKey, setOpenedGuestKey] = useState<string | null>(null);
+  const [openedSessionId, setOpenedSessionId] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<{ key: string; detail: GuestDetail } | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [claiming, setClaiming] = useState<string | null>(null);
@@ -28,21 +40,34 @@ export function Guests({ onOpenAccount }: { onOpenAccount: (userId: string) => v
   }, [reload]);
 
   useEffect(() => {
-    if (!opened) return;
-    const key = opened;
+    if (!openedGuestKey) return;
+    const key = openedGuestKey;
     let live = true;
-    void supabase.rpc('operator_guest', { p_guest_key: key }).then(({ data, error: failed }) => {
-      if (!live) return;
-      setDetailError(failed?.message ?? null);
-      if (data) setLoaded({ key, detail: parseGuest(data) });
-    });
+    void supabase
+      .rpc('operator_guest', { p_guest_key: key, p_limit: 2000 })
+      .then(({ data, error: failed }) => {
+        if (!live) return;
+        setDetailError(failed?.message ?? null);
+        if (data) {
+          const detail = parseGuest(data);
+          setLoaded({ key, detail });
+          const newest = sessionsNewestFirst(detail.sessions)[0] ?? null;
+          setOpenedSessionId((current) =>
+            current && detail.sessions.some((session) => session.id === current)
+              ? current
+              : (newest?.id ?? null),
+          );
+        }
+      });
     return () => {
       live = false;
     };
-  }, [opened, reload]);
+  }, [openedGuestKey, reload]);
 
   const shown = guests ? visibleGuests(guests, showOperators) : [];
-  const detail = opened && loaded?.key === opened ? loaded.detail : null;
+  const detail = openedGuestKey && loaded?.key === openedGuestKey ? loaded.detail : null;
+  const sessions = detail ? sessionsNewestFirst(detail.sessions) : [];
+  const selectedSession = sessions.find((session) => session.id === openedSessionId) ?? sessions[0] ?? null;
 
   const claim = (guestKey: string) => {
     setClaiming(guestKey);
@@ -61,7 +86,9 @@ export function Guests({ onOpenAccount }: { onOpenAccount: (userId: string) => v
     <section>
       <header className="toolbar">
         <h1>Guests</h1>
-        <span className="muted small">{guests ? `${shown.length} ${shown.length === 1 ? 'guest' : 'guests'} · ` : ''}times in Pacific</span>
+        <span className="muted small">
+          {guests ? `${shown.length} ${shown.length === 1 ? 'guest' : 'guests'} · ` : ''}times in Pacific
+        </span>
         <button
           className={showOperators ? 'tab on' : 'tab'}
           type="button"
@@ -81,13 +108,12 @@ export function Guests({ onOpenAccount }: { onOpenAccount: (userId: string) => v
           <table>
             <thead>
               <tr>
+                <th>Guest</th>
                 <th>Last seen</th>
                 <th>First seen</th>
                 <th className="num">Sessions</th>
+                <th className="num">Dealer clicks</th>
                 <th className="num">Viewed</th>
-                <th className="num">Pass</th>
-                <th className="num">Dealer click</th>
-                <th className="num">Inquiry</th>
                 <th>Dealers</th>
                 <th>Brands</th>
                 <th>Country</th>
@@ -96,99 +122,181 @@ export function Guests({ onOpenAccount }: { onOpenAccount: (userId: string) => v
               </tr>
             </thead>
             <tbody>
-              {shown.map((guest) => (
-                <tr key={guest.guestKey} onClick={() => setOpened(guest.guestKey)}>
-                  <td>{formatPacific(guest.lastSeenAt, 'dateTime')}</td>
-                  <td>{formatPacific(guest.firstSeenAt, 'date')}</td>
-                  <td className="num">{guest.sessions}</td>
-                  <td className="num">{guest.listingsViewed}</td>
-                  <td className="num">{guest.passes}</td>
-                  <td className="num">{guest.dealerClicks}</td>
-                  <td className="num">{guest.inquiryOpens}</td>
-                  <td>{named(guest.dealers)}</td>
-                  <td>{named(guest.brands)}</td>
-                  <td>{guest.country ?? 'None'}</td>
-                  <td>{guest.device ?? 'None'}</td>
-                  <td>
-                    {guest.claimedBy ? (
-                      <button
-                        className="ghost compact"
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onOpenAccount(guest.claimedBy!);
-                        }}>
-                        {guest.operator ? guestTitle(guest) : 'Claimed'}
-                      </button>
-                    ) : (
-                      <button
-                        className="ghost compact"
-                        type="button"
-                        disabled={claiming === guest.guestKey}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          claim(guest.guestKey);
-                        }}>
-                        This is me
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
+              {shown.map((guest) => {
+                const selected = openedGuestKey === guest.guestKey;
+                return (
+                  <tr
+                    key={guest.guestKey}
+                    className={selected ? 'row-selected clickable' : 'clickable'}
+                    onClick={() => {
+                      setOpenedGuestKey(guest.guestKey);
+                      setOpenedSessionId(null);
+                    }}>
+                    <td>
+                      <strong>{guestTitle(guest)}</strong>
+                      <div className="muted small">{guest.guestKey.slice(0, 8)}</div>
+                    </td>
+                    <td>{formatPacific(guest.lastSeenAt, 'dateTime')}</td>
+                    <td>{formatPacific(guest.firstSeenAt, 'date')}</td>
+                    <td className="num">{guest.sessions}</td>
+                    <td className="num">{guest.dealerClicks}</td>
+                    <td className="num">{guest.listingsViewed}</td>
+                    <td>{named(guest.dealers)}</td>
+                    <td>{named(guest.brands)}</td>
+                    <td>{guest.country ?? '—'}</td>
+                    <td>{guest.device ?? '—'}</td>
+                    <td>
+                      {guest.claimedBy ? (
+                        <span className="badge">{guest.operator ? 'Operator' : 'Claimed'}</span>
+                      ) : (
+                        <button
+                          className="ghost compact"
+                          type="button"
+                          disabled={claiming === guest.guestKey}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            claim(guest.guestKey);
+                          }}>
+                          This is me
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       )}
 
       <div className="block">
-        {!opened ? (
-          <p className="muted">Pick a guest to read what they viewed.</p>
+        {!openedGuestKey ? (
+          <p className="muted">Pick a guest above to inspect their sessions and full event logs.</p>
+        ) : detailError ? (
+          <p className="error">{detailError}</p>
+        ) : !detail ? (
+          <p className="muted">Loading sessions…</p>
         ) : (
-          <GuestDetailPane detail={detail} error={detailError} />
+          <GuestSessionsView
+            guest={detail.summary}
+            sessions={sessions}
+            selectedSession={selectedSession}
+            onSelectSession={setOpenedSessionId}
+          />
         )}
       </div>
     </section>
   );
 }
 
-function GuestDetailPane({ detail, error }: { detail: GuestDetail | null; error: string | null }) {
+function GuestSessionsView({
+  guest,
+  sessions,
+  selectedSession,
+  onSelectSession,
+}: {
+  guest: Guest;
+  sessions: GuestSession[];
+  selectedSession: GuestSession | null;
+  onSelectSession: (id: string) => void;
+}) {
   return (
-    <>
-      <h2>Sessions</h2>
-      {error ? <p className="error">{error}</p> : null}
-      {!detail ? (
-        error ? null : <p className="muted">Loading…</p>
-      ) : detail.sessions.length === 0 ? (
-        <p className="muted">No events yet.</p>
-      ) : (
-        <ol className="timeline">
-          {detail.sessions.map((session) => (
-            <li key={`${session.startedAt}:${session.events[0]?.id ?? 'session'}`}>
-              <h3 className="timeline-day">{formatPacific(session.startedAt, 'dateTime')}</h3>
-              <ol className="timeline">
-                {session.events.map((event) => (
-                  <GuestEventRow key={event.id} event={event} />
-                ))}
-              </ol>
-            </li>
-          ))}
-        </ol>
-      )}
-    </>
+    <div className="inbox-split accounts-split">
+      <aside className="inbox-rail accounts-rail" aria-label="Guest sessions">
+        <div className="inbox-rail-head">
+          <h2>{guestTitle(guest)}</h2>
+          <span className="muted small">
+            {sessions.length} {sessions.length === 1 ? 'session' : 'sessions'}
+            {guest.country ? ` · ${guest.country}` : ''}
+            {guest.device ? ` · ${guest.device}` : ''}
+          </span>
+        </div>
+        {sessions.length === 0 ? (
+          <p className="inbox-rail-empty muted small">No events recorded for this guest.</p>
+        ) : (
+          <ul className="inbox-conv-list">
+            {sessions.map((session, index) => {
+              const summary = summarizeSession(session);
+              const active = selectedSession?.id === session.id;
+              const sessionNumber = sessions.length - index;
+              return (
+                <li key={session.id}>
+                  <button
+                    type="button"
+                    className={active ? 'session-item on' : 'session-item'}
+                    onClick={() => onSelectSession(session.id)}>
+                    <div className="session-item-top">
+                      <strong>Session #{sessionNumber}</strong>
+                      <span className="muted small">
+                        {summary.eventCount} {summary.eventCount === 1 ? 'event' : 'events'}
+                      </span>
+                    </div>
+                    <div className="small">{formatPacific(session.startedAt, 'dateTime')}</div>
+                    <div className="muted small">
+                      {session.durationMs > 0 ? formatDuration(session.durationMs) : 'Single moment'}
+                      {summary.actions.length > 0
+                        ? ` · ${summary.actions.map((item) => `${item.count} ${item.name}`).join(', ')}`
+                        : ''}
+                    </div>
+                    {summary.dealers.length > 0 ? (
+                      <div className="muted small oneline">{summary.dealers.join(', ')}</div>
+                    ) : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </aside>
+
+      <div className="inbox-pane">
+        {!selectedSession ? (
+          <div className="inbox-pane-empty muted">Pick a session on the left to read its full log.</div>
+        ) : (
+          <SessionLog session={selectedSession} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SessionLog({ session }: { session: GuestSession }) {
+  const summary = summarizeSession(session);
+  return (
+    <div className="accounts-pane-body">
+      <div className="inbox-pane-head">
+        <div>
+          <h2 className="inbox-pane-title">{formatPacific(session.startedAt, 'dateTime')}</h2>
+          <p className="inbox-pane-sub muted small">
+            {summary.eventCount} {summary.eventCount === 1 ? 'event' : 'events'}
+            {session.durationMs > 0 ? ` · ${formatDuration(session.durationMs)} duration` : ''}
+            {summary.surfaces.length > 0 ? ` · ${summary.surfaces.join(', ')}` : ''}
+          </p>
+        </div>
+      </div>
+
+      <ol className="timeline">
+        {session.events.map((event) => (
+          <GuestEventRow key={event.id} event={event} />
+        ))}
+      </ol>
+    </div>
   );
 }
 
 function GuestEventRow({ event }: { event: GuestEvent }) {
   const src = event.thumbPath ? photoUrl(event.thumbPath) : event.thumbSourceUrl;
   const notes = [
-    event.dwellMs == null ? null : `${Math.round(event.dwellMs / 1000)}s`,
-    event.photoIndex == null ? null : `photo ${event.photoIndex}`,
+    event.dwellMs == null ? null : `${Math.round(event.dwellMs / 1000)}s dwell`,
+    event.photoIndex == null ? null : `photo #${event.photoIndex}`,
     event.filter,
   ].filter(Boolean);
 
   return (
     <li className="timeline-row">
-      <span className="timeline-time muted small">{formatPacific(event.at, 'dateTime')}</span>
+      <span className="timeline-time muted small" title={formatPacific(event.at, 'dateTime')}>
+        {formatPacific(event.at, 'time')}
+      </span>
       <div className="min-0">
         <p className="small">
           <strong>{event.action}</strong>
@@ -221,6 +329,6 @@ function GuestEventRow({ event }: { event: GuestEvent }) {
 }
 
 function named(items: { name: string; count: number }[]): string {
-  if (!items.length) return 'None';
-  return items.map((item) => `${item.name} ${item.count}`).join(', ');
+  if (!items.length) return '—';
+  return items.map((item) => `${item.name} (${item.count})`).join(', ');
 }

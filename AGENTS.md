@@ -42,7 +42,7 @@ Desktop web puts the tab bar on top (`useIsDesktopWeb`). A wide window that is n
 
 **Dealer.** Nothing in the app. A shop reaches the catalogue when an operator publishes it (`dealers.permission`).
 
-**Operator.** Not a tab. `npm run dealers` (service role) and `operator/` (anon key plus a row in `operators`). Both approve shops and answer applications. RLS stops a dealer from approving their own shop. The console's Accounts screen (`operator/src/Accounts.tsx`) lists every account with its email and opens one collector's timeline, newest first, in Pacific time. Guests (`operator/src/Guests.tsx`) lists each signed-out device. A claimed badge opens that account.
+**Operator.** Not a tab. `npm run dealers` (service role) and `operator/` (anon key plus a row in `operators`). Both approve shops. RLS stops a dealer from approving their own shop. The console has five screens: Dealers, Refreshes (`operator/src/Refreshes.tsx`, backed by `operator_refresh_runs` and `operator_shop_refresh_detail` for batch health, per-shop errors, hold breakdowns, and item errors), Guests (`operator/src/Guests.tsx`, listing each signed-out device, its sessions newest first, and the full event log per session in Pacific time), Activity, and Add shops.
 
 ## Data
 

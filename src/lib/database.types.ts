@@ -2541,6 +2541,31 @@ export type Database = {
           year: number
         }[]
       }
+      operator_refresh_runs: {
+        Args: { p_days?: number }
+        Returns: {
+          added: number
+          changed: number
+          complete: boolean
+          dealer_id: string
+          dealer_name: string
+          dealer_permission: Database["public"]["Enums"]["dealer_permission"]
+          dealer_website: string
+          error: string
+          fatal: boolean
+          finished_at: string
+          found: number
+          http_status: number
+          id: string
+          ok: boolean
+          pending: number
+          published: number
+          relisted: number
+          retired: number
+          skipped: boolean
+          skipped_listings: number
+        }[]
+      }
       operator_refresh_schedule: {
         Args: never
         Returns: {
@@ -2567,6 +2592,10 @@ export type Database = {
           p_status: Database["public"]["Enums"]["listing_status"]
         }
         Returns: Database["public"]["Enums"]["listing_status"]
+      }
+      operator_shop_refresh_detail: {
+        Args: { p_dealer_id: string; p_limit?: number }
+        Returns: Json
       }
       operator_unclaim_shop: {
         Args: { p_dealer_id: string }

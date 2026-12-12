@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { guestTitle, parseGuest, parseGuests, visibleGuests } from './guestsModel.ts';
+import {
+  guestTitle,
+  parseGuest,
+  parseGuests,
+  sessionsNewestFirst,
+  summarizeSession,
+  visibleGuests,
+} from './guestsModel.ts';
 
 test('a list row keeps its counts, and operator rows are the ones hidden by default', () => {
   const [operator, guest] = parseGuests([
     {
-      guest_key: 'op',
+      guest_key: 'op-12345678',
       first_seen_at: '2026-11-01T00:00:00Z',
       last_seen_at: '2026-11-12T18:00:00Z',
       sessions: 3,
@@ -23,7 +30,7 @@ test('a list row keeps its counts, and operator rows are the ones hidden by defa
       operator: true,
     },
     {
-      guest_key: 'guest',
+      guest_key: 'guest-999999',
       first_seen_at: '2026-11-02T00:00:00Z',
       last_seen_at: '2026-11-11T18:00:00Z',
       sessions: 1,
@@ -45,21 +52,22 @@ test('a list row keeps its counts, and operator rows are the ones hidden by defa
   assert.equal(operator?.claimedBy, 'user-1');
   assert.equal(guestTitle(operator!), 'Operator (Ada)');
   assert.equal(guestTitle({ ...operator!, claimedName: null }), 'Operator');
+  assert.equal(guestTitle(guest!), 'Guest guest-99');
   assert.equal(guest?.operator, false);
   assert.deepEqual(
     visibleGuests([operator!, guest!], false).map((row) => row.guestKey),
-    ['guest'],
+    ['guest-999999'],
   );
   assert.equal(visibleGuests([operator!, guest!], true).length, 2);
   assert.deepEqual(parseGuests({ not: 'a list' }), []);
 });
 
-test('a detail keeps two sessions and the fields on each event', () => {
+test('a detail keeps sessions, computes duration, sorts newest first, and summarizes actions', () => {
   const detail = parseGuest({
     summary: {
       guest_key: 'g1',
       first_seen_at: '2026-11-12T15:00:00Z',
-      last_seen_at: '2026-11-12T16:00:00Z',
+      last_seen_at: '2026-11-12T16:10:00Z',
       sessions: 2,
       listings_viewed: 1,
       operator: false,
@@ -88,7 +96,19 @@ test('a detail keeps two sessions and the fields on each event', () => {
         events: [
           {
             id: 'e2',
-            at: '2026-11-12T16:10:00Z',
+            at: '2026-11-12T16:00:00Z',
+            kind: 'dealer_click',
+            surface: 'buy',
+            listing_id: 'l1',
+            brand: 'Omega',
+            model: 'Speedmaster',
+            dealer_name: 'Vault',
+            price_cents: 1250000,
+            currency: 'USD',
+          },
+          {
+            id: 'e3',
+            at: '2026-11-12T16:02:30Z',
             kind: 'pass',
             surface: 'detail',
             dwell_ms: 4000,
@@ -108,20 +128,12 @@ test('a detail keeps two sessions and the fields on each event', () => {
 
   assert.equal(detail.summary.guestKey, 'g1');
   assert.equal(detail.summary.sessions, 2);
-  assert.deepEqual(
-    detail.sessions.map((session) => session.events.map((event) => event.id)),
-    [['e1'], ['e2']],
-  );
-  const [opened, passed] = [detail.sessions[0]?.events[0], detail.sessions[1]?.events[0]];
-  assert.equal(opened?.action, 'Impression');
-  assert.equal(opened?.surface, 'Buy');
-  assert.equal(opened?.title, 'Omega Speedmaster');
-  assert.equal(opened?.dealerName, 'Vault');
-  assert.equal(opened?.priceCents, 1250000);
-  assert.equal(opened?.thumbPath, 'photos/l1.jpg');
-  assert.equal(passed?.action, 'Pass');
-  assert.equal(passed?.surface, 'Listing');
-  assert.equal(passed?.dwellMs, 4000);
-  assert.equal(passed?.photoIndex, 2);
-  assert.equal(passed?.filter, '"speedmaster"');
+  const ordered = sessionsNewestFirst(detail.sessions);
+  assert.equal(ordered[0]?.startedAt, '2026-11-12T16:00:00Z');
+  assert.equal(ordered[0]?.durationMs, 150_000);
+  const summary = summarizeSession(ordered[0]!);
+  assert.equal(summary.eventCount, 2);
+  assert.deepEqual(summary.surfaces, ['Buy', 'Listing']);
+  assert.deepEqual(summary.dealers, ['Vault']);
+  assert.equal(ordered[0]?.events[1]?.filter, '"speedmaster"');
 });

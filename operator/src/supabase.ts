@@ -26,19 +26,9 @@ if (!url || !anonKey) {
  */
 export const supabase = createClient<Database>(url, anonKey);
 
-export type Application =
-  Database['public']['Tables']['dealer_applications']['Row'];
 export type OperatorDealer =
   Database['public']['Functions']['operator_dealers']['Returns'][number];
 export type Permission = Database['public']['Enums']['dealer_permission'];
-export type Volume = Database['public']['Enums']['listing_volume'];
-
-export const VOLUME_LABELS: Record<Volume, string> = {
-  under_10: 'under 10',
-  '10_to_50': '10–50',
-  '50_to_200': '50–200',
-  over_200: '200+',
-};
 
 function hostOf(value: string): string {
   try {

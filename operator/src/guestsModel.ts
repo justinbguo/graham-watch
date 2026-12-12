@@ -21,6 +21,7 @@ export type Guest = {
 export type GuestEvent = {
   id: string;
   at: string;
+  kind: string;
   action: string;
   surface: string | null;
   dwellMs: number | null;
@@ -35,7 +36,20 @@ export type GuestEvent = {
   thumbSourceUrl: string | null;
 };
 
-export type GuestSession = { startedAt: string; events: GuestEvent[] };
+export type GuestSession = {
+  id: string;
+  startedAt: string;
+  endedAt: string;
+  durationMs: number;
+  events: GuestEvent[];
+};
+
+export type SessionSummary = {
+  eventCount: number;
+  actions: NamedCount[];
+  surfaces: string[];
+  dealers: string[];
+};
 
 export type GuestDetail = { summary: Guest; sessions: GuestSession[] };
 
@@ -87,8 +101,37 @@ export function visibleGuests(guests: readonly Guest[], showOperators: boolean):
 }
 
 export function guestTitle(guest: Guest): string {
-  if (!guest.operator) return guest.claimedName ?? 'Guest';
+  if (!guest.operator) return guest.claimedName ?? `Guest ${guest.guestKey.slice(0, 8)}`;
   return guest.claimedName ? `Operator (${guest.claimedName})` : 'Operator';
+}
+
+export function sessionsNewestFirst(sessions: readonly GuestSession[]): GuestSession[] {
+  return [...sessions].sort(
+    (a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime(),
+  );
+}
+
+export function summarizeSession(session: GuestSession): SessionSummary {
+  const actionMap = new Map<string, number>();
+  const surfaceSet = new Set<string>();
+  const dealerSet = new Set<string>();
+
+  for (const event of session.events) {
+    actionMap.set(event.action, (actionMap.get(event.action) ?? 0) + 1);
+    if (event.surface) surfaceSet.add(event.surface);
+    if (event.dealerName) dealerSet.add(event.dealerName);
+  }
+
+  const actions = [...actionMap.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+  return {
+    eventCount: session.events.length,
+    actions,
+    surfaces: [...surfaceSet],
+    dealers: [...dealerSet],
+  };
 }
 
 function parseGuestRow(value: unknown): Guest | null {
@@ -116,9 +159,18 @@ function parseGuestRow(value: unknown): Guest | null {
 
 function parseSession(value: unknown): GuestSession {
   const row = record(value);
+  const startedAt = str(row.started_at);
+  const events = array(row.events).map(parseEvent);
+  const endedAt = events.at(-1)?.at ?? startedAt;
+  const startMs = new Date(startedAt).getTime();
+  const endMs = new Date(endedAt).getTime();
+  const durationMs = Number.isFinite(startMs) && Number.isFinite(endMs) ? Math.max(0, endMs - startMs) : 0;
   return {
-    startedAt: str(row.started_at),
-    events: array(row.events).map(parseEvent),
+    id: `${startedAt}:${events[0]?.id ?? 'session'}`,
+    startedAt,
+    endedAt,
+    durationMs,
+    events,
   };
 }
 
@@ -127,10 +179,12 @@ function parseEvent(value: unknown): GuestEvent {
   const brand = optional(row.brand);
   const model = optional(row.model);
   const title = [brand, model].filter(Boolean).join(' ');
+  const kind = str(row.kind);
   return {
     id: str(row.id),
     at: str(row.at),
-    action: actionOf(str(row.kind)),
+    kind,
+    action: actionOf(kind),
     surface: SURFACES[str(row.surface)] ?? null,
     dwellMs: optionalNum(row.dwell_ms),
     photoIndex: optionalNum(row.photo_index),
@@ -154,6 +208,17 @@ function filterNote(value: unknown): string | null {
   const fields = record(value);
   const query = typeof fields.query === 'string' ? fields.query.trim() : '';
   if (query) return `"${query}"`;
+  const parts: string[] = [];
+  for (const [key, raw] of Object.entries(fields)) {
+    if (Array.isArray(raw) && raw.length > 0) {
+      parts.push(`${key}: ${raw.map((entry) => (typeof entry === 'string' ? entry : JSON.stringify(entry))).join(', ')}`);
+    } else if (typeof raw === 'string' && raw.trim()) {
+      parts.push(`${key}: ${raw.trim()}`);
+    } else if (raw != null && typeof raw !== 'object') {
+      parts.push(`${key}: ${String(raw)}`);
+    }
+  }
+  if (parts.length > 0) return parts.join(' · ');
   const keys = Object.keys(fields);
   return keys.length ? keys.join(', ') : null;
 }
