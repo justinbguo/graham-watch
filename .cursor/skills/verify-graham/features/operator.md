@@ -1,19 +1,18 @@
 # Operator console
 
-Operators approve shops, read the Users counts, open one account on Accounts, and run imports from a separate web app in `operator/`. It uses the same Supabase project as the Expo app. A signed-in person who is not an operator sees `Not an operator`.
+Operators approve shops, read refresh health, and run imports from a separate web app in `operator/`. It uses the same Supabase project as the Expo app. A signed-in person who is not an operator sees `Not an operator`.
 
 ## Sub-features
 
 - `sign-in`: the console's own email sign-in.
 - `dealers`: the first screen. Shops are approved here.
-- `users`: heading `Users`. Signup counts and onboarding answers. It does not open one account.
-- `accounts`: heading `Accounts`. Sort with `Number` or `Last active`. A row shows the collector number, the name, and the email. The empty pane says `Pick an account to read its timeline.` The open pane title starts with `Collector #`. The event list heading is `Timeline`. The header says `times in Pacific`. No events yet says `Nothing logged yet.`
-- `guests`: heading `Guests`. One row per signed-out device. `Show operators` is off until pressed. An unclaimed row has `This is me`. A claimed badge opens Accounts.
-- `inbox`, `activity`, `applications`, `add`: the other screens in the header.
+- `refreshes`: heading `Refreshes`. Batch health, per-shop errors, and holds. The empty list says `No refresh runs recorded in the last` and the day count.
+- `guests`: heading `Guests`. One row per signed-out device. `Show operators` is off until pressed. An unclaimed row has `This is me`. A claimed row is a badge that reads `Claimed` or `Operator`. Sessions are newest first, and the open session shows the full event log.
+- `activity`, `add`: the other screens in the header.
 
 ## How to get to it (user POV)
 
-From the repo root, `npm run operator` starts Vite, usually at `http://127.0.0.1:5173`, after `npm run env -- local` has written `operator/.env.local`. Sign in with an operator account. The nav reads Dealers, Inbox, Users, Accounts, Guests, Activity, Applications, and Add shops. Accounts replaced the per-person drill-in that used to live on Users.
+From the repo root, `npm run operator` starts Vite, usually at `http://127.0.0.1:5173`, after `npm run env -- local` has written `operator/.env.local`. Sign in with an operator account. The nav reads Dealers, Refreshes, Guests, Activity, and Add shops.
 
 ## Driving it with control-graham
 
@@ -23,7 +22,7 @@ Preconditions:
 - The account is in the `operators` table. `seed` does not grant that. `npm run dealers -- operator <email>` does, and it must be the local stack.
 
 - **The harness does not start Vite or sign into the console.** There is no `operator` subcommand. Do not report the console verified because `doctor` can read dealers.
-- **Accounts has no harness command.** The screen reads `operator_accounts` and `operator_account`. `verify-operator` never opens it. A Buy screenshot is not a pass of the timeline.
+- **Refreshes has no harness command.** The screen reads `operator_refresh_runs` and `operator_shop_refresh_detail`. `verify-operator` never opens it.
 - **Headless approve is `verify-operator`.** It needs `up` and `seed`. The command imports a fixture shop with `GRAHAM_OPERATOR_SECRET`, checks that the anon key, a wrong key, and the buyer token get 401, approves the shop, and screenshots Buy once the maker `Bot Proof` is on the grid. The reference `BOT-1` is the next line. There is no sign-in sheet. It writes `operator-deck.png`, `operator-deck.webm`, and `operator-report.json`. That is not a pass of the console's Dealers screen.
 - **`verify-operator-catalog` is the hosted import shape.** The body has no `listings` array. A local Shopify stand-in answers `products.json`, and a local chat stand-in answers the extractor. The stand-in is one page. A new shop's first complete read stores that watch with `hold_reason` `baseline` and sets `dealers.baselined_at`, so the command fails when it looks for an active `Catalog Proof` listing. The proof of the hold is `deno test supabase/functions/import-listings/slice.test.ts`. Hosted import calls the shop and OpenAI, not those stand-ins.
 - **`verify-publish-resume` resumes a killed publish.** It needs `up`. It queues 240 watches plus one listing marked applied with no photographs, then calls operator-bot import until the queue is empty. Each call publishes at most two watches. A shop with fewer than three photographs stays off the deck. It writes `publish-resume.json`. It does not open the console.
