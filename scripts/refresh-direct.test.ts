@@ -31,6 +31,7 @@ function baseDeps(overrides: Partial<DirectShopDeps> = {}): DirectShopDeps {
       retired: 1,
       relisted: 0,
       forSale: 9,
+      held: 0,
       skipped: 3,
       complete: true,
     }),

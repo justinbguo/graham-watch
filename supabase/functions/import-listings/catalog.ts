@@ -377,6 +377,8 @@ export type SyncResult = {
   relisted: number;
   /** For sale right now, of the ones found. The rest are the shop's sold stock. */
   forSale: number;
+  /** Live on the shop, unchanged, and held (for example baseline). Not published. */
+  held: number;
   /** Products the shop publishes that this read refused, and will not hold. */
   skipped: number;
   /** False when the shop has more watches than one read is allowed to walk. */
@@ -560,6 +562,7 @@ export async function syncCatalog(
 
   let unchangedWatchCount = 0;
   let unchangedForSaleCount = 0;
+  let heldLiveCount = 0;
   const accountedUnchanged = new Set<string>();
   for (const extId of unchangedExternalIds) {
     const row = known.get(extId);
@@ -571,6 +574,8 @@ export async function syncCatalog(
     if (row.hold_reason == null) {
       unchangedWatchCount += 1;
       if (row.available) unchangedForSaleCount += 1;
+    } else if (row.available) {
+      heldLiveCount += 1;
     }
   }
   for (const urlKey of unchangedUrlKeys) {
@@ -583,6 +588,8 @@ export async function syncCatalog(
     if (row.hold_reason == null) {
       unchangedWatchCount += 1;
       if (row.available) unchangedForSaleCount += 1;
+    } else if (row.available) {
+      heldLiveCount += 1;
     }
   }
 
@@ -608,6 +615,7 @@ export async function syncCatalog(
     return {
       provider,
       found: watches.length + unchangedWatchCount,
+      held: heldLiveCount,
       added,
       changed,
       adopted: 0,
@@ -692,6 +700,7 @@ export async function syncCatalog(
   return {
     provider,
     found: watches.length + unchangedWatchCount,
+    held: heldLiveCount,
     added,
     changed,
     adopted: (adopted.data as number) ?? 0,
