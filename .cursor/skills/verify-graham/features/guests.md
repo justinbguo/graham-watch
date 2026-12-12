@@ -31,4 +31,4 @@ Preconditions:
 - The guest id is `graham.guest.key`. The app has no sign-in, so nothing claims the id from the buyer side.
 - Unclaimed rows older than 180 days are deleted on the nightly full refresh. A one-shop refresh does not delete them. The refresh does not seal a catalogue batch.
 - Country comes from the `cf-ipcountry` header when it is two letters. `XX` and `T1` are stored as nothing. The log does not keep an IP, a user agent, a city, or a referrer. A local call often has no country, and that is still a pass.
-- Operator devices are hidden until `Show operators`. The list badge reads `Operator` or `Claimed`. The detail title uses the claimed name.
+- Operator devices are hidden until `Show operators`. The list badge reads `Operator` or `Claimed`. The detail title is the claimed name, or `Guest` plus the first 8 characters of the key. An operator's title is `Operator`, or `Operator` and the name in parentheses.

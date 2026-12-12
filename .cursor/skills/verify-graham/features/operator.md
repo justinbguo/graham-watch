@@ -6,7 +6,7 @@ Operators approve shops, read refresh health, and run imports from a separate we
 
 - `sign-in`: the console's own email sign-in.
 - `dealers`: the first screen. Shops are approved here.
-- `refreshes`: heading `Refreshes`. Batch health, per-shop errors, and holds. The empty list says `No refresh runs recorded in the last` and the day count.
+- `refreshes`: heading `Refreshes`. Windows are 7, 14, and 30 days, and 14 is the start. Batch health, per-shop errors, and holds. The empty list says `No refresh runs recorded in the last` and the day count. The banner reads `operator_refresh_schedule`. It says `Nightly refresh is overdue` after 24 hours with no success, `No refresh history on file` when the ledger is empty and shops are approved, and `Latest refresh attempt failed` when the last attempt failed.
 - `guests`: heading `Guests`. One row per signed-out device. `Show operators` is off until pressed. An unclaimed row has `This is me`. A claimed row is a badge that reads `Claimed` or `Operator`. Sessions are newest first, and the open session shows the full event log.
 - `activity`, `add`: the other screens in the header.
 
@@ -22,7 +22,7 @@ Preconditions:
 - The account is in the `operators` table. `seed` does not grant that. `npm run dealers -- operator <email>` does, and it must be the local stack.
 
 - **The harness does not start Vite or sign into the console.** There is no `operator` subcommand. Do not report the console verified because `doctor` can read dealers.
-- **Refreshes has no harness command.** The screen reads `operator_refresh_runs` and `operator_shop_refresh_detail`. `verify-operator` never opens it.
+- **Refreshes has no harness command.** The screen reads `operator_refresh_runs`, `operator_refresh_schedule`, and `operator_shop_refresh_detail`. `verify-operator` never opens it.
 - **Headless approve is `verify-operator`.** It needs `up` and `seed`. The command imports a fixture shop with `GRAHAM_OPERATOR_SECRET`, checks that the anon key, a wrong key, and the buyer token get 401, approves the shop, and screenshots Buy once the maker `Bot Proof` is on the grid. The reference `BOT-1` is the next line. There is no sign-in sheet. It writes `operator-deck.png`, `operator-deck.webm`, and `operator-report.json`. That is not a pass of the console's Dealers screen.
 - **`verify-operator-catalog` is the hosted import shape.** The body has no `listings` array. A local Shopify stand-in answers `products.json`, and a local chat stand-in answers the extractor. The stand-in is one page. A new shop's first complete read stores that watch with `hold_reason` `baseline` and sets `dealers.baselined_at`, so the command fails when it looks for an active `Catalog Proof` listing. The proof of the hold is `deno test supabase/functions/import-listings/slice.test.ts`. Hosted import calls the shop and OpenAI, not those stand-ins.
 - **`verify-publish-resume` resumes a killed publish.** It needs `up`. It queues 240 watches plus one listing marked applied with no photographs, then calls operator-bot import until the queue is empty. Each call publishes at most two watches. A shop with fewer than three photographs stays off the deck. It writes `publish-resume.json`. It does not open the console.
