@@ -1,6 +1,6 @@
 import { type TextResponse, USER_AGENT } from './source.ts';
 
-export const ROBOTS_BACKOFF_MS = [5_000, 15_000, 45_000];
+export const ROBOTS_BACKOFF_MS = [5_000, 15_000, 45_000, 90_000];
 const MAX_ROBOTS_WAIT_MS = 90_000;
 
 export type SharedGate = {
