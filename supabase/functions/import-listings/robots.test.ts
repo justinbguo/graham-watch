@@ -49,6 +49,24 @@ Deno.test('fetchRobots gives up after the last backoff and returns the throttle'
   assertEquals(pauses, ROBOTS_BACKOFF_MS);
 });
 
+Deno.test('fetchRobots retries an HTML challenge served as robots.txt', async () => {
+  const answers: Array<TextResponse | null> = [
+    { status: 200, body: '<!DOCTYPE html><html><head></head></html>' },
+    { status: 200, body: 'User-agent: *\nAllow: /\n' },
+  ];
+  const pauses: number[] = [];
+  const response = await fetchRobots(
+    new URL('https://shop.example/robots.txt'),
+    async () => answers.shift() ?? null,
+    async (ms) => {
+      pauses.push(ms);
+    },
+    () => false,
+  );
+  assertEquals(response?.body, 'User-agent: *\nAllow: /\n');
+  assertEquals(pauses, [ROBOTS_BACKOFF_MS[0]]);
+});
+
 Deno.test('fetchRobots does not retry a 404 or a 200', async () => {
   let calls = 0;
   const response = await fetchRobots(
