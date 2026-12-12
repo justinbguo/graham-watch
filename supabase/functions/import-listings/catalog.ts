@@ -377,7 +377,6 @@ export type SyncResult = {
   relisted: number;
   /** For sale right now, of the ones found. The rest are the shop's sold stock. */
   forSale: number;
-  /** Live on the shop, unchanged, and held (for example baseline). Not published. */
   held: number;
   /** Products the shop publishes that this read refused, and will not hold. */
   skipped: number;
