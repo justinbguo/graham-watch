@@ -100,6 +100,9 @@ test('an error, an empty catalogue, and missing photos are separate warnings', (
 
   const wiped = shopFlags({ ...SHOP, found: 0, retired: 85 }, [quietRun()], null);
   assert.equal(wiped[0].detail, 'catalogue read returned 0 listings and retired 85');
+
+  const held = shopFlags({ ...SHOP, found: 0, held: 26 }, [quietRun()], null);
+  assert.equal(held[0].detail, '26 live watch(es) on the shop are held and not published');
 });
 
 test('a refused shop is not a health failure', () => {
