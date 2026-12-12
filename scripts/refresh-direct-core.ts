@@ -20,6 +20,7 @@ export type DirectShopResult = {
   error: string | null;
   status: number;
   found: number;
+  held: number;
   changed: number;
   added: number;
   retired: number;
@@ -75,6 +76,7 @@ export async function refreshShopDirect(
     error: null,
     status: 200,
     found: 0,
+    held: 0,
     changed: 0,
     added: 0,
     retired: 0,
@@ -105,6 +107,7 @@ export async function refreshShopDirect(
     ...base,
     ok: true,
     found: sync.found,
+    held: sync.held,
     changed: sync.changed,
     added: sync.added,
     retired: sync.retired,

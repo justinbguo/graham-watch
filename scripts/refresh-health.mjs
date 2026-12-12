@@ -99,13 +99,11 @@ export function shopFlags(shop, runsNewestFirst, photos) {
 
   if (shop.ok && !shop.publishError && !shop.fatal && Number(shop.found ?? 0) === 0) {
     const retired = Number(shop.retired ?? 0);
-    flags.push({
-      kind: 'empty',
-      detail:
-        retired > 0
-          ? `catalogue read returned 0 listings and retired ${retired}`
-          : 'catalogue read returned 0 listings',
-    });
+    const held = Number(shop.held ?? 0);
+    let detail = 'catalogue read returned 0 listings';
+    if (held > 0) detail = `${held} live watch(es) on the shop are held and not published`;
+    else if (retired > 0) detail = `catalogue read returned 0 listings and retired ${retired}`;
+    flags.push({ kind: 'empty', detail });
   }
 
   const gap = photoNumbers(photos);
