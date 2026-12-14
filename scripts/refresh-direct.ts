@@ -72,12 +72,12 @@ if (dealerId && approved.length === 0) {
 
 const dealers = dealerId ? approved : await dealersDueNow(approved);
 if (!dealerId && approved.length > 0 && dealers.length === 0) {
-  console.log('Catalogue refresh skipped: every approved shop succeeded in the last 12 hours.');
+  console.log('Catalogue refresh skipped: every approved shop succeeded in the last 20 hours.');
   Deno.exit(0);
 }
 
 async function dealersDueNow(all: ApprovedDealer[]) {
-  const since = new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString();
+  const since = new Date(Date.now() - 20 * 60 * 60 * 1000).toISOString();
   const { data, error } = await supabase
     .from('refresh_runs')
     .select('dealer_id')
