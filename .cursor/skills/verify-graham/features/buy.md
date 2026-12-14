@@ -5,7 +5,7 @@ Buy is the catalogue. Every watch on the deck sits under one heading per Pacific
 ## Sub-features
 
 - `feed`: the Buy tab, route `/`. `buyer_feed` returns 48 rows a page for the current filter spec. The client does not sort.
-- `day-heading`: `Today (Mon D)`, `Yesterday (Mon D)`, or a weekday and date. A previous Pacific year includes the year. The first day heading includes `feed-refresh-schedule`, which says 10:00 PM Pacific and the matching UK time. The headings and that line re-read the Pacific date at midnight, when the tab regains focus, and when the app comes forward.
+- `day-heading`: `Today (Mon D)`, `Yesterday (Mon D)`, or a weekday and date. A previous Pacific year includes the year. The first day heading includes `feed-refresh-schedule`. The job runs at 6:00 AM Pacific. The line still says 10:00 PM Pacific and the matching UK time, because `pacificRefreshInstant` uses hour 22. The headings and that line re-read the Pacific date at midnight, when the tab regains focus, and when the app comes forward.
 - `card`: maker, reference or model, year, price, and `feed-card-dealer`. `dealer-icon` when `dealer_logo_url` is set. The photo is the stored file, drawn at the card's width, with height following the file. There is no crop and no resized URL. The text is the width of the card.
 - `filters`: `filter-rail` on the left at 1024 wide and up. Below that, `filter-open` opens the same panel as a sheet. Shop and brand counts come from `listing_facets_v2`. A chosen shop or brand with no matches stays in the list, with a count of 0.
 - `dealer-open`: the card is a link to `listings.source_url`. Web uses a new tab. The press also logs `dealer_click`.
