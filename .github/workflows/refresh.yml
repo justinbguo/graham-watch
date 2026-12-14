@@ -2,11 +2,11 @@ name: Catalogue refresh
 
 on:
   schedule:
-    - cron: '37 7 * * *'
+    - cron: '37 15 * * *'
   workflow_dispatch:
     inputs:
       force:
-        description: Run even when a refresh already succeeded in the last 12 hours
+        description: Run even when a refresh already succeeded in the last 20 hours
         type: boolean
         default: false
 
