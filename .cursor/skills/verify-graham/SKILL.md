@@ -75,7 +75,8 @@ node .cursor/skills/verify-graham/control-graham.mjs notify-drops
 node .cursor/skills/verify-graham/control-graham.mjs drops-status buyer
 node .cursor/skills/verify-graham/control-graham.mjs drops-status quiet
 node .cursor/skills/verify-graham/control-graham.mjs web
-node .cursor/skills/verify-graham/control-graham.mjs screenshot / <evidence>/buy.png
+node .cursor/skills/verify-graham/control-graham.mjs screenshot / <evidence>/new.png
+node .cursor/skills/verify-graham/control-graham.mjs screenshot /browse <evidence>/browse.png
 node .cursor/skills/verify-graham/control-graham.mjs screenshot /saved <evidence>/wishlist.png
 node .cursor/skills/verify-graham/control-graham.mjs reset-proof
 node .cursor/skills/verify-graham/control-graham.mjs verify-drops
@@ -86,7 +87,7 @@ node .cursor/skills/verify-graham/control-graham.mjs verify-publish-resume
 node .cursor/skills/verify-graham/control-graham.mjs cleanup
 ```
 
-`npm run verify:feed` is `verify-feed`. It seeds the local catalogue, then opens a signed-out browser at 1440×900, 1280×720, and 390×844. The checks fail until one Pacific-day grid is on screen, Today names the night refresh, each card shows its shop, a shop filter leaves only that shop, there is no shop heading and no sign-in control, and two saves are the wishlist, newest first. The photo check still fails on the 1440 viewport, where the 240px `tiny.png` fixture is drawn wider than its file, so the command exits 1. `--label` chooses the screenshot folder. The script uses `before`. `GRAHAM_WEB_PORT` serves this worktree on that port. There is no `npm run verify:drops`. The CLI command `verify-drops` is the notify-function proof.
+`npm run verify:feed` is `verify-feed`. It seeds the local catalogue, then opens a signed-out browser at 1440×900, 1280×720, and 390×844. The checks fail until one Pacific-day grid is on screen, the first day heading includes the refresh line, each card shows its shop, a shop filter leaves only that shop, there is no shop heading and no sign-in control, and two saves are the wishlist, newest first. It does not open Browse. The photo check still fails on the 1440 viewport, where the 240px `tiny.png` fixture is drawn wider than its file, so the command exits 1. `--label` chooses the screenshot folder. The script uses `before`. `GRAHAM_WEB_PORT` serves this worktree on that port. There is no `npm run verify:drops`. The CLI command `verify-drops` is the notify-function proof.
 
 Fixture people, created by `seed`:
 
@@ -102,14 +103,14 @@ Fixture people, created by `seed`:
 
 `notify-drops` POSTs to the local function with the service-role JWT and `x-graham-cron-secret`. The edge runtime's `EXPO_PUSH_URL` is `http://graham-push-capture:8799/push`. The function ignores that override unless `SUPABASE_URL` is a local host, so a hosted function still posts to `https://exp.host/--/api/v2/push/send`.
 
-`screenshot` opens `/` or `/saved` in headless Chromium at 390×844. It does not sign in. `/` waits for a day heading, or for `No watches yet.` `/saved` presses the Wishlist tab and waits for a card, or for `Nothing saved yet. Tap the heart on a watch to keep it here.` Any other route fails. The buyer app has no sign-in sheet, Messages tab, Profile, or Drops screen.
+`screenshot` opens `/`, `/browse`, or `/saved` in headless Chromium at 390×844. It does not sign in. `/` waits for a day heading, or for `No watches yet.` `/browse` presses Browse and waits for a card, or for `No watches yet.`, and fails if a day heading is on screen. `/saved` presses the Wishlist tab and waits for a card, or for `Nothing saved yet. Tap the heart on a watch to keep it here.` Any other route fails. The buyer app has no sign-in sheet, Messages tab, Profile, or Drops screen.
 
 Stable handles, not coordinates:
 
 - New tab: tab `New`
 - Browse tab: tab `Browse`
 - Wishlist tab: tab `Wishlist`, or `Wishlist, N` when saves are on this device
-- Day heading: `feed-day` (`Today (Mon D)`, `Yesterday (Mon D)`, or a weekday and date). The first day also shows `feed-refresh` when a refresh has finished
+- Day heading: `feed-day` (`Today (Mon D)`, `Yesterday (Mon D)`, or a weekday and date). On New, the first day also shows `feed-refresh` when a successful refresh is stored (`Catalog refreshed today at h:mm AM PT`). Browse has no day heading and no refresh line
 - Card: `feed-card`. The maker and the reference are their own lines. The year and the price share one line. The shop name is `feed-card-dealer`. `dealer-icon` is the logo when the shop has one
 - Filters: `filter-rail` on the left at 1024 wide and up. Below that, button `Filters` (`filter-open`) opens the same panel. A shop row is `filter-dealers-<id>`
 - Save: button `Save`, then `Remove from wishlist`
