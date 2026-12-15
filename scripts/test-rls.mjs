@@ -2642,6 +2642,35 @@ console.log('\noperators');
     `got ${hiddenLedger.status}`
   );
 
+  const successAt = '2099-06-01T13:14:00.000Z';
+  const seededRefresh = await fetch(`${URL}/rest/v1/refresh_runs`, {
+    method: 'POST',
+    headers: { ...admin, Prefer: 'return=minimal' },
+    body: JSON.stringify([
+      { dealer_id: dealerId, ok: true, skipped: false, finished_at: successAt, error: null },
+      { dealer_id: dealerId, ok: false, skipped: false, finished_at: '2099-06-02T13:14:00.000Z', error: 'later' },
+      { dealer_id: dealerId, ok: true, skipped: true, finished_at: '2099-06-03T13:14:00.000Z', error: null },
+    ]),
+  });
+  const guestRefresh = await api('/rest/v1/rpc/catalogue_refreshed_at', { method: 'POST', body: {} });
+  const buyerRefresh = await api('/rest/v1/rpc/catalogue_refreshed_at', {
+    token: buyer.token,
+    method: 'POST',
+    body: {},
+  });
+  check(
+    'a guest reads the latest successful refresh, not a later failure or skip',
+    seededRefresh.ok &&
+      guestRefresh.status === 200 &&
+      new Date(guestRefresh.body).toISOString() === new Date(successAt).toISOString() &&
+      new Date(buyerRefresh.body).toISOString() === new Date(successAt).toISOString(),
+    `${seededRefresh.status} guest ${guestRefresh.status} ${JSON.stringify(guestRefresh.body)}`
+  );
+  await fetch(`${URL}/rest/v1/refresh_runs?finished_at=gte.2099-01-01T00:00:00Z`, {
+    method: 'DELETE',
+    headers: admin,
+  });
+
   await publish(buyer.token, 'approved');
 
   // ---------------------------------------------------------------------

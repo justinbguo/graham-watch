@@ -7,7 +7,7 @@ import { feed, inset, layout, space, type, type Theme } from '@/lib/design';
 import { useThemedStyles } from '@/providers/theme';
 
 import { FeedCard } from './FeedCard';
-import { catalogueToday, feedColumns, feedRows, refreshScheduleLabel, type FeedRow } from './rows';
+import { catalogueToday, feedColumns, feedRows, type FeedRow } from './rows';
 import { useCatalogueClock } from './useCatalogueClock';
 
 export function FeedGrid({
@@ -18,6 +18,7 @@ export function FeedGrid({
   refreshing,
   onRefresh,
   footer,
+  refreshLabel = null,
 }: {
   watches: readonly FeedWatch[];
   days: boolean;
@@ -26,6 +27,7 @@ export function FeedGrid({
   refreshing?: boolean;
   onRefresh?: () => void;
   footer?: ReactElement | null;
+  refreshLabel?: string | null;
 }) {
   const styles = useThemedStyles(gridStyles);
   const [listWidth, setListWidth] = useState(0);
@@ -33,7 +35,6 @@ export function FeedGrid({
   const columns = feedColumns(listWidth, feed);
   const cardWidth = Math.max(0, Math.floor((contentWidth - feed.columnGap * (columns - 1)) / columns));
   const now = useCatalogueClock();
-  const refreshSchedule = useMemo(() => refreshScheduleLabel(now), [now]);
   const rows = useMemo(
     () => (listWidth ? feedRows(watches, columns, { days, today: catalogueToday(now) }) : []),
     [watches, columns, days, listWidth, now],
@@ -46,9 +47,9 @@ export function FeedGrid({
           <Text testID="feed-day" accessibilityRole="header" style={styles.day}>
             {item.label}
           </Text>
-          {item.isFirst ? (
-            <Text testID="feed-refresh-schedule" style={styles.refreshSchedule}>
-              {refreshSchedule}
+          {item.isFirst && refreshLabel ? (
+            <Text testID="feed-refresh" style={styles.refreshNote}>
+              {refreshLabel}
             </Text>
           ) : null}
         </View>
@@ -102,7 +103,7 @@ const gridStyles = (theme: Theme) => ({
     ...type.title,
     color: theme.color.text,
   },
-  refreshSchedule: {
+  refreshNote: {
     ...type.caption,
     color: theme.color.textMuted,
   },

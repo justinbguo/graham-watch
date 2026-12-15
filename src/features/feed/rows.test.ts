@@ -8,10 +8,11 @@ import {
   dedupeWatches,
   feedColumns,
   feedRows,
+  catalogueRefreshLabel,
   msUntilNextCatalogueDay,
+  msUntilRefreshLabelChange,
   photoFrameSize,
   photoSize,
-  refreshScheduleLabel,
 } from './rows.ts';
 
 const today = '2026-12-09';
@@ -35,19 +36,46 @@ test('a day is named Today, Yesterday, then its weekday and date', () => {
   assert.equal(dayLabel('2025-12-31', '2026-01-01'), 'Yesterday (Dec 31, 2025)');
 });
 
-test('refresh schedule shows 10:00 PM Pacific and the matching UK time', () => {
+test('the refresh line names today, yesterday, or the date once the finish is 30 hours old', () => {
+  const morning = new Date('2026-12-14T14:14:00Z');
   assert.equal(
-    refreshScheduleLabel(new Date('2026-12-09T18:00:00Z')),
-    'Each night, the catalog refreshes at 10:00 PM PST (6:00 AM GMT)',
+    catalogueRefreshLabel(morning, new Date('2026-12-14T20:00:00Z')),
+    'Catalog refreshed today at 6:14 AM PT',
   );
   assert.equal(
-    refreshScheduleLabel(new Date('2026-07-01T18:00:00Z')),
-    'Each night, the catalog refreshes at 10:00 PM PDT (6:00 AM BST)',
+    catalogueRefreshLabel(morning, new Date('2026-12-15T18:00:00Z')),
+    'Catalog refreshed yesterday at 6:14 AM PT',
   );
   assert.equal(
-    refreshScheduleLabel(new Date('2026-03-15T18:00:00Z')),
-    'Each night, the catalog refreshes at 10:00 PM PDT (5:00 AM GMT)',
+    catalogueRefreshLabel(morning, new Date('2026-12-15T20:14:00Z')),
+    'Catalog refreshed Dec 14 at 6:14 AM PT',
   );
+  assert.equal(
+    catalogueRefreshLabel(new Date('2026-07-14T13:14:00Z'), new Date('2026-07-14T20:00:00Z')),
+    'Catalog refreshed today at 6:14 AM PT',
+  );
+  assert.equal(
+    catalogueRefreshLabel(new Date('2025-12-14T14:14:00Z'), new Date('2026-12-14T18:00:00Z')),
+    'Catalog refreshed Dec 14, 2025 at 6:14 AM PT',
+  );
+  assert.equal(catalogueRefreshLabel(null, morning), null);
+  assert.equal(catalogueRefreshLabel(new Date(Number.NaN), morning), null);
+});
+
+test('the refresh line changes at Pacific midnight, then again 30 hours after the finish', () => {
+  const morning = new Date('2026-12-14T14:14:00Z');
+  const during = new Date('2026-12-14T16:00:00Z');
+  const untilMidnight = msUntilRefreshLabelChange(morning, during);
+  assert.equal(untilMidnight, new Date('2026-12-15T08:00:00Z').getTime() - during.getTime());
+  assert.equal(
+    catalogueRefreshLabel(morning, new Date(during.getTime() + (untilMidnight ?? 0))),
+    'Catalog refreshed yesterday at 6:14 AM PT',
+  );
+  const nextAfternoon = new Date('2026-12-15T18:00:00Z');
+  const untilDate = msUntilRefreshLabelChange(morning, nextAfternoon);
+  assert.equal(untilDate, new Date('2026-12-15T20:14:00Z').getTime() - nextAfternoon.getTime());
+  assert.equal(msUntilRefreshLabelChange(morning, new Date('2026-12-16T18:00:00Z')), null);
+  assert.equal(msUntilRefreshLabelChange(null, during), null);
 });
 
 test('msUntilNextCatalogueDay hits Pacific midnight across standard and DST days', () => {

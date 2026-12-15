@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, useWindowDimensions, View } from 'react-native';
 
 import { Button, Centered, Message, Spinner } from '@/components/ui';
+import { useCatalogueRefreshedAt } from '@/data/catalogueRefresh';
 import { useFeed } from '@/data/feed';
 import { FilterPanel } from '@/features/filters/FilterPanel';
 import { FilterSheet } from '@/features/filters/FilterSheet';
@@ -11,6 +12,7 @@ import { feed, inset, layout, space, stack } from '@/lib/design';
 
 import { FeedGrid } from './FeedGrid';
 import { dedupeWatches } from './rows';
+import { useRefreshLabel } from './useRefreshLabel';
 
 export function BuyFeed() {
   const { width } = useWindowDimensions();
@@ -19,6 +21,8 @@ export function BuyFeed() {
   const [refreshing, setRefreshing] = useState(false);
   const spec = useMemo(() => toFeedSpec(filters), [filters]);
   const query = useFeed(spec);
+  const refreshed = useCatalogueRefreshedAt();
+  const refreshLabel = useRefreshLabel(refreshed.data ?? null);
   const { facets, refetch: refetchFacets } = useFacets(spec);
   const watches = useMemo(() => dedupeWatches(query.data?.pages.flat() ?? []), [query.data]);
 
@@ -30,7 +34,7 @@ export function BuyFeed() {
 
   const handleRefresh = () => {
     setRefreshing(true);
-    void Promise.all([query.refetch(), refetchFacets()]).finally(() => setRefreshing(false));
+    void Promise.all([query.refetch(), refetchFacets(), refreshed.refetch()]).finally(() => setRefreshing(false));
   };
 
   const footer = query.isFetchingNextPage ? (
@@ -75,6 +79,7 @@ export function BuyFeed() {
         refreshing={refreshing}
         onRefresh={handleRefresh}
         footer={footer}
+        refreshLabel={refreshLabel}
       />
     );
   })();

@@ -2097,7 +2097,7 @@ const commands = {
   'verify-operator': () => commandVerifyOperator(dryRun),
   'verify-operator-catalog': () => commandVerifyOperatorCatalog(dryRun),
   'verify-publish-resume': () => commandVerifyPublishResume(dryRun),
-  'seed-feed': () => commandSeedFeed({ dryRun, api, requireStack, fail, ok }),
+  'seed-feed': () => commandSeedFeed({ dryRun, api, requireStack, fail, ok, skillDir: SKILL }),
   'verify-feed': () =>
     commandVerifyFeed({
       dryRun,
