@@ -4,7 +4,7 @@ New is the catalogue. Every watch on the deck sits under one heading per Pacific
 
 ## Sub-features
 
-- `feed`: the New tab, route `/`. `buyer_feed` returns 48 rows a page for the current filter spec. The client does not sort.
+- `feed`: the New tab, route `/`. `buyer_feed` returns 48 rows a page for the current filter spec and skips a listing with `on_new` false. A shop's first read publishes those watches and they stay off New. A watch added on a later refresh is `on_new` true. The client does not sort.
 - `day-heading`: `Today (Mon D)`, `Yesterday (Mon D)`, or a weekday and date. A previous Pacific year includes the year. The first day heading includes `feed-refresh` when a successful refresh is stored. The line is `Catalog refreshed today at h:mm AM PT`, or yesterday, while that finish is under 30 hours old. After that it names the date. No successful `refresh_runs` row means no line. The job runs at 6:00 AM Pacific. Day headings re-read the Pacific date at midnight, when the tab regains focus, and when the app comes forward. The refresh line updates at Pacific midnight and 30 hours after the finish, and when the list is pulled to refresh. Browse does not show this line.
 - `card`: maker, reference or model, year, price, and `feed-card-dealer`. `dealer-icon` when `dealer_logo_url` is set. The photo is the stored file, drawn at the card's width, with height following the file. There is no crop and no resized URL. The text is the width of the card.
 - `filters`: `filter-rail` on the left at 1024 wide and up. Below that, `filter-open` opens the same panel as a sheet. Shop and brand counts come from `listing_facets_v2`. A chosen shop or brand with no matches stays in the list, with a count of 0.
@@ -27,7 +27,7 @@ Preconditions:
 ## Gotchas
 
 - A volume from an older checkout can answer a dealers read while `buyer_feed` is missing. Reset with `supabase db reset --local` and run `up` again. Never pass `--linked`.
-- The feed hides a Rolex, a year after 1985, a case width under 33mm, a shop that is not approved, and a watch with fewer than three photos. A null year stays, a null case size stays, and 33mm stays.
+- The feed hides a Rolex, a year after 1985, a case width under 33mm, a shop that is not approved, a watch with fewer than three photos, and a listing with `on_new` false. A null year stays, a null case size stays, and 33mm stays. `seed-feed` leaves `on_new` at its default true, so the fixture stays on New.
 - `screenshot /` does not sign in. `--as` is ignored.
 - A fixture listing left by `verify-drops` can sit in Today ahead of these shops, because Test Bench's id sorts first. That card's host does not resolve, and the dealer-page check fails. Run `verify-feed` before that import, or reset the local database first.
 - `seed-feed` writes one successful `refresh_runs` row so the refresh line is on screen. A volume from an older checkout can still serve the feed while `catalogue_refreshed_at` is missing, and then the line stays blank. Reset with `supabase db reset --local` and run `up` again. Never pass `--linked`.

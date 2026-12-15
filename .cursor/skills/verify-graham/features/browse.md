@@ -1,6 +1,6 @@
 # Browse
 
-Browse is the same card grid as New, without day headings and without the refresh line. `buyer_browse` returns 48 rows a page. The order is `browse_score` descending, then newest. The score is a number on the listing. The weights that produce it stay on the server. Every new row starts at 0, so Browse is newest first until a full refresh scores the catalogue. Filters are the same as New. A press opens the dealer's page in a new tab. The heart saves that watch on this device and does not open the dealer.
+Browse is the same card grid as New, without day headings and without the refresh line. A shop's first read stays off New and stays on this list. `buyer_browse` does not look at `on_new`. `buyer_browse` returns 48 rows a page. The order is `browse_score` descending, then newest. The score is a number on the listing. The weights that produce it stay on the server. Every new row starts at 0, so Browse is newest first until a full refresh scores the catalogue. Filters are the same as New. A press opens the dealer's page in a new tab. The heart saves that watch on this device and does not open the dealer.
 
 ## Sub-features
 
