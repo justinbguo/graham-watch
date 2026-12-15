@@ -10,8 +10,8 @@ export type FeedRow<T extends Dated> =
   | { kind: 'cards'; key: string; watches: T[] };
 
 const CATALOGUE_ZONE = 'America/Los_Angeles';
-const UK_ZONE = 'Europe/London';
 const DAY_MS = 86_400_000;
+const FRESH_MS = 30 * 60 * 60 * 1000;
 
 export function catalogueToday(now: Date): string {
   return new Intl.DateTimeFormat('en-CA', {
@@ -50,22 +50,6 @@ export function dayLabel(day: string, today: string): string {
   }).format(date);
 }
 
-function formatRefreshTime(date: Date, timeZone: string): string {
-  const time = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(date);
-  const zoneLocale = timeZone === UK_ZONE ? 'en-GB' : 'en-US';
-  const zone = new Intl.DateTimeFormat(zoneLocale, {
-    timeZone,
-    timeZoneName: 'short',
-  })
-    .formatToParts(date)
-    .find((part) => part.type === 'timeZoneName')?.value;
-  return zone ? `${time} ${zone}` : time;
-}
-
 function zoneOffsetMs(instant: Date, timeZone: string): number {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
@@ -89,20 +73,63 @@ function pacificWallInstant(year: number, month: number, date: number, hour: num
   return new Date(wall - zoneOffsetMs(new Date(first), CATALOGUE_ZONE));
 }
 
-function pacificRefreshInstant(now: Date): Date {
-  const [year, month, date] = catalogueToday(now).split('-').map(Number);
-  return pacificWallInstant(year, month, date, 22);
-}
-
 export function msUntilNextCatalogueDay(now: Date): number {
   const [year, month, date] = catalogueToday(now).split('-').map(Number);
   const nextMidnight = pacificWallInstant(year, month, date + 1, 0);
   return Math.max(1000, nextMidnight.getTime() - now.getTime());
 }
 
-export function refreshScheduleLabel(now: Date): string {
-  const refreshAt = pacificRefreshInstant(now);
-  return `Each night, the catalog refreshes at ${formatRefreshTime(refreshAt, CATALOGUE_ZONE)} (${formatRefreshTime(refreshAt, UK_ZONE)})`;
+function shiftDay(day: string, delta: number): string {
+  const date = dayStart(day);
+  date.setUTCDate(date.getUTCDate() + delta);
+  return date.toISOString().slice(0, 10);
+}
+
+function pacificClock(date: Date): string {
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: CATALOGUE_ZONE,
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date);
+}
+
+function pacificDatePhrase(day: string, today: string): string {
+  const date = dayStart(day);
+  const now = dayStart(today);
+  const yearOption = date.getUTCFullYear() === now.getUTCFullYear() ? {} : { year: 'numeric' as const };
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'UTC',
+    month: 'short',
+    day: 'numeric',
+    ...yearOption,
+  }).format(date);
+}
+
+export function catalogueRefreshLabel(refreshedAt: Date | null, now: Date): string | null {
+  if (!refreshedAt || Number.isNaN(refreshedAt.getTime())) return null;
+  const age = now.getTime() - refreshedAt.getTime();
+  const refreshedDay = catalogueToday(refreshedAt);
+  const today = catalogueToday(now);
+  const when =
+    age >= FRESH_MS
+      ? pacificDatePhrase(refreshedDay, today)
+      : refreshedDay === today
+        ? 'today'
+        : refreshedDay === shiftDay(today, -1)
+          ? 'yesterday'
+          : pacificDatePhrase(refreshedDay, today);
+  return `Catalog refreshed ${when} at ${pacificClock(refreshedAt)} PT`;
+}
+
+export function msUntilRefreshLabelChange(refreshedAt: Date | null, now: Date): number | null {
+  const current = catalogueRefreshLabel(refreshedAt, now);
+  if (!current || !refreshedAt) return null;
+  const [year, month, date] = catalogueToday(now).split('-').map(Number);
+  const marks = [refreshedAt.getTime() + FRESH_MS, pacificWallInstant(year, month, date + 1, 0).getTime()];
+  for (const at of marks.filter((mark) => mark > now.getTime()).sort((a, b) => a - b)) {
+    if (catalogueRefreshLabel(refreshedAt, new Date(at)) !== current) return at - now.getTime();
+  }
+  return null;
 }
 
 export function dedupeWatches<T extends { id: string }>(watches: readonly T[]): T[] {

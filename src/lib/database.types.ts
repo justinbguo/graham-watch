@@ -1875,6 +1875,7 @@ export type Database = {
       }
       catalogue_refresh_dispatch_preview: { Args: never; Returns: Json }
       catalogue_refresh_due: { Args: { p_now?: string }; Returns: boolean }
+      catalogue_refreshed_at: { Args: never; Returns: string }
       claim_code_digest: {
         Args: { p_code: string; p_salt: string }
         Returns: string
