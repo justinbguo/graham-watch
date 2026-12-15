@@ -1,12 +1,12 @@
 import { Screen } from '@/components/ui';
-import { BuyFeed } from '@/features/feed/BuyFeed';
+import { CatalogueFeed } from '@/features/feed/CatalogueFeed';
 
 export { TabErrorBoundary as ErrorBoundary } from '@/components/ErrorState';
 
-export default function Buy() {
+export default function NewTab() {
   return (
     <Screen inTabs width="window">
-      <BuyFeed />
+      <CatalogueFeed dated />
     </Screen>
   );
 }

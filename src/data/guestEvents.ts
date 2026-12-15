@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabase';
 const GUEST_KEY = 'graham.guest.key';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export type GuestSurface = 'buy' | 'wishlist';
+export type GuestSurface = 'buy' | 'browse' | 'wishlist';
 
 let guestKey: Promise<string> | null = null;
 

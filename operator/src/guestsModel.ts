@@ -68,8 +68,9 @@ const ACTIONS: Record<string, string> = {
 };
 
 const SURFACES: Record<string, string> = {
-  buy: 'Buy',
-  buy_grid: 'Buy grid',
+  buy: 'New',
+  buy_grid: 'New grid',
+  browse: 'Browse',
   search: 'Search',
   new: 'New',
   drops: 'Drops',

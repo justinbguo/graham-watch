@@ -50,6 +50,7 @@ export type FeedWatch = {
   createdAt: string;
   day: string;
   photo: FeedPhoto | null;
+  browseScore?: number;
 };
 
 type Cursor = { p_after_day: string; p_after_dealer: string; p_after_at: string; p_after_id: string };
@@ -115,16 +116,46 @@ export async function fetchFeedWatches(ids: readonly string[]): Promise<FeedWatc
   );
 }
 
-export function useFeed(spec: FeedSpec | null) {
+export function useFeed(spec: FeedSpec | null, enabled = true) {
   return useInfiniteQuery({
     queryKey: ['feed', spec],
     queryFn: ({ pageParam }) => fetchFeedPage(pageParam, spec),
+    enabled,
     placeholderData: keepPreviousData,
     initialPageParam: null as Cursor | null,
     getNextPageParam: (page): Cursor | undefined => {
       const last = page.at(-1);
       if (page.length < PAGE_SIZE || !last) return undefined;
       return { p_after_day: last.day, p_after_dealer: last.dealerId, p_after_at: last.createdAt, p_after_id: last.id };
+    },
+  });
+}
+
+type BrowseCursor = { p_after_score: number; p_after_at: string; p_after_id: string };
+
+type BrowseRow = Row & { browse_score: number };
+
+async function fetchBrowsePage(cursor: BrowseCursor | null, spec: FeedSpec | null): Promise<FeedWatch[]> {
+  const { data, error } = await supabase.rpc('buyer_browse', {
+    ...cursor,
+    p_limit: PAGE_SIZE,
+    p_spec: spec ?? undefined,
+  });
+  if (error) throw error;
+  return (data as BrowseRow[]).map((row) => ({ ...toFeedWatch(row), browseScore: row.browse_score }));
+}
+
+export function useBrowse(spec: FeedSpec | null, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: ['browse', spec],
+    queryFn: ({ pageParam }) => fetchBrowsePage(pageParam, spec),
+    enabled,
+    placeholderData: keepPreviousData,
+    initialPageParam: null as BrowseCursor | null,
+    getNextPageParam: (page): BrowseCursor | undefined => {
+      const last = page.at(-1);
+      if (page.length < PAGE_SIZE || !last || last.browseScore == null) return undefined;
+      return { p_after_score: last.browseScore, p_after_at: last.createdAt, p_after_id: last.id };
     },
   });
 }

@@ -8,7 +8,7 @@ const MARK = require('../../assets/watch.svg');
 const MARK_ACTIVE = require('../../assets/watch-tab-active.svg');
 
 /**
- * The Buy tab. One drawing, `assets/watch.svg`, at `size.tabIcon`. The file's
+ * The New tab. One drawing, `assets/watch.svg`, at `size.tabIcon`. The file's
  * stroke is black, so the bar's colour is what shows: dim when idle, white
  * when this tab is on. There is no solid cut. The drawing is the outline.
  */

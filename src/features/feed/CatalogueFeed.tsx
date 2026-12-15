@@ -3,7 +3,7 @@ import { ActivityIndicator, ScrollView, useWindowDimensions, View } from 'react-
 
 import { Button, Centered, Message, Spinner } from '@/components/ui';
 import { useCatalogueRefreshedAt } from '@/data/catalogueRefresh';
-import { useFeed } from '@/data/feed';
+import { useBrowse, useFeed } from '@/data/feed';
 import { FilterPanel } from '@/features/filters/FilterPanel';
 import { FilterSheet } from '@/features/filters/FilterSheet';
 import { NO_FILTERS, toFeedSpec, type Filters } from '@/features/filters/spec';
@@ -14,15 +14,17 @@ import { FeedGrid } from './FeedGrid';
 import { dedupeWatches } from './rows';
 import { useRefreshLabel } from './useRefreshLabel';
 
-export function BuyFeed() {
+export function CatalogueFeed({ dated }: { dated: boolean }) {
   const { width } = useWindowDimensions();
   const railed = width >= feed.fourAcross;
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [refreshing, setRefreshing] = useState(false);
   const spec = useMemo(() => toFeedSpec(filters), [filters]);
-  const query = useFeed(spec);
+  const datedQuery = useFeed(spec, dated);
+  const browseQuery = useBrowse(spec, !dated);
+  const query = dated ? datedQuery : browseQuery;
   const refreshed = useCatalogueRefreshedAt();
-  const refreshLabel = useRefreshLabel(refreshed.data ?? null);
+  const refreshLabel = useRefreshLabel(dated ? (refreshed.data ?? null) : null);
   const { facets, refetch: refetchFacets } = useFacets(spec);
   const watches = useMemo(() => dedupeWatches(query.data?.pages.flat() ?? []), [query.data]);
 
@@ -73,8 +75,8 @@ export function BuyFeed() {
       <FeedGrid
         key={JSON.stringify(spec)}
         watches={watches}
-        days
-        surface="buy"
+        days={dated}
+        surface={dated ? 'buy' : 'browse'}
         onEndReached={loadMore}
         refreshing={refreshing}
         onRefresh={handleRefresh}

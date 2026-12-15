@@ -981,7 +981,7 @@ async function ensureSignedIn(page, email) {
   await dismissTaste(page);
   const gate = page.getByRole('button', { name: 'Log in or create an account' });
   const emailDoor = page.getByRole('button', { name: 'Continue with email' });
-  const buy = page.getByRole('tab', { name: 'Buy' });
+  const buy = page.getByRole('tab', { name: 'New' });
   try {
     await Promise.race([
       gate.waitFor({ state: 'visible', timeout: 30_000 }),
@@ -991,7 +991,7 @@ async function ensureSignedIn(page, email) {
   } catch (error) {
     fail(
       'The web export did not show sign-in or the tab bar.',
-      'The page should offer Log in or create an account, Continue with email, or the Buy tab when a session is already stored.',
+      'The page should offer Log in or create an account, Continue with email, or the New tab when a session is already stored.',
       { url: page.url(), text: (await pageText(page)).slice(0, 800), cause: error instanceof Error ? error.message : String(error) },
     );
   }
@@ -1059,10 +1059,10 @@ async function commandScreenshot(route, file) {
   }
   if (!file) fail('screenshot needs an output path.', 'Pass the png path after the route.');
   const pathOnly = route.split('?')[0];
-  if (pathOnly !== '/' && pathOnly !== '/saved') {
+  if (pathOnly !== '/' && pathOnly !== '/saved' && pathOnly !== '/browse') {
     fail(
       `screenshot has no screen for ${pathOnly}.`,
-      'The app is Buy at / and Wishlist at /saved. Sign-in, Messages, Profile, Drops, New, a shop page, and the inquiry sheet are gone.',
+      'The app is New at /, Browse at /browse, and Wishlist at /saved. Sign-in, Messages, Profile, Drops, a shop page, and the inquiry sheet are gone.',
     );
   }
   if (!webUp()) {
@@ -1073,32 +1073,47 @@ async function commandScreenshot(route, file) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(90_000);
   const target = `http://127.0.0.1:${WEB_PORT}${route}`;
-  const surface = pathOnly === '/' ? 'buy' : 'wishlist';
+  const surface = pathOnly === '/' ? 'new' : pathOnly === '/browse' ? 'browse' : 'wishlist';
   try {
     await page.goto(target, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('tab', { name: 'Buy' }).waitFor({ state: 'visible', timeout: 30_000 });
+    await page.getByRole('tab', { name: 'New' }).waitFor({ state: 'visible', timeout: 30_000 });
     if (surface === 'wishlist') await page.getByRole('tab', { name: 'Wishlist' }).click();
-    const ready = surface === 'buy'
+    if (surface === 'browse') await page.getByRole('tab', { name: 'Browse' }).click();
+    const ready = surface === 'new'
       ? [
           page.getByTestId('feed-day').first().waitFor({ state: 'visible', timeout: 20_000 }),
           page.getByText('No watches yet.', { exact: true }).waitFor({ state: 'visible', timeout: 20_000 }),
           page.getByText('The watches did not load.', { exact: true }).waitFor({ state: 'visible', timeout: 20_000 }),
         ]
-      : [
-          page.getByTestId('feed-card').first().waitFor({ state: 'visible', timeout: 20_000 }),
-          page.getByText('Nothing saved yet. Tap the heart on a watch to keep it here.', { exact: true }).waitFor({ state: 'visible', timeout: 20_000 }),
-          page.getByText('Your saved watches did not load.', { exact: true }).waitFor({ state: 'visible', timeout: 20_000 }),
-        ];
+      : surface === 'browse'
+        ? [
+            page.getByTestId('feed-card').first().waitFor({ state: 'visible', timeout: 20_000 }),
+            page.getByText('No watches yet.', { exact: true }).waitFor({ state: 'visible', timeout: 20_000 }),
+            page.getByText('The watches did not load.', { exact: true }).waitFor({ state: 'visible', timeout: 20_000 }),
+          ]
+        : [
+            page.getByTestId('feed-card').first().waitFor({ state: 'visible', timeout: 20_000 }),
+            page.getByText('Nothing saved yet. Tap the heart on a watch to keep it here.', { exact: true }).waitFor({ state: 'visible', timeout: 20_000 }),
+            page.getByText('Your saved watches did not load.', { exact: true }).waitFor({ state: 'visible', timeout: 20_000 }),
+          ];
     try {
       await Promise.any(ready);
     } catch (error) {
       fail(
-        surface === 'buy' ? 'Buy did not show the catalogue.' : 'Wishlist did not settle.',
-        surface === 'buy'
+        surface === 'new' ? 'New did not show the catalogue.' : surface === 'browse' ? 'Browse did not show the catalogue.' : 'Wishlist did not settle.',
+        surface === 'new'
           ? 'A loaded feed has a day heading. An empty catalogue says No watches yet.'
-          : 'A saved watch is a card. An empty list says Nothing saved yet.',
+          : surface === 'browse'
+            ? 'Browse is a card grid with no day heading. An empty catalogue says No watches yet.'
+            : 'A saved watch is a card. An empty list says Nothing saved yet.',
         { url: page.url(), text: (await pageText(page)).slice(0, 800), cause: error instanceof Error ? error.message : String(error) },
       );
+    }
+    if (surface === 'browse' && (await page.getByTestId('feed-day').count()) > 0) {
+      fail('Browse showed a day heading.', 'Browse is one list. Day headings stay on New.', {
+        url: page.url(),
+        text: (await pageText(page)).slice(0, 800),
+      });
     }
     await shoot(page, file);
     ok({ command: 'screenshot', route, path: path.resolve(file), surface });
