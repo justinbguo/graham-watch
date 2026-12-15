@@ -1,6 +1,6 @@
 ---
 name: verify-graham
-description: "Drive Graham locally and prove a user flow. Covers the Expo web build, the local Supabase stack (database, edge functions, and auth for the harness and the operator console), and the points where the operator console reads the same stack. Use after a change to Buy, Wishlist, Drops, import, or the operator console, before calling the work done."
+description: "Drive Graham locally and prove a user flow. Covers the Expo web build, the local Supabase stack (database, edge functions, and auth for the harness and the operator console), and the points where the operator console reads the same stack. Use after a change to New, Browse, Wishlist, Drops, import, or the operator console, before calling the work done."
 ---
 
 # Verify Graham
@@ -24,7 +24,7 @@ node .cursor/skills/verify-graham/control-graham.mjs up
 
 `up` is ready when stdout is JSON with `"ok": true`, `"ready": true`, and `"url": "http://127.0.0.1:54321"`. That means `supabase start` applied migrations and `supabase/seed.sql` on a new database, a dealers read succeeded, the push capture container is on the Supabase network, and `.env.local` points the app at that stack. A health check that returns before the dealers read is not ready. `up` waits for the read.
 
-`supabase start` does not migrate a database that already exists. A volume left from an older checkout can still answer a dealers read while Buy says `buyer_feed` is missing. Reset that local database with `supabase db reset --local` and run `up` again. Never pass `--linked` or a hosted database URL.
+`supabase start` does not migrate a database that already exists. A volume left from an older checkout can still answer a dealers read while New says `buyer_feed` is missing. Reset that local database with `supabase db reset --local` and run `up` again. Never pass `--linked` or a hosted database URL.
 
 `up` starts the database, auth, API, mailpit, and edge runtime. It does not start Studio, realtime, imgproxy, logflare, vector, or postgres-meta. The database CI job still starts the full stack. Verification does not need those services.
 
@@ -128,13 +128,13 @@ Proof files live in `/opt/cursor/artifacts/verify-graham` when `/opt/cursor/arti
 
 Standards for a proof:
 
-- Exercise the user path that still exists. Buy and Wishlist are `verify-feed`: a signed-out grid, a card that opens the dealer page, and a heart that saves on this device. The Drops buyer screens are gone. `verify-drops` inserts `dealer_follows` the way a client would, then calls the local function. It does not open a browser.
+- Exercise the user path that still exists. New and Wishlist are `verify-feed`: a signed-out grid, a card that opens the dealer page, and a heart that saves on this device. Browse is `screenshot /browse`. The Drops buyer screens are gone. `verify-drops` inserts `dealer_follows` the way a client would, then calls the local function. It does not open a browser.
 - Capture the action and the resulting state. `notify-drops` records the function response and the body the capture server stored. `drops-status` reads `drop_notifications` and `unseen_drop_count` as the buyer.
 - Check side effects. Exactly one `drop_notifications` row for the buyer, status `sent`, title `New watches`, listing id equal to the import. Exactly one captured push to the buyer's token, `data.kind` `drop`, `data.dealerId` the Test Bench id, `data.dropNotificationId` the row id. The quiet follower has no row and no push. The response's `skipped.noTokenWithListings` is at least 1. The buyer's `unseen` count is at least 1.
 - The push mock is the production boundary. `notify-drops` already posts to Expo's URL. Locally that URL is a capture server. Confirm the capture file received the payload. An empty capture with `sent: 1` is a failure, not a pass.
 - `--dry-run` does not open a socket to the function and does not start Docker. Trust that only after you see `"dryRun": true` and no new rows.
 
-A green `verify-drops` does not prove Buy or Wishlist. A green `verify-feed` does not prove the notify function.
+A green `verify-drops` does not prove New, Browse, or Wishlist. A green `verify-feed` does not prove Browse or the notify function.
 
 ## Cleanup
 

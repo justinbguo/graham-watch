@@ -37,7 +37,7 @@ export const CONTRACT = {
     'feed-card-dealer': 'The shop name, right of the maker. dealer-icon sits to its left when the shop has a logo.',
     'dealer-icon': 'The shop logo. Absent when dealers.logo_url is null. The feed fixture shops have no logo.',
     'filter-rail': 'Side filters at 1024 wide and up. Below that, filter-open opens the same panel as a sheet.',
-    'filter-dealers-<id>': 'Shop choice. Pressing it narrows Buy to that shop.',
+    'filter-dealers-<id>': 'Shop choice. Pressing it narrows New to that shop.',
     'feed-card-photo': 'img at the card width, height following the file. No object-fit and no resized URL.',
     'feed-card-maker': 'Maker.',
     'feed-card-reference': 'Reference, or the model when reference is null.',
