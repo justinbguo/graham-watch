@@ -1,5 +1,3 @@
--- Security definer: browse_weights grants nothing to anon or authenticated, and a shop update still has to score.
-
 alter type public.buyer_event_surface add value if not exists 'browse';
 
 create table public.browse_weights (
