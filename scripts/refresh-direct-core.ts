@@ -127,7 +127,8 @@ export async function refreshShopDirect(
       totals.retired += sync.retired;
       totals.relisted += sync.relisted;
       totals.skipped += sync.skipped;
-      if (sync.nextPage == null) {
+      if (sync.nextPage == null || sync.nextPage === startPage) {
+        if (sync.nextPage != null) break;
         await deps.clearResume?.(dealer);
         await deps.recordSync(dealer, {
           ...sync,

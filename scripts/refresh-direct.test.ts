@@ -116,6 +116,24 @@ Deno.test('a FIREKIDS-sized read that stops inside the budget resumes on the nex
   assertEquals(seen[1]?.readAt, stamp);
 });
 
+Deno.test('a slice that cannot open the next page stops instead of spinning', async () => {
+  let calls = 0;
+  const result = await refreshShopDirect(
+    dealer(1),
+    baseDeps({
+      budgetMs: 60_000,
+      syncCatalog: async (_dealer, slice) => {
+        calls += 1;
+        return sliceResult({ nextPage: slice?.startPage ?? 2, found: calls === 1 ? 1 : 0, added: calls === 1 ? 1 : 0 });
+      },
+    }),
+  );
+  assertEquals(calls, 2);
+  assertEquals(result.complete, false);
+  assertEquals(result.resumePage, 2);
+  assertEquals(result.retired, 0);
+});
+
 Deno.test('parseConcurrency falls back to default and clamps to ceiling', () => {
   assertEquals(parseConcurrency(undefined), DEFAULT_CONCURRENCY);
   assertEquals(parseConcurrency('0'), DEFAULT_CONCURRENCY);

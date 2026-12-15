@@ -192,6 +192,7 @@ const ADAPTERS: Record<
     fetchSelectItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
       maxPages: slice?.scheduled ? undefined : slice?.maxPages,
+      budgetMs: slice?.budgetMs,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
       known: slice?.known,
@@ -200,6 +201,7 @@ const ADAPTERS: Record<
     fetchShopwareItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
       maxPages: slice?.scheduled ? undefined : slice?.maxPages,
+      budgetMs: slice?.budgetMs,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
       known: slice?.known,
@@ -208,6 +210,7 @@ const ADAPTERS: Record<
     fetchWatchnetItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
       maxPages: slice?.scheduled ? undefined : slice?.maxPages,
+      budgetMs: slice?.budgetMs,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
       known: slice?.known,
@@ -216,6 +219,7 @@ const ADAPTERS: Record<
     fetchBaseItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
       maxPages: slice?.scheduled ? undefined : slice?.maxPages,
+      budgetMs: slice?.budgetMs,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
       known: slice?.known,
@@ -224,6 +228,7 @@ const ADAPTERS: Record<
     fetchEccubeItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
       maxPages: slice?.scheduled ? undefined : slice?.maxPages,
+      budgetMs: slice?.budgetMs,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
       known: slice?.known,
@@ -232,6 +237,7 @@ const ADAPTERS: Record<
     fetchCareseItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
       maxPages: slice?.scheduled ? undefined : slice?.maxPages,
+      budgetMs: slice?.budgetMs,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
       known: slice?.known,
@@ -259,6 +265,7 @@ const ADAPTERS: Record<
     fetchSquarespaceItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
       maxPages: slice?.scheduled ? undefined : slice?.maxPages,
+      budgetMs: slice?.budgetMs,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
       known: slice?.known,
@@ -268,6 +275,7 @@ const ADAPTERS: Record<
       startPage: slice?.startPage,
       maxPages: slice?.maxPages,
       pageSize: slice?.pageSize,
+      budgetMs: slice?.budgetMs,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
     }),
@@ -275,6 +283,7 @@ const ADAPTERS: Record<
     fetchWixItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
       maxPages: slice?.scheduled ? undefined : slice?.maxPages,
+      budgetMs: slice?.budgetMs,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
     }),
