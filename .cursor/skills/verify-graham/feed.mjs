@@ -32,7 +32,7 @@ export const CONTRACT = {
   testIds: {
     'feed-list': 'Scroll container for the one Pacific-day grid.',
     'feed-day': 'Heading. Today (Mon D), Yesterday (Mon D), or Weekday, Mon D. Add , YYYY when that Pacific year is not the current one.',
-    'feed-refresh-schedule': 'On the Today heading. Each night, the catalog refreshes at a Pacific time and a UK time.',
+    'feed-refresh': 'On the first day heading when catalogue_refreshed_at returns a finish. Catalog refreshed today, yesterday, or a date, at a Pacific time. Absent when that call returns null. The seeded feed has no successful refresh.',
     'feed-card': 'Link. data-listing-id is the listing id. href is listings.source_url. target is _blank.',
     'feed-card-dealer': 'The shop name, right of the maker. dealer-icon sits to its left when the shop has a logo.',
     'dealer-icon': 'The shop logo. Absent when dealers.logo_url is null. The feed fixture shops have no logo.',
@@ -538,7 +538,7 @@ function readGrid() {
   const dialog = document.querySelector('[role="dialog"], [role="alertdialog"]');
   const heading = document.querySelector('[data-testid="feed-day"]');
   const headingRect = heading ? heading.getBoundingClientRect() : null;
-  const schedule = document.querySelector('[data-testid="feed-refresh-schedule"]');
+  const schedule = document.querySelector('[data-testid="feed-refresh"]');
   return {
     shopHeadings: document.querySelectorAll('[data-testid="feed-shop"]').length,
     schedule: schedule ? schedule.textContent.trim() : '',
@@ -952,8 +952,8 @@ function checkGrid(views) {
     if (!view.grid.heading) examples.push(`${view.name}: no feed-day heading`);
     else if (!view.grid.heading.text.startsWith('Today (')) examples.push(`${view.name}: first heading is ${JSON.stringify(view.grid.heading.text)}`);
     else if (row.top != null && view.grid.heading.top >= row.top) examples.push(`${view.name}: the day heading is not above the first row`);
-    else if (!view.grid.schedule.includes('Each night, the catalog refreshes at')) {
-      examples.push(`${view.name}: Today has no refresh line`);
+    else if (view.grid.schedule && !view.grid.schedule.startsWith('Catalog refreshed ')) {
+      examples.push(`${view.name}: refresh line is ${JSON.stringify(view.grid.schedule)}`);
     }
     if (row.count !== view.columns) examples.push(`${view.name}: first row has ${row.count} cards, expected ${view.columns}`);
   }
