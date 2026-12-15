@@ -6092,6 +6092,128 @@ await (async () => {
   }
 })();
 
+console.log('\nbrowse rank');
+{
+  const read = await api('/rest/v1/browse_weights?select=*', { token: ANON });
+  check('a guest cannot read browse weights', read.status >= 400, `got ${read.status} ${JSON.stringify(read.body)?.slice(0, 160)}`);
+  const buyerRead = await api('/rest/v1/browse_weights?select=*', { token: buyer.token });
+  check(
+    'a signed-in buyer cannot read browse weights',
+    buyerRead.status >= 400,
+    `got ${buyerRead.status} ${JSON.stringify(buyerRead.body)?.slice(0, 160)}`,
+  );
+  const write = await api('/rest/v1/browse_weights', {
+    token: ANON,
+    method: 'POST',
+    prefer: 'return=minimal',
+    body: { group_key: 'brand', signal: 'brand', match: 'rankhigh', points: 40, reduce: 'max' },
+  });
+  check('a guest cannot write browse weights', write.status >= 400, `got ${write.status}`);
+  const rescore = await api('/rest/v1/rpc/refresh_browse_scores', { token: ANON, method: 'POST', body: {} });
+  check('a guest cannot rescore browse', rescore.status >= 400, `got ${rescore.status}`);
+  const points = await api('/rest/v1/rpc/listing_browse_points', { token: ANON, method: 'POST', body: {} });
+  check('a guest cannot call the score function', points.status >= 400, `got ${points.status}`);
+
+  const serviceHeaders = {
+    apikey: SERVICE,
+    Authorization: `Bearer ${SERVICE}`,
+    'Content-Type': 'application/json',
+    Prefer: 'return=representation',
+  };
+  const admin = { apikey: SERVICE, Authorization: `Bearer ${SERVICE}` };
+  const createdShops = [];
+  let rankUser = null;
+  const insertShop = async (permission) => {
+    const response = await fetch(`${URL}/rest/v1/dealers?select=id`, {
+      method: 'POST',
+      headers: serviceHeaders,
+      body: JSON.stringify({
+        name: `Browse ${permission} ${stamp}`,
+        website: `https://browse-${permission}-${stamp}.test`,
+        permission,
+        created_by: rankUser.id,
+      }),
+    });
+    const body = await response.json();
+    if (!response.ok) throw new Error(`dealer ${response.status} ${JSON.stringify(body)}`);
+    createdShops.push(body[0].id);
+    return body[0].id;
+  };
+  const watch = async (dealerId, createdAt, extra = {}) => {
+    const response = await fetch(`${URL}/rest/v1/listings?select=id,dealer_id,created_at,browse_score`, {
+      method: 'POST',
+      headers: serviceHeaders,
+      body: JSON.stringify({
+        dealer_id: dealerId,
+        imported_by: rankUser.id,
+        brand: 'Rankzero',
+        model: 'Plain',
+        year: 1960,
+        created_at: createdAt,
+        ...extra,
+      }),
+    });
+    const body = await response.json();
+    if (!response.ok) throw new Error(`listing ${response.status} ${JSON.stringify(body)}`);
+    const status = await attachGallery(body[0].id);
+    if (status < 200 || status >= 300) throw new Error(`photos ${status}`);
+    return body[0];
+  };
+  try {
+    rankUser = await createUser(`browse-importer-${stamp}@example.com`);
+    const shop = await insertShop('approved');
+    const high = await watch(shop, '1990-01-01T00:00:00.000Z', { brand: 'Rankhigh', model: 'First' });
+    const low = await watch(shop, '1991-01-01T00:00:00.000Z', { brand: 'Ranklow', model: 'Second' });
+    const newerZero = await watch(shop, '1999-06-02T00:00:00.000Z');
+    const olderZero = await watch(shop, '1999-06-01T00:00:00.000Z');
+    const sold = await watch(shop, '2000-01-01T00:00:00.000Z', { brand: 'Rankhigh', sold_at: '2000-01-02T00:00:00.000Z' });
+    const stored = await fetch(`${URL}/rest/v1/browse_weights`, {
+      method: 'POST',
+      headers: serviceHeaders,
+      body: JSON.stringify([
+        { group_key: 'brand', signal: 'brand', match: 'rankhigh', points: 40, reduce: 'max' },
+        { group_key: 'brand', signal: 'brand', match: 'ranklow', points: 1, reduce: 'max' },
+      ]),
+    });
+    const storedBody = await stored.text();
+    check('the service role can store browse weights', stored.status < 300, `got ${stored.status} ${storedBody.slice(0, 160)}`);
+    const scored = await fetch(`${URL}/rest/v1/rpc/refresh_browse_scores`, {
+      method: 'POST',
+      headers: { ...admin, 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    const scoredBody = await scored.json();
+    check('the service role can rescore browse', scored.status < 300 && typeof scoredBody === 'number' && scoredBody > 0, `got ${scored.status} ${JSON.stringify(scoredBody)?.slice(0, 160)}`);
+    const page = await api('/rest/v1/rpc/buyer_browse', {
+      method: 'POST',
+      body: { p_limit: 10, p_spec: { dealers: [shop] } },
+    });
+    const ids = Array.isArray(page.body) ? page.body.map((row) => row.id) : [];
+    check(
+      'browse orders a higher score before a lower score, then newest among ties, and skips a sold watch',
+      page.status === 200 && JSON.stringify(ids) === JSON.stringify([high.id, low.id, newerZero.id, olderZero.id]) && !ids.includes(sold.id),
+      `${page.status} ${JSON.stringify(ids)} expected ${JSON.stringify([high.id, low.id, newerZero.id, olderZero.id])}`,
+    );
+    const days = Array.isArray(page.body) ? page.body.map((row) => row.day) : [];
+    check('browse still returns a day column and does not group by it', days.length === 4 && days.every((day) => typeof day === 'string'), JSON.stringify(days));
+  } catch (error) {
+    check('the browse fixture seeded', false, error instanceof Error ? error.message : String(error));
+  } finally {
+    await fetch(`${URL}/rest/v1/browse_weights?id=not.is.null`, { method: 'DELETE', headers: admin });
+    await fetch(`${URL}/rest/v1/rpc/refresh_browse_scores`, {
+      method: 'POST',
+      headers: { ...admin, 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    for (const id of createdShops) {
+      await fetch(`${URL}/rest/v1/dealers?id=eq.${id}`, { method: 'DELETE', headers: admin });
+    }
+    if (rankUser?.id) {
+      await fetch(`${URL}/auth/v1/admin/users/${rankUser.id}`, { method: 'DELETE', headers: admin });
+    }
+  }
+}
+
 await cleanUp();
 
 console.log(failures === 0 ? '\nAll RLS checks passed.\n' : `\n${failures} RLS check(s) failed.\n`);

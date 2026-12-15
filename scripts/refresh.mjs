@@ -182,6 +182,8 @@ if (exitCode !== 0) {
   const purge = await purgeGuests();
   purgeStatus = purge.detail;
   if (!purge.ok) finalExit = 1;
+  const scored = await refreshBrowseScores();
+  if (!scored.ok) finalExit = 1;
 }
 
 if (!dealerId) {
@@ -251,6 +253,30 @@ async function refreshFxRates() {
   const summary = `${parsed.rows.length} currencies from ${parsed.date}, ${updated} listing(s) recomputed`;
   console.log(`Exchange rates: ${summary}.`);
   return summary;
+}
+
+async function refreshBrowseScores() {
+  let response;
+  try {
+    response = await request('/rest/v1/rpc/refresh_browse_scores', {
+      token: key,
+      method: 'POST',
+      body: {},
+    });
+  } catch (error) {
+    response = { ok: false, status: 0, body: { message: error instanceof Error ? error.message : String(error) } };
+  }
+  if (!response.ok) {
+    const detail = response.body?.message ?? response.body?.error ?? JSON.stringify(response.body);
+    const line = `Browse scores: could not rescore (${response.status}): ${detail}`;
+    console.error(line);
+    annotation('error', 'BrowseScore', line);
+    return { ok: false, detail: line };
+  }
+  const updated = typeof response.body === 'number' ? response.body : 0;
+  const line = `Browse scores: rescored ${updated} listing(s).`;
+  console.log(line);
+  return { ok: true, detail: line };
 }
 
 async function purgeGuests() {

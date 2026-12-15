@@ -247,6 +247,8 @@ if (exitCode !== 0) {
   const purge = await purgeGuests();
   purgeStatus = purge.detail;
   if (!purge.ok) finalExit = 1;
+  const scored = await refreshBrowseScores();
+  if (!scored.ok) finalExit = 1;
 }
 
 if (!dealerId) {
@@ -297,6 +299,20 @@ async function refreshFxRates() {
   const line = `Exchange rates: ${parsed.rows.length} currencies from ${parsed.date}, ${updated} listing(s) recomputed.`;
   console.log(line);
   return line;
+}
+
+async function refreshBrowseScores() {
+  const { data, error } = await supabase.rpc('refresh_browse_scores');
+  if (error) {
+    const line = `Browse scores: could not rescore: ${error.message}`;
+    console.error(line);
+    annotation('error', 'BrowseScore', line);
+    return { ok: false, detail: line };
+  }
+  const updated = typeof data === 'number' ? data : 0;
+  const line = `Browse scores: rescored ${updated} listing(s).`;
+  console.log(line);
+  return { ok: true, detail: line };
 }
 
 async function purgeGuests() {

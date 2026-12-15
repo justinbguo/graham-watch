@@ -106,9 +106,10 @@ Fixture people, created by `seed`:
 
 Stable handles, not coordinates:
 
-- Buy tab: tab `Buy`
+- New tab: tab `New`
+- Browse tab: tab `Browse`
 - Wishlist tab: tab `Wishlist`, or `Wishlist, N` when saves are on this device
-- Day heading: `feed-day` (`Today (Mon D)`, `Yesterday (Mon D)`, or a weekday and date). Today also shows `feed-refresh-schedule`
+- Day heading: `feed-day` (`Today (Mon D)`, `Yesterday (Mon D)`, or a weekday and date). The first day also shows `feed-refresh` when a refresh has finished
 - Card: `feed-card`. The maker and the reference are their own lines. The year and the price share one line. The shop name is `feed-card-dealer`. `dealer-icon` is the logo when the shop has one
 - Filters: `filter-rail` on the left at 1024 wide and up. Below that, button `Filters` (`filter-open`) opens the same panel. A shop row is `filter-dealers-<id>`
 - Save: button `Save`, then `Remove from wishlist`

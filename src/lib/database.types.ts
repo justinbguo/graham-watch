@@ -34,6 +34,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      browse_weights: {
+        Row: {
+          group_key: string
+          id: number
+          match: string | null
+          max_value: number | null
+          min_value: number | null
+          points: number
+          reduce: string
+          signal: string
+        }
+        Insert: {
+          group_key: string
+          id?: never
+          match?: string | null
+          max_value?: number | null
+          min_value?: number | null
+          points: number
+          reduce?: string
+          signal: string
+        }
+        Update: {
+          group_key?: string
+          id?: never
+          match?: string | null
+          max_value?: number | null
+          min_value?: number | null
+          points?: number
+          reduce?: string
+          signal?: string
+        }
+        Relationships: []
+      }
       buyer_events: {
         Row: {
           dealer_id: string | null
@@ -1245,6 +1278,7 @@ export type Database = {
           availability_checked_at: string | null
           brand: string
           brand_key: string | null
+          browse_score: number
           caliber: string | null
           case_material: Database["public"]["Enums"]["case_material"] | null
           case_size_mm: number | null
@@ -1280,6 +1314,7 @@ export type Database = {
           availability_checked_at?: string | null
           brand: string
           brand_key?: string | null
+          browse_score?: number
           caliber?: string | null
           case_material?: Database["public"]["Enums"]["case_material"] | null
           case_size_mm?: number | null
@@ -1315,6 +1350,7 @@ export type Database = {
           availability_checked_at?: string | null
           brand?: string
           brand_key?: string | null
+          browse_score?: number
           caliber?: string | null
           case_material?: Database["public"]["Enums"]["case_material"] | null
           case_size_mm?: number | null
@@ -1867,6 +1903,39 @@ export type Database = {
         Returns: Database["public"]["Enums"]["dealer_permission"]
       }
       brand_key: { Args: { p_brand: string }; Returns: string }
+      browse_fold: { Args: { p_text: string }; Returns: string }
+      browse_has_token: {
+        Args: { p_haystack: string; p_token: string }
+        Returns: boolean
+      }
+      buyer_browse: {
+        Args: {
+          p_after_at?: string
+          p_after_id?: string
+          p_after_score?: number
+          p_limit?: number
+          p_spec?: Json
+        }
+        Returns: {
+          brand: string
+          browse_score: number
+          created_at: string
+          currency: string
+          day: string
+          dealer_id: string
+          dealer_logo_url: string
+          dealer_name: string
+          id: string
+          model: string
+          photo_path: string
+          photo_url: string
+          price_cents: number
+          price_usd_cents: number
+          reference: string
+          source_url: string
+          year: number
+        }[]
+      }
       buyer_feed: {
         Args: {
           p_after_at?: string
@@ -2194,6 +2263,7 @@ export type Database = {
           availability_checked_at: string | null
           brand: string
           brand_key: string | null
+          browse_score: number
           caliber: string | null
           case_material: Database["public"]["Enums"]["case_material"] | null
           case_size_mm: number | null
@@ -2251,6 +2321,10 @@ export type Database = {
           dealer_id: string
           listing_id: string
         }[]
+      }
+      listing_browse_points: {
+        Args: { p_listing: Database["public"]["Tables"]["listings"]["Row"] }
+        Returns: number
       }
       listing_counts: {
         Args: {
@@ -2715,6 +2789,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      refresh_browse_scores: { Args: never; Returns: number }
       refresh_listing_usd_prices: { Args: never; Returns: number }
       register_push_token: {
         Args: { p_platform: string; p_token: string }
@@ -2778,6 +2853,7 @@ export type Database = {
           availability_checked_at: string | null
           brand: string
           brand_key: string | null
+          browse_score: number
           caliber: string | null
           case_material: Database["public"]["Enums"]["case_material"] | null
           case_size_mm: number | null
@@ -2946,6 +3022,7 @@ export type Database = {
         | "shop"
         | "profile"
         | "messages"
+        | "browse"
       case_material:
         | "steel"
         | "yellow_gold"
@@ -3198,6 +3275,7 @@ export const Constants = {
         "shop",
         "profile",
         "messages",
+        "browse",
       ],
       case_material: [
         "steel",

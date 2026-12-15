@@ -133,7 +133,7 @@ test('a detail keeps sessions, computes duration, sorts newest first, and summar
   assert.equal(ordered[0]?.durationMs, 150_000);
   const summary = summarizeSession(ordered[0]!);
   assert.equal(summary.eventCount, 2);
-  assert.deepEqual(summary.surfaces, ['Buy', 'Listing']);
+  assert.deepEqual(summary.surfaces, ['New', 'Listing']);
   assert.deepEqual(summary.dealers, ['Vault']);
   assert.equal(ordered[0]?.events[1]?.filter, '"speedmaster"');
 });

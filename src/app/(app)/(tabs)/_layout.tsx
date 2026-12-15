@@ -25,8 +25,17 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Buy',
+          title: 'New',
           tabBarIcon: ({ color, focused }) => <BuyTabIcon color={color} focused={focused} />,
+        }}
+      />
+      <Tabs.Screen
+        name="browse"
+        options={{
+          title: 'Browse',
+          tabBarIcon: ({ color }) => (
+            <MaterialCommunityIcons name="view-grid-outline" size={size.tabIcon} color={color} />
+          ),
         }}
       />
       <Tabs.Screen
