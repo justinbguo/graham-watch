@@ -2,6 +2,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@^2';
 
 import { extractListings } from './extract.ts';
 import { contentFingerprint, textFingerprint } from './hash.ts';
+import { freshRead } from './resume.ts';
 import { scrape } from './scrape.ts';
 import { fetchShopifyItems, type ShopifyIO } from './shopify.ts';
 import {
@@ -156,6 +157,23 @@ export function readStamp(input: string | undefined, now = Date.now()): string {
   return new Date(ms).toISOString();
 }
 
+function catalogReadAt(options: { scheduled?: boolean; readAt?: string }): string {
+  if (options.scheduled && options.readAt) {
+    const kept = freshRead({
+      nextPage: 1,
+      readAt: options.readAt,
+      found: 0,
+      added: 0,
+      changed: 0,
+      skipped: 0,
+    });
+    if (kept) return kept.readAt;
+  }
+  return readStamp(options.readAt);
+}
+
+const SCHEDULED_SHOPIFY_PAGES = 1;
+
 /**
  * Two ways in. If the site hands us its own structured data we take it, keeping
  * the shop's own stock state intact. Otherwise we scrape the page and ask the
@@ -174,6 +192,7 @@ const ADAPTERS: Record<
     fetchSelectItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
       maxPages: slice?.scheduled ? undefined : slice?.maxPages,
+      budgetMs: slice?.budgetMs,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
       known: slice?.known,
@@ -182,6 +201,7 @@ const ADAPTERS: Record<
     fetchShopwareItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
       maxPages: slice?.scheduled ? undefined : slice?.maxPages,
+      budgetMs: slice?.budgetMs,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
       known: slice?.known,
@@ -190,6 +210,7 @@ const ADAPTERS: Record<
     fetchWatchnetItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
       maxPages: slice?.scheduled ? undefined : slice?.maxPages,
+      budgetMs: slice?.budgetMs,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
       known: slice?.known,
@@ -198,6 +219,7 @@ const ADAPTERS: Record<
     fetchBaseItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
       maxPages: slice?.scheduled ? undefined : slice?.maxPages,
+      budgetMs: slice?.budgetMs,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
       known: slice?.known,
@@ -206,6 +228,7 @@ const ADAPTERS: Record<
     fetchEccubeItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
       maxPages: slice?.scheduled ? undefined : slice?.maxPages,
+      budgetMs: slice?.budgetMs,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
       known: slice?.known,
@@ -214,6 +237,7 @@ const ADAPTERS: Record<
     fetchCareseItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
       maxPages: slice?.scheduled ? undefined : slice?.maxPages,
+      budgetMs: slice?.budgetMs,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
       known: slice?.known,
@@ -230,7 +254,7 @@ const ADAPTERS: Record<
   shopify: (url, limit, minPhotos, slice) =>
     fetchShopifyItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
-      maxPages: slice?.maxPages,
+      maxPages: slice?.scheduled ? SCHEDULED_SHOPIFY_PAGES : slice?.maxPages,
       pageSize: slice?.pageSize,
       budgetMs: slice?.budgetMs,
       fetchText: slice?.fetchText,
@@ -241,6 +265,7 @@ const ADAPTERS: Record<
     fetchSquarespaceItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
       maxPages: slice?.scheduled ? undefined : slice?.maxPages,
+      budgetMs: slice?.budgetMs,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
       known: slice?.known,
@@ -250,6 +275,7 @@ const ADAPTERS: Record<
       startPage: slice?.startPage,
       maxPages: slice?.maxPages,
       pageSize: slice?.pageSize,
+      budgetMs: slice?.budgetMs,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
     }),
@@ -257,6 +283,7 @@ const ADAPTERS: Record<
     fetchWixItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
       maxPages: slice?.scheduled ? undefined : slice?.maxPages,
+      budgetMs: slice?.budgetMs,
       fetchText: slice?.fetchText,
       pause: slice?.pause,
     }),
@@ -493,7 +520,7 @@ export async function syncCatalog(
     complete: feedComplete,
     nextPage,
   } = await readCatalog(sourceUrl, limit, { ...options, known: knownCatalog });
-  const readAt = readStamp(options.readAt);
+  const readAt = catalogReadAt(options);
 
   // Either the whole read is pre-typed (the page path types every watch on the
   // way past) or none of it is. Mixing the two would make a ragged payload, and

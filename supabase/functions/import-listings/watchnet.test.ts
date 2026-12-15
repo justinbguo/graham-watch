@@ -302,6 +302,50 @@ Deno.test('maxPages 1 reads the shop and maxPages 8 stops after eight item pages
   assertEquals(whole?.nextPage, undefined);
 });
 
+Deno.test('a Watchnet read resumes at the next item and does not fetch the pages it already opened', async () => {
+  const cards = Array.from({ length: 6 }, (_, index) => {
+    const id = 2000 + index;
+    return `<li class="list-item__item"><a href="${ORIGIN}/en/item/view/${id}"><p class="list-item__ttl">Omega ${id}</p><p class="list-item__price-number">&yen;100,000</p></a></li>`;
+  }).join('');
+  const fetchText = (url: URL) => {
+    if (url.pathname === '/robots.txt') return Promise.resolve(respond(robotsTxt));
+    if (url.pathname === '/en/') return Promise.resolve(respond('<a href="/en/item/index/7">OMEGA</a>'));
+    if (url.pathname.endsWith('/sell_state:sell')) return Promise.resolve(respond(cards));
+    const id = url.pathname.split('/').pop() ?? '';
+    return Promise.resolve(respond(itemBody(id)));
+  };
+  const firstPages: string[] = [];
+  const first = await fetchWatchnetItems(ORIGIN, 100, 1, {
+    pause,
+    maxPages: 2,
+    fetchText: (url) => {
+      firstPages.push(url.pathname);
+      return fetchText(url);
+    },
+  });
+  assertEquals(first?.complete, false);
+  assertEquals(first?.nextPage, 3);
+  assertEquals(first?.items.map((item) => item.externalId), ['watchnet:2000', 'watchnet:2001']);
+
+  const secondPages: string[] = [];
+  const second = await fetchWatchnetItems(ORIGIN, 100, 1, {
+    pause,
+    startPage: first?.nextPage,
+    maxPages: 2,
+    fetchText: (url) => {
+      secondPages.push(url.pathname);
+      return fetchText(url);
+    },
+  });
+  assertEquals(second?.complete, false);
+  assertEquals(second?.nextPage, 5);
+  assertEquals(second?.items.map((item) => item.externalId), ['watchnet:2002', 'watchnet:2003']);
+  assertEquals(secondPages.includes('/en/item/view/2000'), false);
+  assertEquals(secondPages.includes('/en/item/view/2001'), false);
+  assertEquals(firstPages.includes('/en/item/index/7/sell_state:sell'), true);
+  assertEquals(secondPages.includes('/en/item/index/7/sell_state:sell'), true);
+});
+
 Deno.test('watchnet claims the saved website before Shopify, and another host is not fetched', async () => {
   const calls: string[] = [];
   const read = await adapterItems('https://watchnet.co.jp', 5, 1, {
