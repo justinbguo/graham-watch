@@ -1,0 +1,8 @@
+# robots.txt zu https://www.uhreneder.de/
+
+User-agent: *
+Disallow: /logs/
+Disallow: /__piwik/
+Disallow: /_error/
+
+Sitemap: https://www.uhreneder.de/sitemap.xml
