@@ -6214,6 +6214,341 @@ console.log('\nbrowse rank');
   }
 }
 
+console.log('\nopening stock');
+await (async () => {
+  const serviceHeaders = {
+    apikey: SERVICE,
+    Authorization: `Bearer ${SERVICE}`,
+    'Content-Type': 'application/json',
+    Prefer: 'return=representation',
+  };
+  const admin = { apikey: SERVICE, Authorization: `Bearer ${SERVICE}` };
+  const createdShops = [];
+  let opener = null;
+  const typed = {
+    brand: 'Omega',
+    model: 'Seamaster',
+    reference: '165.024',
+    year: 1968,
+    price_cents: 420000,
+    currency: 'USD',
+  };
+
+  const insertShop = async (name, extra = {}) => {
+    const response = await fetch(`${URL}/rest/v1/dealers?select=id,baselined_at`, {
+      method: 'POST',
+      headers: serviceHeaders,
+      body: JSON.stringify({
+        name,
+        website: `https://${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${stamp}.test`,
+        permission: 'approved',
+        created_by: opener.id,
+        ...extra,
+      }),
+    });
+    const body = await response.json();
+    if (!response.ok) throw new Error(`dealer ${response.status} ${JSON.stringify(body)}`);
+    createdShops.push(body[0].id);
+    return body[0];
+  };
+
+  const source = async (dealerId, externalId, extra = {}) => {
+    const response = await fetch(`${URL}/rest/v1/source_items?select=id,hold_reason,listing_id`, {
+      method: 'POST',
+      headers: serviceHeaders,
+      body: JSON.stringify({
+        dealer_id: dealerId,
+        provider: 'shopify',
+        external_id: externalId,
+        source_url: `https://${externalId}.test/products/watch`,
+        raw: { title: 'Omega Seamaster' },
+        text_hash: `t-${externalId}`,
+        content_hash: `c-${externalId}`,
+        publish: true,
+        available: true,
+        extracted: typed,
+        extracted_hash: `e-${externalId}`,
+        ...extra,
+      }),
+    });
+    const body = await response.json();
+    if (!response.ok) throw new Error(`source ${response.status} ${JSON.stringify(body)}`);
+    return body[0];
+  };
+
+  const apply = async (sourceId) => {
+    const response = await fetch(`${URL}/rest/v1/rpc/apply_source_item`, {
+      method: 'POST',
+      headers: { ...admin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_source_item_id: sourceId }),
+    });
+    const body = await response.json().catch(() => null);
+    return { status: response.status, body };
+  };
+
+  const listing = async (id) => {
+    const response = await fetch(
+      `${URL}/rest/v1/listings?id=eq.${id}&select=id,on_new,browse_score,year,price_cents,status,sold_at,sold_source`,
+      { headers: admin },
+    );
+    const body = await response.json();
+    if (!response.ok) throw new Error(`listing ${response.status} ${JSON.stringify(body)}`);
+    return body[0];
+  };
+
+  const ids = (result) => (Array.isArray(result.body) ? result.body.map((row) => row.id) : []);
+
+  try {
+    opener = await createUser(`opening-${stamp}@example.com`);
+    const shop = await insertShop(`Opening ${stamp}`);
+    const established = await insertShop(`Established ${stamp}`, { baselined_at: new Date().toISOString() });
+    check('a new shop has no baseline stamp', shop.baselined_at == null, JSON.stringify(shop));
+    check('an established shop keeps its baseline stamp', established.baselined_at != null);
+
+    const carried = await fetch(`${URL}/rest/v1/listings?select=id,on_new`, {
+      method: 'POST',
+      headers: serviceHeaders,
+      body: JSON.stringify({
+        dealer_id: established.id,
+        imported_by: opener.id,
+        brand: 'Omega',
+        model: 'Speedmaster',
+        year: 1965,
+        source_url: `https://established-${stamp}.test/products/speedmaster`,
+      }),
+    });
+    const carriedBody = await carried.json();
+    if (!carried.ok) throw new Error(`carried ${carried.status} ${JSON.stringify(carriedBody)}`);
+    const carriedId = carriedBody[0].id;
+    if ((await attachGallery(carriedId)) >= 300) throw new Error('carried photos');
+    const hidden = await fetch(`${URL}/rest/v1/listings?select=id,on_new,status`, {
+      method: 'POST',
+      headers: serviceHeaders,
+      body: JSON.stringify({
+        dealer_id: established.id,
+        imported_by: opener.id,
+        brand: 'Omega',
+        model: 'Geneve',
+        year: 1962,
+        status: 'hidden',
+        source_url: `https://established-${stamp}.test/products/geneve`,
+      }),
+    });
+    const hiddenBody = await hidden.json();
+    if (!hidden.ok) throw new Error(`hidden ${hidden.status} ${JSON.stringify(hiddenBody)}`);
+    const hiddenId = hiddenBody[0].id;
+    const linked = await source(established.id, `linked-${stamp}`, {
+      hold_reason: 'baseline',
+      listing_id: hiddenId,
+      publish: true,
+    });
+    const linkedQueue = await fetch(`${URL}/rest/v1/rpc/pending_source_items`, {
+      method: 'POST',
+      headers: { ...admin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_dealer_id: established.id, p_limit: 25 }),
+    });
+    const linkedRows = await linkedQueue.json();
+    check(
+      'a baseline row that already has a listing stays out of the publish queue',
+      linkedQueue.status < 300 && Array.isArray(linkedRows) && !linkedRows.some((row) => row.id === linked.id),
+      `${linkedQueue.status} ${JSON.stringify(linkedRows)?.slice(0, 180)}`,
+    );
+    const linkedApply = await apply(linked.id);
+    const hiddenAfter = await listing(hiddenId);
+    check(
+      'publishing does not revive a baseline row that already has a listing',
+      linkedApply.status >= 400 && hiddenAfter.status === 'hidden' && hiddenAfter.on_new === true,
+      `${linkedApply.status} ${JSON.stringify(hiddenAfter)}`,
+    );
+
+    const opening = await source(shop.id, `open-${stamp}`, { hold_reason: 'baseline' });
+    const queued = await fetch(`${URL}/rest/v1/rpc/pending_source_items`, {
+      method: 'POST',
+      headers: { ...admin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_dealer_id: shop.id, p_limit: 25 }),
+    });
+    const queuedRows = await queued.json();
+    check(
+      'a new shop baseline row with no listing is queued',
+      queued.status < 300 && Array.isArray(queuedRows) && queuedRows.some((row) => row.id === opening.id),
+      `${queued.status} ${JSON.stringify(queuedRows)?.slice(0, 180)}`,
+    );
+    const published = await apply(opening.id);
+    if (published.status !== 200 || typeof published.body !== 'string') {
+      throw new Error(`apply ${published.status} ${JSON.stringify(published.body)}`);
+    }
+    if ((await attachGallery(published.body)) >= 300) throw new Error('opening photos');
+    const openingRow = await listing(published.body);
+    const openingSource = await fetch(
+      `${URL}/rest/v1/source_items?id=eq.${opening.id}&select=hold_reason,listing_id`,
+      { headers: admin },
+    );
+    const openingSourceBody = await openingSource.json();
+    check(
+      'the first read publishes into Browse with a score and stays out of New',
+      openingRow.on_new === false &&
+        typeof openingRow.browse_score === 'number' &&
+        openingSourceBody[0]?.hold_reason == null &&
+        openingSourceBody[0]?.listing_id === published.body,
+      JSON.stringify({ openingRow, source: openingSourceBody[0] }),
+    );
+
+    const laterYear = await source(shop.id, `later-year-${stamp}`, {
+      hold_reason: 'baseline',
+      extracted: { ...typed, year: 1990, reference: 'modern-year' },
+    });
+    const laterYearApply = await apply(laterYear.id);
+    if (laterYearApply.status !== 200) throw new Error(`year apply ${laterYearApply.status}`);
+    if ((await attachGallery(laterYearApply.body)) >= 300) throw new Error('year photos');
+
+    const arrival = await source(shop.id, `arrival-${stamp}`, {
+      extracted: { ...typed, reference: 'arrival', price_cents: 390000 },
+    });
+    const arrivalApply = await apply(arrival.id);
+    if (arrivalApply.status !== 200) throw new Error(`arrival apply ${arrivalApply.status}`);
+    if ((await attachGallery(arrivalApply.body)) >= 300) throw new Error('arrival photos');
+    const arrivalRow = await listing(arrivalApply.body);
+    check('the next read publishes into New', arrivalRow.on_new === true, JSON.stringify(arrivalRow));
+
+    const follow = await fetch(`${URL}/rest/v1/dealer_follows`, {
+      method: 'POST',
+      headers: { ...admin, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ user_id: opener.id, dealer_id: shop.id }),
+    });
+    const drops = await fetch(`${URL}/rest/v1/rpc/drop_candidate_listings`, {
+      method: 'POST',
+      headers: { ...admin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_now: new Date().toISOString() }),
+    });
+    const dropBody = await drops.json();
+    const dropIds = Array.isArray(dropBody) ? dropBody.map((row) => row.id) : [];
+    check(
+      'opening stock is not a drop and the new arrival is',
+      follow.ok && drops.ok && !dropIds.includes(published.body) && dropIds.includes(arrivalApply.body),
+      `${follow.status} ${drops.status} ${JSON.stringify(dropIds)}`,
+    );
+
+    const feed = await api('/rest/v1/rpc/buyer_feed', {
+      method: 'POST',
+      body: { p_limit: 50, p_spec: { dealers: [shop.id, established.id] } },
+    });
+    const browse = await api('/rest/v1/rpc/buyer_browse', {
+      method: 'POST',
+      body: { p_limit: 50, p_spec: { dealers: [shop.id, established.id] } },
+    });
+    const feedIds = ids(feed);
+    const browseIds = ids(browse);
+    check(
+      'New shows the established catalogue and the new arrival, and skips the first read',
+      feed.status === 200 &&
+        feedIds.includes(carriedId) &&
+        feedIds.includes(arrivalApply.body) &&
+        !feedIds.includes(published.body) &&
+        !feedIds.includes(laterYearApply.body) &&
+        !feedIds.includes(hiddenId),
+      `${feed.status} ${JSON.stringify(feedIds)}`,
+    );
+    check(
+      'Browse shows the first read and still hides a post-1985 watch',
+      browse.status === 200 &&
+        browseIds.includes(published.body) &&
+        browseIds.includes(carriedId) &&
+        browseIds.includes(arrivalApply.body) &&
+        !browseIds.includes(laterYearApply.body),
+      `${browse.status} ${JSON.stringify(browseIds)}`,
+    );
+
+    const flipped = await fetch(`${URL}/rest/v1/listings?id=eq.${published.body}&select=on_new`, {
+      method: 'PATCH',
+      headers: serviceHeaders,
+      body: JSON.stringify({ on_new: true }),
+    });
+    const flippedBody = await flipped.json();
+    check(
+      'a direct edit cannot move opening stock onto New',
+      flipped.ok && flippedBody[0]?.on_new === false,
+      `${flipped.status} ${JSON.stringify(flippedBody)}`,
+    );
+
+    const repriced = await fetch(`${URL}/rest/v1/source_items?id=eq.${opening.id}`, {
+      method: 'PATCH',
+      headers: { ...admin, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        extracted: { ...typed, price_cents: 400000 },
+        text_hash: 't-reprice',
+        extracted_hash: 'e-reprice',
+        content_hash: 'c-reprice',
+      }),
+    });
+    const reapplied = await apply(opening.id);
+    const repricedRow = await listing(published.body);
+    check(
+      'a later refresh of opening stock keeps it out of New',
+      repriced.ok && reapplied.status === 200 && repricedRow.on_new === false && repricedRow.price_cents === 400000,
+      `${repriced.status} ${reapplied.status} ${JSON.stringify(repricedRow)}`,
+    );
+
+    const retired = await fetch(`${URL}/rest/v1/source_items?id=eq.${opening.id}`, {
+      method: 'PATCH',
+      headers: { ...admin, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ available: false }),
+    });
+    const swept = await fetch(`${URL}/rest/v1/rpc/sync_source_availability`, {
+      method: 'POST',
+      headers: { ...admin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_dealer_id: shop.id, p_seen_ids: [opening.id], p_read_complete: false }),
+    });
+    const soldRow = await listing(published.body);
+    const soldBrowse = await api('/rest/v1/rpc/buyer_browse', {
+      method: 'POST',
+      body: { p_limit: 50, p_spec: { dealers: [shop.id] } },
+    });
+    check(
+      'opening stock retires when the shop marks it unavailable',
+      retired.ok && swept.ok && soldRow.sold_at != null && soldRow.sold_source === 'feed_unavailable' && !ids(soldBrowse).includes(published.body),
+      `${retired.status} ${swept.status} ${JSON.stringify(soldRow)} ${JSON.stringify(ids(soldBrowse))}`,
+    );
+    const back = await fetch(`${URL}/rest/v1/source_items?id=eq.${opening.id}`, {
+      method: 'PATCH',
+      headers: { ...admin, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ available: true }),
+    });
+    const relisted = await fetch(`${URL}/rest/v1/rpc/sync_source_availability`, {
+      method: 'POST',
+      headers: { ...admin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_dealer_id: shop.id, p_seen_ids: [opening.id], p_read_complete: false }),
+    });
+    const relistedRow = await listing(published.body);
+    const relistedFeed = await api('/rest/v1/rpc/buyer_feed', {
+      method: 'POST',
+      body: { p_limit: 50, p_spec: { dealers: [shop.id] } },
+    });
+    const relistedBrowse = await api('/rest/v1/rpc/buyer_browse', {
+      method: 'POST',
+      body: { p_limit: 50, p_spec: { dealers: [shop.id] } },
+    });
+    check(
+      'a relisted opening watch returns to Browse and stays out of New',
+      back.ok &&
+        relisted.ok &&
+        relistedRow.sold_at == null &&
+        relistedRow.on_new === false &&
+        !ids(relistedFeed).includes(published.body) &&
+        ids(relistedBrowse).includes(published.body),
+      `${back.status} ${relisted.status} ${JSON.stringify(relistedRow)} feed ${JSON.stringify(ids(relistedFeed))} browse ${JSON.stringify(ids(relistedBrowse))}`,
+    );
+  } catch (error) {
+    check('the opening-stock fixture seeded', false, error instanceof Error ? error.message : String(error));
+  } finally {
+    for (const id of createdShops) {
+      await fetch(`${URL}/rest/v1/dealers?id=eq.${id}`, { method: 'DELETE', headers: admin });
+    }
+    if (opener?.id) {
+      await fetch(`${URL}/auth/v1/admin/users/${opener.id}`, { method: 'DELETE', headers: admin });
+    }
+  }
+})();
+
 await cleanUp();
 
 console.log(failures === 0 ? '\nAll RLS checks passed.\n' : `\n${failures} RLS check(s) failed.\n`);

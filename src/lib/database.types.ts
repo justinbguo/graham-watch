@@ -1297,6 +1297,7 @@ export type Database = {
           import_job_id: string | null
           imported_by: string | null
           model: string | null
+          on_new: boolean
           pacific_day: string | null
           photo_count: number
           price_cents: number | null
@@ -1333,6 +1334,7 @@ export type Database = {
           import_job_id?: string | null
           imported_by?: string | null
           model?: string | null
+          on_new?: boolean
           pacific_day?: string | null
           photo_count?: number
           price_cents?: number | null
@@ -1369,6 +1371,7 @@ export type Database = {
           import_job_id?: string | null
           imported_by?: string | null
           model?: string | null
+          on_new?: boolean
           pacific_day?: string | null
           photo_count?: number
           price_cents?: number | null
@@ -2282,6 +2285,7 @@ export type Database = {
           import_job_id: string | null
           imported_by: string | null
           model: string | null
+          on_new: boolean
           pacific_day: string | null
           photo_count: number
           price_cents: number | null
@@ -2872,6 +2876,7 @@ export type Database = {
           import_job_id: string | null
           imported_by: string | null
           model: string | null
+          on_new: boolean
           pacific_day: string | null
           photo_count: number
           price_cents: number | null
