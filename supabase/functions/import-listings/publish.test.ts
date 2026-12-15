@@ -412,6 +412,10 @@ Deno.test('queuePublish writes a shop in id lists of at most 100 and leaves erro
           if (value === null) isNullChecks.push(column);
           return chain;
         },
+        or(filter: string) {
+          isNullChecks.push(filter);
+          return chain;
+        },
         order() {
           return chain;
         },
@@ -441,5 +445,9 @@ Deno.test('queuePublish writes a shop in id lists of at most 100 and leaves erro
   assertEquals(written.every((chunk) => chunk.length <= 100), true);
   assertEquals(written.length > 1, true);
   assertEquals(isNullChecks.includes('error'), true);
+  assertEquals(
+    isNullChecks.includes('hold_reason.is.null,and(hold_reason.eq.baseline,listing_id.is.null)'),
+    true,
+  );
   assertEquals(patches.every((patch) => patch.publish === true && !('error' in patch)), true);
 });
