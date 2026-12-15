@@ -456,7 +456,7 @@ Deno.test('multi-slice reads run availability once on the final slice and prefer
   assertEquals(db.availability, [{ count: 1, complete: true }]);
 });
 
-Deno.test('a new dealer holds its initial catalogue as baseline until the first complete read finishes', async () => {
+Deno.test('a resumed first read keeps every page on the baseline hold, and the next read is not held', async () => {
   const db = memory(0, null);
   const pages = [
     [watch(1), watch(2)],

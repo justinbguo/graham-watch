@@ -318,7 +318,7 @@ export async function queuePublish(supabase: SupabaseClient, dealerId: string) {
       .eq('dealer_id', dealerId)
       .eq('available', true)
       .eq('publish', false)
-      .is('hold_reason', null)
+      .or('hold_reason.is.null,and(hold_reason.eq.baseline,listing_id.is.null)')
       .is('error', null)
       .order('id')
       .range(from, from + SOURCE_ID_PAGE - 1);
