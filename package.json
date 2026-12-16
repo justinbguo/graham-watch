@@ -72,6 +72,7 @@
     "refresh": "node scripts/refresh.mjs",
     "refresh:direct": "deno run --allow-net --allow-env --allow-read --allow-write --no-lock --config supabase/functions/deno.ci.json scripts/refresh-direct.ts",
     "catalogue:audit": "node scripts/catalogue-audit.mjs",
+    "photos:cards": "deno run --allow-net --allow-env --allow-read --allow-run --no-lock --config supabase/functions/deno.ci.json scripts/backfill-card-photos.ts",
     "dealers": "node scripts/dealers.mjs",
     "dealers:local": "GRAHAM_TARGET=local node scripts/dealers.mjs",
     "snapshot": "GRAHAM_TARGET=hosted node scripts/snapshot.mjs",

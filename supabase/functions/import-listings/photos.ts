@@ -2,6 +2,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@^2';
 
 import { headersForHost } from '../_shared/outbound.mjs';
 import { TIMEOUT } from '../_shared/timeouts.ts';
+import { cardPhoto } from './cardPhoto.ts';
 
 const BUCKET = 'listing-photos';
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -108,6 +109,7 @@ const EXTENSIONS: Record<string, string> = {
 export type CopiedPhoto = {
   source_url: string;
   storage_path: string | null;
+  card_path: string | null;
   position: number;
 };
 
@@ -122,7 +124,7 @@ async function copyOne(
   sourceUrl: string,
   position: number
 ): Promise<CopiedPhoto | null> {
-  const fallback = { source_url: sourceUrl, storage_path: null, position };
+  const fallback = { source_url: sourceUrl, storage_path: null, card_path: null, position };
 
   await acquirePhoto();
   try {
@@ -158,7 +160,26 @@ async function copyOne(
     });
     if (error) return fallback;
 
-    return { source_url: sourceUrl, storage_path: path, position };
+    const card = await cardPhoto(bytes);
+    if (card.kind !== 'webp') {
+      return {
+        source_url: sourceUrl,
+        storage_path: path,
+        card_path: card.kind === 'original' ? path : null,
+        position,
+      };
+    }
+    const cardPath = `${listingId}/${position}.card.webp`;
+    const written = await admin.storage.from(BUCKET).upload(cardPath, card.bytes, {
+      contentType: 'image/webp',
+      upsert: true,
+    });
+    return {
+      source_url: sourceUrl,
+      storage_path: path,
+      card_path: written.error ? null : cardPath,
+      position,
+    };
   } catch {
     return fallback;
   } finally {

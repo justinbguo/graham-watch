@@ -1,9 +1,11 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 
+import { env } from '@/lib/env';
 import { supabase } from '@/lib/supabase';
 
+import { cardPhotoSources } from './photoUrl';
+
 const PAGE_SIZE = 48;
-const PHOTO_BUCKET = 'listing-photos';
 
 export type FeedSpec = {
   brands?: string[];
@@ -30,9 +32,10 @@ type Row = {
   day: string;
   photo_url: string | null;
   photo_path: string | null;
+  card_path: string | null;
 };
 
-export type FeedPhoto = { sourceUrl: string; storagePath: string | null };
+export type FeedPhoto = { sourceUrl: string; storagePath: string | null; cardPath: string | null };
 
 export type FeedWatch = {
   id: string;
@@ -71,15 +74,14 @@ function toFeedWatch(row: Row): FeedWatch {
     sourceUrl: row.source_url,
     createdAt: row.created_at,
     day: row.day,
-    photo: row.photo_url ? { sourceUrl: row.photo_url, storagePath: row.photo_path } : null,
+    photo: row.photo_url
+      ? { sourceUrl: row.photo_url, storagePath: row.photo_path, cardPath: row.card_path }
+      : null,
   };
 }
 
-export function feedPhotoUrl(photo: FeedPhoto): string {
-  if (photo.storagePath) {
-    return supabase.storage.from(PHOTO_BUCKET).getPublicUrl(photo.storagePath).data.publicUrl;
-  }
-  return photo.sourceUrl;
+export function feedPhotoUrl(photo: FeedPhoto): { uri: string; fallback: string | null } {
+  return cardPhotoSources(env.supabaseUrl, photo);
 }
 
 async function fetchFeedPage(cursor: Cursor | null, spec: FeedSpec | null): Promise<FeedWatch[]> {
@@ -89,11 +91,11 @@ async function fetchFeedPage(cursor: Cursor | null, spec: FeedSpec | null): Prom
 }
 
 const SAVED_COLUMNS =
-  'id, dealer_id, dealer:dealers(name, logo_url), brand, model, reference, year, price_cents, price_usd_cents, currency, source_url, created_at, day:pacific_day, listing_photos(source_url, storage_path)' as const;
+  'id, dealer_id, dealer:dealers(name, logo_url), brand, model, reference, year, price_cents, price_usd_cents, currency, source_url, created_at, day:pacific_day, listing_photos(source_url, storage_path, card_path)' as const;
 
-type SavedRow = Omit<Row, 'photo_url' | 'photo_path' | 'dealer_name' | 'dealer_logo_url'> & {
+type SavedRow = Omit<Row, 'photo_url' | 'photo_path' | 'card_path' | 'dealer_name' | 'dealer_logo_url'> & {
   dealer: { name: string; logo_url: string | null } | null;
-  listing_photos: { source_url: string; storage_path: string | null }[];
+  listing_photos: { source_url: string; storage_path: string | null; card_path: string | null }[];
 };
 
 export async function fetchFeedWatches(ids: readonly string[]): Promise<FeedWatch[]> {
@@ -112,6 +114,7 @@ export async function fetchFeedWatches(ids: readonly string[]): Promise<FeedWatc
       dealer_logo_url: dealer?.logo_url ?? null,
       photo_url: photo?.source_url ?? null,
       photo_path: photo?.storage_path ?? null,
+      card_path: photo?.card_path ?? null,
     }),
   );
 }

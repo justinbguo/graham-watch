@@ -26,7 +26,7 @@ export function FeedCard({ watch, width, surface }: { watch: FeedWatch; width: n
   const line = statedText(watch.reference) ?? statedText(watch.model) ?? '';
   const price = formatBuyerPrice(watch);
   const label = [maker, line, watch.year, price].filter(Boolean).join(', ');
-  const photoUri = watch.photo ? feedPhotoUrl(watch.photo) : null;
+  const photo = watch.photo ? feedPhotoUrl(watch.photo) : null;
 
   const open = () => {
     logDealerOpen(watch, surface);
@@ -42,7 +42,7 @@ export function FeedCard({ watch, width, surface }: { watch: FeedWatch; width: n
         onPress={open}
         {...webLink(watch)}>
         <View style={[styles.photo, { width }]}>
-          {photoUri ? <FeedPhoto key={photoUri} uri={photoUri} width={width} /> : null}
+          {photo ? <FeedPhoto key={photo.uri} uri={photo.uri} fallback={photo.fallback} width={width} /> : null}
         </View>
         <View style={styles.text}>
           <View style={styles.top}>

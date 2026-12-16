@@ -1,4 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert@1';
+import { Image } from 'npm:imagescript@3.20.6';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@^2';
 
 import { SQUARESPACE_NO_IMAGE } from './fixtures/squarespace-no-image.ts';
@@ -99,7 +100,51 @@ Deno.test('a placeholder in front of a real photograph is dropped and the photog
       'https://cdn.example/watch.jpg',
     ]);
     assertEquals(photos, [
-      { source_url: 'https://cdn.example/watch.jpg', storage_path: 'listing-1/0.png', position: 0 },
+      {
+        source_url: 'https://cdn.example/watch.jpg',
+        storage_path: 'listing-1/0.png',
+        card_path: null,
+        position: 0,
+      },
+    ]);
+  } finally {
+    globalThis.fetch = previous;
+  }
+});
+
+Deno.test('a wide photograph is stored beside a smaller card WebP', async () => {
+  const source = new Image(1200, 800);
+  for (let y = 0; y < 800; y += 3) {
+    for (let x = 0; x < 1200; x += 4) source.setPixelAt(x, y, 0xff101010 + ((x * 17 + y * 3) % 200) * 0x010101);
+  }
+  const jpeg = await source.encodeJPEG({ quality: 90 });
+  const previous = globalThis.fetch;
+  globalThis.fetch = (() => {
+    const copy = new ArrayBuffer(jpeg.byteLength);
+    new Uint8Array(copy).set(jpeg);
+    return Promise.resolve(new Response(copy, { status: 200, headers: { 'content-type': 'image/jpeg' } }));
+  }) as typeof fetch;
+  const uploads: string[] = [];
+  const admin = {
+    storage: {
+      from: () => ({
+        upload: (path: string) => {
+          uploads.push(path);
+          return Promise.resolve({ error: null });
+        },
+      }),
+    },
+  } as unknown as SupabaseClient;
+  try {
+    const photos = await copyPhotos(admin, 'listing-9', ['https://cdn.example/wide.jpg']);
+    assertEquals(uploads, ['listing-9/0.jpg', 'listing-9/0.card.webp']);
+    assertEquals(photos, [
+      {
+        source_url: 'https://cdn.example/wide.jpg',
+        storage_path: 'listing-9/0.jpg',
+        card_path: 'listing-9/0.card.webp',
+        position: 0,
+      },
     ]);
   } finally {
     globalThis.fetch = previous;
