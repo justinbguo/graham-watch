@@ -304,6 +304,7 @@ export type SquarespaceIO = {
   maxPages?: number;
   budgetMs?: number;
   known?: KnownCatalog;
+  cacheBust?: string;
 };
 
 type HtmlLoad = string | null | 'gone' | 'budget' | 'blocked';
@@ -795,10 +796,18 @@ export async function fetchSquarespaceItems(
     pause,
   });
 
+  const cacheBust = io.cacheBust ?? (io.fetchText == null ? String(Date.now()) : undefined);
+
   const loadHtml = async (url: URL): Promise<HtmlLoad> => {
     if (!policy.allows(url)) return 'blocked';
     if (!(await take())) return 'budget';
-    const response = await fetchBody(url, 'text/html');
+    let target = url;
+    if (cacheBust && !url.pathname.endsWith('/sitemap.xml')) {
+      const busted = new URL(url.toString());
+      busted.searchParams.set('_', cacheBust);
+      if (policy.allows(busted)) target = busted;
+    }
+    const response = await fetchBody(target, 'text/html');
     if (!response) return null;
     if (response.status === 404 || response.status === 410) return 'gone';
     if (response.status < 200 || response.status >= 300) return null;

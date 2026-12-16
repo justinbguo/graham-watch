@@ -613,3 +613,58 @@ Deno.test('a captured Wind page ignores the site header and stays stable across 
   const edited = await readCapturedWind(proseChanged);
   assertEquals(await contentFingerprint(edited) === await contentFingerprint(first), false);
 });
+
+Deno.test('cacheBust appends a query token to collection reads without polluting sourceUrl', async () => {
+  const seen: string[] = [];
+  const context = JSON.stringify({
+    items: [
+      {
+        id: 'abc123',
+        title: '1960s Omega Seamaster',
+        fullUrl: '/watches/p/omega-seamaster',
+        soldOut: false,
+        price: { currency: 'USD', value: '2500.00' },
+        images: [{ assetUrl: 'https://images.squarespace-cdn.com/content/v1/a/1.jpg' }],
+      },
+    ],
+  }).replaceAll('"', '&quot;');
+  const html = `<!doctype html><div data-context="${context}"></div>`;
+  const read = await fetchSquarespaceItems('https://shop.example/watches', 10, 1, {
+    cacheBust: '999',
+    fetchText: async (url) => {
+      seen.push(`${url.pathname}${url.search}`);
+      if (url.pathname === '/robots.txt') return { status: 200, body: 'User-agent: *\nAllow: /\n' };
+      return { status: 200, body: html };
+    },
+    pause: async () => {},
+  });
+  assertEquals(seen, ['/robots.txt', '/watches?_=999']);
+  assertEquals(read?.items[0]?.sourceUrl, 'https://shop.example/watches/p/omega-seamaster');
+});
+
+Deno.test('cacheBust falls back to the plain URL when robots.txt disallows query parameters', async () => {
+  const seen: string[] = [];
+  const context = JSON.stringify({
+    items: [
+      {
+        id: 'abc123',
+        title: '1960s Omega Seamaster',
+        fullUrl: '/watches/p/omega-seamaster',
+        soldOut: false,
+        price: { currency: 'USD', value: '2500.00' },
+        images: [{ assetUrl: 'https://images.squarespace-cdn.com/content/v1/a/1.jpg' }],
+      },
+    ],
+  }).replaceAll('"', '&quot;');
+  const html = `<!doctype html><div data-context="${context}"></div>`;
+  await fetchSquarespaceItems('https://shop.example/watches', 10, 1, {
+    cacheBust: '999',
+    fetchText: async (url) => {
+      seen.push(`${url.pathname}${url.search}`);
+      if (url.pathname === '/robots.txt') return { status: 200, body: 'User-agent: *\nDisallow: /*?_=*\n' };
+      return { status: 200, body: html };
+    },
+    pause: async () => {},
+  });
+  assertEquals(seen, ['/robots.txt', '/watches']);
+});

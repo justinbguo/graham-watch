@@ -577,3 +577,29 @@ Deno.test('a scheduled slice with a six-page budget reads one products.json page
   assertEquals(read?.complete, false);
   assertEquals(read?.items.map((item) => item.externalId), ['shopify:1', 'shopify:2']);
 });
+
+Deno.test('a direct scheduled slice walks every products.json page in one pass', async () => {
+  const calls: string[] = [];
+  const pages = Array.from({ length: 3 }, (_, index) => [watch(index * 2 + 1), watch(index * 2 + 2)]);
+  const fetchTextStub = async (url: URL): Promise<TextResponse> => {
+    calls.push(url.pathname);
+    if (url.pathname === '/robots.txt') return { status: 200, body: 'User-agent: *\nAllow: /\n' };
+    if (url.pathname === '/meta.json') return { status: 200, body: JSON.stringify({ currency: 'USD', name: 'Bench' }) };
+    if (url.pathname === '/cart.js') return { status: 200, body: JSON.stringify({ currency: 'USD' }) };
+    const page = Number(url.searchParams.get('page') ?? '1');
+    return { status: 200, body: JSON.stringify({ products: pages[page - 1] ?? [] }) };
+  };
+  const read = await adapterItems('https://shop.example', 100, 0, {
+    scheduled: true,
+    direct: true,
+    pageSize: 2,
+    fetchText: fetchTextStub,
+    pause: async () => {},
+  });
+  assertEquals(calls.filter((path) => path === '/robots.txt').length, 1);
+  assertEquals(calls.filter((path) => path === '/meta.json').length, 1);
+  assertEquals(calls.filter((path) => path === '/products.json').length, 4);
+  assertEquals(read?.complete, true);
+  assertEquals(read?.nextPage, undefined);
+  assertEquals(read?.items.length, 6);
+});

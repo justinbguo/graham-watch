@@ -35,6 +35,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
           JINA_API_KEY: ${{ secrets.JINA_API_KEY }}
+          GRAHAM_FETCH_PROXY_URL: ${{ secrets.GRAHAM_FETCH_PROXY_URL }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           REFRESH_REPORT_TO: ${{ secrets.REFRESH_REPORT_TO }}
           REFRESH_REPORT_FROM: ${{ secrets.REFRESH_REPORT_FROM }}
