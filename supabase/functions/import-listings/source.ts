@@ -152,12 +152,54 @@ export function catalogueComplete(
   return read.items.length < limit;
 }
 
-export async function fetchText(url: URL, accept: string): Promise<TextResponse | null> {
+function bodyLooksLikeHtml(body: string): boolean {
+  const head = body.trim().slice(0, 256).toLowerCase();
+  return head.startsWith('<!doctype') || head.startsWith('<html') || head.startsWith('<head');
+}
+
+export function shouldRetryViaProxy(response: TextResponse | null, accept: string): boolean {
+  if (!response) return true;
+  if (response.status === 403 || response.status === 429 || response.status >= 500) return true;
+  if (
+    response.status >= 200 &&
+    response.status < 300 &&
+    (accept.includes('text/plain') || accept.includes('application/json')) &&
+    bodyLooksLikeHtml(response.body)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+let cachedProxyUrl: string | null = null;
+let cachedProxyClient: Deno.HttpClient | null = null;
+
+function proxyClient(): Deno.HttpClient | null {
+  if (typeof Deno === 'undefined' || typeof Deno.createHttpClient !== 'function') return null;
+  const raw = Deno.env.get('GRAHAM_FETCH_PROXY_URL')?.trim() || null;
+  if (!raw) return null;
+  if (cachedProxyClient && cachedProxyUrl === raw) return cachedProxyClient;
   try {
-    const response = await fetch(url, {
+    cachedProxyClient = Deno.createHttpClient({ proxy: { url: raw } });
+    cachedProxyUrl = raw;
+    return cachedProxyClient;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchOnce(
+  url: URL,
+  accept: string,
+  client?: Deno.HttpClient,
+): Promise<TextResponse | null> {
+  try {
+    const init: RequestInit & { client?: Deno.HttpClient } = {
       headers: headersForHost(url, null, { 'User-Agent': USER_AGENT, Accept: accept }),
       signal: AbortSignal.timeout(TIMEOUT.source),
-    });
+      ...(client ? { client } : {}),
+    };
+    const response = await fetch(url, init);
     return {
       status: response.status,
       body: await response.text(),
@@ -166,6 +208,14 @@ export async function fetchText(url: URL, accept: string): Promise<TextResponse 
   } catch {
     return null;
   }
+}
+
+export async function fetchText(url: URL, accept: string): Promise<TextResponse | null> {
+  const direct = await fetchOnce(url, accept);
+  if (!shouldRetryViaProxy(direct, accept)) return direct;
+  const client = proxyClient();
+  if (!client) return direct;
+  return (await fetchOnce(url, accept, client)) ?? direct;
 }
 
 export async function fetchJson(url: URL): Promise<Json | null> {
