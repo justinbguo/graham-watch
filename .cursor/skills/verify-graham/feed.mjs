@@ -32,13 +32,13 @@ export const CONTRACT = {
   testIds: {
     'feed-list': 'Scroll container for the one Pacific-day grid.',
     'feed-day': 'Heading. Today (Mon D), Yesterday (Mon D), or Weekday, Mon D. Add , YYYY when that Pacific year is not the current one.',
-    'feed-refresh-schedule': 'On the Today heading. Each night, the catalog refreshes at a Pacific time and a UK time.',
+    'feed-refresh': 'On the first day heading. Catalog refreshed today, yesterday, or a date, at a Pacific time. Absent when no successful refresh is stored.',
     'feed-card': 'Link. data-listing-id is the listing id. href is listings.source_url. target is _blank.',
     'feed-card-dealer': 'The shop name, right of the maker. dealer-icon sits to its left when the shop has a logo.',
     'dealer-icon': 'The shop logo. Absent when dealers.logo_url is null. The feed fixture shops have no logo.',
     'filter-rail': 'Side filters at 1024 wide and up. Below that, filter-open opens the same panel as a sheet.',
-    'filter-dealers-<id>': 'Shop choice. Pressing it narrows Buy to that shop.',
-    'feed-card-photo': 'img at the card width, height following the file. No object-fit and no resized URL.',
+    'filter-dealers-<id>': 'Shop choice. Pressing it narrows New to that shop.',
+    'feed-card-photo': 'img at the card width, height following the file. No object-fit and no render parameters. A card_path is a public WebP object. The fixture leaves card_path null.',
     'feed-card-maker': 'Maker.',
     'feed-card-reference': 'Reference, or the model when reference is null.',
     'feed-card-year': 'Year. Omit the node when year is null.',
@@ -381,6 +381,26 @@ async function seedFeed(deps) {
     feed.listings.map((row) => ({ ...row, imported_by: owner })),
   );
   await upsert(deps, status, 'listing_photos', feed.photos);
+  const refreshedAt = new Date().toISOString();
+  const refreshRun = await deps.api(status.url, '/rest/v1/refresh_runs', {
+    key: status.serviceKey,
+    method: 'POST',
+    body: {
+      dealer_id: feed.shops[0].id,
+      finished_at: refreshedAt,
+      ok: true,
+      skipped: false,
+      found: feed.onDeck.length,
+      published: feed.onDeck.length,
+    },
+    prefer: 'return=minimal',
+  });
+  if (!refreshRun.ok) {
+    deps.fail('Could not store a successful refresh.', 'The first day heading reads catalogue_refreshed_at.', {
+      status: refreshRun.status,
+      body: refreshRun.body,
+    });
+  }
   const approved = feed.shops.filter((shop) => shop.permission === 'approved').map((shop) => shop.id).join(',');
   const visible = await deps.api(
     status.url,
@@ -432,6 +452,7 @@ async function seedFeed(deps) {
     shapes: feed.shapes,
     photoOrigin: PHOTO_ORIGIN,
     eurUsdCents: eur.price_usd_cents,
+    refreshedAt,
   };
 }
 
@@ -538,10 +559,10 @@ function readGrid() {
   const dialog = document.querySelector('[role="dialog"], [role="alertdialog"]');
   const heading = document.querySelector('[data-testid="feed-day"]');
   const headingRect = heading ? heading.getBoundingClientRect() : null;
-  const schedule = document.querySelector('[data-testid="feed-refresh-schedule"]');
+  const schedule = document.querySelector('[data-testid="feed-refresh"]');
   return {
     shopHeadings: document.querySelectorAll('[data-testid="feed-shop"]').length,
-    schedule: schedule ? schedule.textContent.trim() : '',
+    schedule: schedule ? schedule.textContent.replace(/\s+/g, ' ').trim() : '',
     cards: [...document.querySelectorAll('[data-testid="feed-card"]')].map((node) => {
       const rect = node.getBoundingClientRect();
       return { top: rect.top, left: rect.left, width: rect.width, height: rect.height };
@@ -856,6 +877,7 @@ async function driveViewport(browser, viewport, shotFile, origin) {
       page.getByRole('button', { name: 'Continue with email' }).waitFor({ state: 'visible', timeout: 8000 }),
       page.getByRole('button', { name: 'Log in or create an account' }).waitFor({ state: 'visible', timeout: 8000 }),
     ]).catch(() => undefined);
+    await page.getByTestId('feed-refresh').waitFor({ state: 'visible', timeout: 8000 }).catch(() => undefined);
     await page.waitForTimeout(400);
     view.dpr = await page.evaluate(() => window.devicePixelRatio);
     view.grid = await page.evaluate(readGrid);
@@ -952,8 +974,8 @@ function checkGrid(views) {
     if (!view.grid.heading) examples.push(`${view.name}: no feed-day heading`);
     else if (!view.grid.heading.text.startsWith('Today (')) examples.push(`${view.name}: first heading is ${JSON.stringify(view.grid.heading.text)}`);
     else if (row.top != null && view.grid.heading.top >= row.top) examples.push(`${view.name}: the day heading is not above the first row`);
-    else if (!view.grid.schedule.includes('Each night, the catalog refreshes at')) {
-      examples.push(`${view.name}: Today has no refresh line`);
+    else if (!/^Catalog refreshed today at \d{1,2}:\d{2} [AP]M PT$/.test(view.grid.schedule)) {
+      examples.push(`${view.name}: refresh line is ${JSON.stringify(view.grid.schedule)}`);
     }
     if (row.count !== view.columns) examples.push(`${view.name}: first row has ${row.count} cards, expected ${view.columns}`);
   }

@@ -35,7 +35,7 @@ The captured push title is `New watches`. The body is `1 new watch from Test Ben
 
 - A watch listed before the follow, including `SHELF-1`, is not a drop. Following Test Bench does not announce the shelf.
 - A watch older than 14 days is not a drop. The seeded Goldfinger's catalogue is older than that window. Do not follow that shop in this proof.
-- The push reads `drop_candidate_listings`, which keeps a watch only when `listing_on_deck` passes: active, unsold, three photos, an approved shop, and `listing_for_buyer`. `DROP-1` is brand Fixture, year 1968, with three photos on approved Test Bench and no stored case size, so this proof still counts it.
+- The push reads `drop_candidate_listings`, which keeps a watch only when `listing_on_deck` passes and `on_new` is true: active, unsold, three photos, an approved shop, and `listing_for_buyer`. Opening stock from a shop's first read is not a drop. `DROP-1` is brand Fixture, year 1968, with three photos on approved Test Bench and no stored case size. The fixture insert leaves `on_new` at its default true, so this proof still counts it.
 - One row per buyer per UTC day. A second `notify-drops` the same day sends nothing and counts that buyer under `skipped.alreadyToday`. Run `reset-proof` before a second proof.
 - No push token means no row. `quiet` can still have `unseen` greater than 0, because the count does not need a token. The skip is the absence of a row and a push, plus `skipped.noTokenWithListings`.
 - The capture server must be the only push target. If `captured` is empty, the run failed even when the function returns `sent: 1`.
