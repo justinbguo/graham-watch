@@ -52,3 +52,29 @@ export function boundDealerPhoto(url: string, width = LISTING_PHOTO_WIDTH): stri
   }
   return url;
 }
+
+const LISTING_PHOTO_BUCKET = 'listing-photos';
+
+export function listingObjectUrl(supabaseUrl: string, path: string): string {
+  const base = supabaseUrl.replace(/\/$/, '');
+  const encoded = path
+    .split('/')
+    .map((part) => encodeURIComponent(part))
+    .join('/');
+  return `${base}/storage/v1/object/public/${LISTING_PHOTO_BUCKET}/${encoded}`;
+}
+
+export type CardPhotoRef = {
+  sourceUrl: string;
+  storagePath: string | null;
+  cardPath: string | null;
+};
+
+export function cardPhotoSources(
+  supabaseUrl: string,
+  photo: CardPhotoRef,
+): { uri: string; fallback: string | null } {
+  const original = photo.storagePath ? listingObjectUrl(supabaseUrl, photo.storagePath) : photo.sourceUrl;
+  if (!photo.cardPath || photo.cardPath === photo.storagePath) return { uri: original, fallback: null };
+  return { uri: listingObjectUrl(supabaseUrl, photo.cardPath), fallback: original };
+}

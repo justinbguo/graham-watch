@@ -137,6 +137,7 @@ jobs:
           supabase/functions/operator-bot/index.ts
           scripts/refresh-direct.ts
           scripts/refresh-direct-core.ts
+          scripts/backfill-card-photos.ts
 
       # Pure functions over a shop's feed: the shapes are real payloads a
       # dealer's site returned, which no other job here exercises.
@@ -145,6 +146,7 @@ jobs:
           deno test --no-lock --config supabase/functions/deno.ci.json
           supabase/functions/
           scripts/refresh-direct.test.ts
+          scripts/card-backfill.test.ts
 
   database:
     name: database

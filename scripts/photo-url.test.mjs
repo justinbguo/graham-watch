@@ -4,7 +4,9 @@ import test from 'node:test';
 import {
   LISTING_PHOTO_WIDTH,
   boundDealerPhoto,
+  cardPhotoSources,
   displayPhotoUrl,
+  listingObjectUrl,
   photoWidthFor,
   sizedPhotoUrl,
 } from '../src/data/photoUrl.ts';
@@ -58,4 +60,31 @@ test('a feed card asks the dealer CDN for twice its width and nothing else', () 
   assert.equal(squarespace.searchParams.get('format'), '480w');
   assert.equal(displayPhotoUrl('http://127.0.0.1:8799/photos/portrait.png?width=1200', 296, 2), 'http://127.0.0.1:8799/photos/portrait.png?width=640');
   assert.equal(displayPhotoUrl('https://dealer.example/a.jpg', 296, 2), 'https://dealer.example/a.jpg');
+});
+
+test('a card photo is a public object and never a Storage render', () => {
+  const url = listingObjectUrl('https://project.supabase.co/', 'listing/0.card.webp');
+  assert.equal(url, 'https://project.supabase.co/storage/v1/object/public/listing-photos/listing/0.card.webp');
+  assert.equal(url.includes('/render/image'), false);
+  assert.equal(url.includes('width='), false);
+  const card = cardPhotoSources('https://project.supabase.co', {
+    sourceUrl: 'https://dealer.example/a.jpg',
+    storagePath: 'listing/0.jpg',
+    cardPath: 'listing/0.card.webp',
+  });
+  assert.equal(card.uri, 'https://project.supabase.co/storage/v1/object/public/listing-photos/listing/0.card.webp');
+  assert.equal(card.fallback, 'https://project.supabase.co/storage/v1/object/public/listing-photos/listing/0.jpg');
+  const original = cardPhotoSources('https://project.supabase.co', {
+    sourceUrl: 'https://dealer.example/a.jpg',
+    storagePath: 'listing/0.jpg',
+    cardPath: null,
+  });
+  assert.equal(original.uri, 'https://project.supabase.co/storage/v1/object/public/listing-photos/listing/0.jpg');
+  assert.equal(original.fallback, null);
+  const hotlink = cardPhotoSources('https://project.supabase.co', {
+    sourceUrl: 'https://dealer.example/a.jpg',
+    storagePath: null,
+    cardPath: null,
+  });
+  assert.equal(hotlink.uri, 'https://dealer.example/a.jpg');
 });

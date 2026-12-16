@@ -24,6 +24,8 @@
     // tsc follows those imports even though `supabase/functions` is excluded.
     // `deno check` in the edge-functions job is what typechecks it.
     "scripts/catalogue-preview.ts",
+    "scripts/backfill-card-photos.ts",
+    "scripts/card-backfill.test.ts",
     "scripts/refresh-direct.ts",
     "scripts/refresh-direct-core.ts",
     "scripts/refresh-direct.test.ts",

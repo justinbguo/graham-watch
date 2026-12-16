@@ -1243,6 +1243,7 @@ export type Database = {
       }
       listing_photos: {
         Row: {
+          card_path: string | null
           id: string
           listing_id: string
           position: number
@@ -1250,6 +1251,7 @@ export type Database = {
           storage_path: string | null
         }
         Insert: {
+          card_path?: string | null
           id?: string
           listing_id: string
           position?: number
@@ -1257,6 +1259,7 @@ export type Database = {
           storage_path?: string | null
         }
         Update: {
+          card_path?: string | null
           id?: string
           listing_id?: string
           position?: number
@@ -1922,6 +1925,7 @@ export type Database = {
         Returns: {
           brand: string
           browse_score: number
+          card_path: string
           created_at: string
           currency: string
           day: string
@@ -1950,6 +1954,7 @@ export type Database = {
         }
         Returns: {
           brand: string
+          card_path: string
           created_at: string
           currency: string
           day: string
