@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@^2'
 import { MAX_CATALOG_ITEMS, syncCatalog } from '../supabase/functions/import-listings/catalog.ts';
 import { catalogueReadStoreMissing, freshRead, type OpenRead } from '../supabase/functions/import-listings/resume.ts';
 import { readProfile } from '../supabase/functions/import-listings/discover.ts';
-import { DEFAULT_BATCH, publishBatch, queuePublish } from '../supabase/functions/import-listings/publish.ts';
+import { MAX_BATCH, publishBatch, queuePublish } from '../supabase/functions/import-listings/publish.ts';
 import { config, describeTarget, serviceKey } from './_supabase.mjs';
 import { fetchFrankfurter } from './fx-rates.mjs';
 import {
@@ -182,6 +182,7 @@ const { results, exitCode } = await runDirectRefresh(
       syncCatalog: (d, slice) =>
         syncCatalog(supabase, d.id, d.website, MAX_CATALOG_ITEMS, {
           scheduled: true,
+          direct: true,
           budgetMs: slice?.budgetMs ?? DIRECT_BUDGET_MS,
           startPage: slice?.startPage,
           readAt: slice?.readAt,
@@ -208,7 +209,7 @@ const { results, exitCode } = await runDirectRefresh(
         if (error) console.error('could not record dealer sync failure', error.message);
       },
       queuePublish: (d) => queuePublish(supabase, d.id),
-      publishBatch: (d) => publishBatch(supabase, supabase, d.id, DEFAULT_BATCH),
+      publishBatch: (d) => publishBatch(supabase, supabase, d.id, MAX_BATCH),
     }),
   {
     concurrency,

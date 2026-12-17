@@ -3,7 +3,13 @@ import { Image } from 'npm:imagescript@3.20.6';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@^2';
 
 import { SQUARESPACE_NO_IMAGE } from './fixtures/squarespace-no-image.ts';
-import { copyPhotos, isPlaceholderPhoto, readBoundedBytes } from './photos.ts';
+import {
+  copyPhotos,
+  isPlaceholderPhoto,
+  photoConcurrencyLimit,
+  readBoundedBytes,
+  setPhotoConcurrencyForTests,
+} from './photos.ts';
 
 Deno.test('readBoundedBytes returns a photograph under the cap', async () => {
   const payload = new Uint8Array([1, 2, 3, 4]);
@@ -147,6 +153,65 @@ Deno.test('a wide photograph is stored beside a smaller card WebP', async () => 
       },
     ]);
   } finally {
+    globalThis.fetch = previous;
+  }
+});
+
+Deno.test('photoConcurrencyLimit stays at one when PHOTO_CONCURRENCY cannot be read', () => {
+  assertEquals(photoConcurrencyLimit(), 1);
+});
+
+Deno.test('concurrent copyPhotos overlaps work while preserving order and dropping placeholders', async () => {
+  const realA = png(8, 8);
+  const realB = png(12, 12);
+  const files = new Map<string, Uint8Array>([
+    ['https://cdn.example/missing', SQUARESPACE_NO_IMAGE],
+    ['https://cdn.example/a.png', realA],
+    ['https://cdn.example/b.png', realB],
+  ]);
+  let inFlight = 0;
+  let peak = 0;
+  const previous = globalThis.fetch;
+  globalThis.fetch = (async (url: string) => {
+    inFlight += 1;
+    peak = Math.max(peak, inFlight);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    inFlight -= 1;
+    const bytes = files.get(String(url));
+    const copy = bytes ? new ArrayBuffer(bytes.byteLength) : null;
+    if (bytes && copy) new Uint8Array(copy).set(bytes);
+    return new Response(copy, {
+      status: bytes ? 200 : 404,
+      headers: { 'content-type': 'image/png' },
+    });
+  }) as typeof fetch;
+  const admin = {
+    storage: { from: () => ({ upload: () => Promise.resolve({ error: null }) }) },
+  } as unknown as SupabaseClient;
+  setPhotoConcurrencyForTests(4);
+  try {
+    const photos = await copyPhotos(admin, 'listing-2', [
+      'https://cdn.example/missing',
+      'https://cdn.example/a.png',
+      'https://cdn.example/b.png',
+    ]);
+    assertEquals(peak >= 2, true);
+    assertEquals(photos, [
+      {
+        source_url: 'https://cdn.example/a.png',
+        storage_path: 'listing-2/0.png',
+        card_path: null,
+        position: 0,
+      },
+      {
+        source_url: 'https://cdn.example/b.png',
+        storage_path: 'listing-2/1.png',
+        card_path: null,
+        position: 1,
+      },
+    ]);
+  } finally {
+    setPhotoConcurrencyForTests(null);
     globalThis.fetch = previous;
   }
 });

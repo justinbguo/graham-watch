@@ -577,3 +577,62 @@ Deno.test('a scheduled slice with a six-page budget reads one products.json page
   assertEquals(read?.complete, false);
   assertEquals(read?.items.map((item) => item.externalId), ['shopify:1', 'shopify:2']);
 });
+
+Deno.test('a direct scheduled read walks the whole Shopify feed in one call', async () => {
+  const calls: string[] = [];
+  const pages = [[watch(1), watch(2)], [watch(3)]];
+  const fetchTextStub = async (url: URL): Promise<TextResponse> => {
+    calls.push(url.pathname);
+    if (url.pathname === '/robots.txt') return { status: 200, body: 'User-agent: *\nAllow: /\n' };
+    if (url.pathname === '/meta.json') return { status: 200, body: JSON.stringify({ currency: 'USD', name: 'Bench' }) };
+    const page = Number(url.searchParams.get('page') ?? '1');
+    return { status: 200, body: JSON.stringify({ products: pages[page - 1] ?? [] }) };
+  };
+  const read = await adapterItems('https://shop.example', 100, 0, {
+    scheduled: true,
+    direct: true,
+    pageSize: 2,
+    fetchText: fetchTextStub,
+    pause: async () => {},
+  });
+  assertEquals(calls.filter((path) => path === '/robots.txt').length, 1);
+  assertEquals(calls.filter((path) => path === '/meta.json').length, 1);
+  assertEquals(calls.filter((path) => path === '/products.json').length, 2);
+  assertEquals(read?.complete, true);
+  assertEquals(read?.nextPage, undefined);
+  assertEquals(read?.items.map((item) => item.externalId), ['shopify:1', 'shopify:2', 'shopify:3']);
+});
+
+Deno.test('preferredProvider tries the known shop adapter before probing Shopify', async () => {
+  const calls: string[] = [];
+  const fetchTextStub = async (url: URL): Promise<TextResponse> => {
+    calls.push(url.pathname);
+    if (url.pathname === '/robots.txt') return { status: 200, body: 'User-agent: *\nAllow: /\n' };
+    if (url.pathname === '/wp-json/wc/store/v1/products') {
+      return {
+        status: 200,
+        body: JSON.stringify([
+          {
+            id: 42,
+            name: '1968 Omega Speedmaster',
+            permalink: 'https://woo.example/product/omega-speedmaster/',
+            is_in_stock: true,
+            prices: { price: '450000', currency_code: 'USD', currency_minor_unit: 2 },
+            images: [{ src: 'https://woo.example/1.jpg' }],
+            categories: [{ name: 'Watches' }],
+          },
+        ]),
+      };
+    }
+    return { status: 404, body: '' };
+  };
+  const read = await adapterItems('https://woo.example', 100, 0, {
+    preferredProvider: 'woocommerce',
+    fetchText: fetchTextStub,
+    pause: async () => {},
+  });
+  assertEquals(read?.provider, 'woocommerce');
+  assertEquals(read?.items.length, 1);
+  assertEquals(calls.includes('/meta.json'), false);
+  assertEquals(calls.includes('/products.json'), false);
+});
