@@ -405,8 +405,13 @@ export async function fetchShopifyItems(
   }
   const meta = await shopMeta(base.origin, policy, load);
   const priced = pageUrl(endpoint, startPage, pageSize, meta.country);
-  const country = meta.country && policy.allows(priced) ? meta.country : null;
-  const currency = (await marketCurrency(base.origin, country, policy, load)) ?? meta.currency;
+  const wantsCountry = Boolean(meta.country && policy.allows(priced));
+  const countryCurrency = wantsCountry
+    ? await marketCurrency(base.origin, meta.country, policy, load)
+    : null;
+  const country = countryCurrency ? meta.country : null;
+  const currency =
+    countryCurrency ?? (await marketCurrency(base.origin, null, policy, load)) ?? meta.currency;
   const firstUrl = country ? priced : probe;
   if (!(await take())) {
     throw new CatalogueRefused(budgetRefusal(policy.crawlDelayMs));
