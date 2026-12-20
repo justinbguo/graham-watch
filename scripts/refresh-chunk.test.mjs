@@ -620,9 +620,6 @@ begin
   select id into failed_id from public.listings where source_url = 'https://count.test/failed';
 
   insert into public.listing_photos (listing_id, position, source_url)
-  select short_id, g, 'https://count.test/short/' || g || '.jpg'
-  from generate_series(0, 1) as g;
-  insert into public.listing_photos (listing_id, position, source_url)
   select ready_id, g, 'https://count.test/ready/' || g || '.jpg'
   from generate_series(0, 2) as g;
   insert into public.listing_photos (listing_id, position, source_url)
@@ -656,7 +653,7 @@ begin
   from public.pending_source_item_count(shop);
 
   if pending_n is distinct from 2 then
-    raise exception 'pending count %, expected the short gallery and the row with no photos hash', pending_n;
+    raise exception 'pending count %, expected the empty gallery and the row with no photos hash', pending_n;
   end if;
   if failed_n is distinct from 1 then
     raise exception 'failed count %, expected 1', failed_n;

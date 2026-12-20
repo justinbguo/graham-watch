@@ -30,7 +30,7 @@ const FILTERS: { key: Filter; label: string; hint: string }[] = [
   { key: 'failed', label: 'Failed', hint: 'Last import attempt did not finish' },
 ];
 
-const MIN_PHOTOS = 3;
+const MIN_PHOTOS = 1;
 
 export function ImportPreview({
   dealerId,

@@ -43,6 +43,7 @@ function check(name, passed, detail = '') {
 }
 
 async function attachGallery(listingId, count = 3) {
+  if (count < 1) return 204;
   const rows = [];
   for (let position = 0; position < count; position += 1) {
     rows.push({
@@ -353,8 +354,27 @@ console.log('\nafter approval');
   const bare = await api(`/rest/v1/listings?id=eq.${listingId}`, { token: buyer.token });
   check('a buyer cannot see an approved listing with no photographs', bare.body?.length === 0);
 
-  const attached = await attachGallery(listingId);
-  check('the proof listing gets a three-photo gallery', attached >= 200 && attached < 300, `got ${attached}`);
+  const onePhoto = await attachGallery(listingId, 1);
+  check('the proof listing gets a one-photo gallery', onePhoto >= 200 && onePhoto < 300, `got ${onePhoto}`);
+
+  const oneVisible = await api(`/rest/v1/listings?id=eq.${listingId}`, { token: buyer.token });
+  check('a buyer can see an approved listing with one photograph', oneVisible.body?.length === 1);
+
+  const rest = await fetch(`${URL}/rest/v1/listing_photos`, {
+    method: 'POST',
+    headers: {
+      apikey: SERVICE,
+      Authorization: `Bearer ${SERVICE}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=minimal',
+    },
+    body: JSON.stringify([1, 2].map((position) => ({
+      listing_id: listingId,
+      position,
+      source_url: `https://photos.test/${listingId}/${position}.jpg`,
+    }))),
+  });
+  check('the proof listing gets a three-photo gallery', rest.status >= 200 && rest.status < 300, `got ${rest.status}`);
 
   const thin = await api(`/rest/v1/listings?id=eq.${listingId}`, { token: buyer.token });
   check('a buyer can see a listing from an approved dealer', thin.body?.length === 1);
@@ -750,7 +770,7 @@ let itemId;
   });
   const filledRows = await filledQueue.json();
   check(
-    'one photograph does not finish the gallery',
+    'one photograph stays queued until the hashes are stamped',
     filledQueue.status < 300 && Array.isArray(filledRows) && filledRows.some((row) => row.id === itemId),
     `got ${filledQueue.status} ${JSON.stringify(filledRows)?.slice(0, 180)}`
   );
@@ -5800,6 +5820,7 @@ await (async () => {
     const rolexOther = await watch(deckShop.id, { brand: 'Rolex', year: 1960 });
     const year1990 = await watch(deckShop.id, { year: 1990 });
     const thin = await watch(deckShop.id, {}, 1);
+    const bare = await watch(deckShop.id, {}, 0);
     const hidden = await watch(deckShop.id, { status: 'hidden' });
     const sold = await watch(deckShop.id, { sold_at: P_NOW });
     const pausedWatch = await watch(pausedShop.id);
@@ -5826,8 +5847,8 @@ await (async () => {
 
     const candidates = await serviceRpc({ p_now: P_NOW });
     const got = new Set((Array.isArray(candidates.body) ? candidates.body : []).map((row) => row.id));
-    const present = { good, exact, year1985, nullYear, beforeFollow, atFollow };
-    const absent = { rolex, rolexOther, year1990, thin, hidden, sold, pausedWatch, stale };
+    const present = { good, exact, year1985, nullYear, beforeFollow, atFollow, thin };
+    const absent = { rolex, rolexOther, year1990, bare, hidden, sold, pausedWatch, stale };
     const missing = Object.entries(present).filter(([, id]) => !got.has(id)).map(([name]) => name);
     const leaked = Object.entries(absent).filter(([, id]) => got.has(id)).map(([name]) => name);
     check(
@@ -5869,6 +5890,7 @@ await (async () => {
       rolex: await sees(gateClaimer.token, rolex),
       year1990: await sees(gateClaimer.token, year1990),
       thin: await sees(gateClaimer.token, thin),
+      bare: await sees(gateClaimer.token, bare),
       hidden: await sees(gateClaimer.token, hidden),
       pausedWatch: await sees(gateClaimer.token, pausedWatch),
     };
@@ -5900,6 +5922,7 @@ await (async () => {
       pausedWatch: await sees(gateFormer.token, pausedWatch),
       rolex: await sees(gateFormer.token, rolex),
       thin: await sees(gateFormer.token, thin),
+      bare: await sees(gateFormer.token, bare),
       hidden: await sees(gateFormer.token, hidden),
     };
     check(
@@ -5910,14 +5933,18 @@ await (async () => {
     check('the original creator still reads a watch they imported', formerReads.rolex, JSON.stringify(formerReads));
     check(
       'the original creator still reads an on-deck thin and hidden watch',
-      formerReads.thin && formerReads.hidden,
+      formerReads.thin && formerReads.bare && formerReads.hidden,
       JSON.stringify(formerReads),
     );
 
     const buyerSeesGood = await sees(gateBuyer.token, good);
+    const buyerSeesThin = await sees(gateBuyer.token, thin);
+    const buyerSeesBare = await sees(gateBuyer.token, bare);
     const buyerSeesRolex = await sees(gateBuyer.token, rolex);
     const buyerSees1990 = await sees(gateBuyer.token, year1990);
     check('a buyer reads an on-deck watch', buyerSeesGood);
+    check('a buyer reads a one-photo watch', buyerSeesThin);
+    check('a buyer does not read a photo-less watch', !buyerSeesBare);
     check(
       'a buyer does not read a Rolex or a post-1985 watch',
       !buyerSeesRolex && !buyerSees1990,
