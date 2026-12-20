@@ -1,6 +1,6 @@
 ---
 name: verify-graham
-description: "Drive Graham locally and prove a user flow. Covers the Expo web build, the local Supabase stack (database, edge functions, and auth for the harness and the operator console), and the points where the operator console reads the same stack. Use after a change to New, Browse, Wishlist, Drops, import, or the operator console, before calling the work done."
+description: "Drive Graham locally and prove a user flow. Covers the Expo web build, the local Supabase stack (database, edge functions, and auth for the harness and the operator console), and the points where the operator console reads the same stack. Use after a change to New, Browse, Wishlist, Dealers, Drops, import, or the operator console, before calling the work done."
 ---
 
 # Verify Graham
@@ -103,13 +103,14 @@ Fixture people, created by `seed`:
 
 `notify-drops` POSTs to the local function with the service-role JWT and `x-graham-cron-secret`. The edge runtime's `EXPO_PUSH_URL` is `http://graham-push-capture:8799/push`. The function ignores that override unless `SUPABASE_URL` is a local host, so a hosted function still posts to `https://exp.host/--/api/v2/push/send`.
 
-`screenshot` opens `/`, `/browse`, or `/saved` in headless Chromium at 390×844. It does not sign in. `/` waits for a day heading, or for `No watches yet.` `/browse` presses Browse and waits for a card, or for `No watches yet.`, and fails if a day heading is on screen. `/saved` presses the Wishlist tab and waits for a card, or for `Nothing saved yet. Tap the heart on a watch to keep it here.` Any other route fails. The buyer app has no sign-in sheet, Messages tab, Profile, or Drops screen.
+`screenshot` opens `/`, `/browse`, or `/saved` in headless Chromium at 390×844. It does not sign in. `/` waits for a day heading, or for `No watches yet.` `/browse` presses Browse and waits for a card, or for `No watches yet.`, and fails if a day heading is on screen. `/saved` presses the Wishlist tab and waits for a card, or for `Nothing saved yet. Tap the heart on a watch to keep it here.` Any other route fails, including `/dealers`. Dealers opens the master sheet and is not a screenshot. The buyer app has no sign-in sheet, Messages tab, Profile, or Drops screen.
 
 Stable handles, not coordinates:
 
 - New tab: tab `New`
 - Browse tab: tab `Browse`
 - Wishlist tab: tab `Wishlist`, or `Wishlist, N` when saves are on this device
+- Dealers tab: tab `Dealers`. A press opens the master sheet and does not select the tab.
 - Day heading: `feed-day` (`Today (Mon D)`, `Yesterday (Mon D)`, or a weekday and date). On New, the first day also shows `feed-refresh` when a successful refresh is stored (`Catalog refreshed today at h:mm AM PT`). Browse has no day heading and no refresh line
 - Card: `feed-card`. The maker and the reference are their own lines. The year and the price share one line. The shop name is `feed-card-dealer`. `dealer-icon` is the logo when the shop has one
 - Filters: `filter-rail` on the left at 1024 wide and up. Below that, button `Filters` (`filter-open`) opens the same panel. A shop row is `filter-dealers-<id>`

@@ -12,7 +12,7 @@ Nothing in the app follows a shop or shows a drop. The `notify-drops` function s
 
 ## How to get to it (user POV)
 
-A buyer cannot. New, Browse, and Wishlist are the tabs. There is no Messages row, no `/drops` feed, and no push deep link in the app. Opening `/messages`, `/drops`, or `/profile` shows `This page is not on Graham.`
+A buyer cannot. New, Browse, Wishlist, and Dealers are the tabs. Dealers opens the master sheet. There is no Messages row, no `/drops` feed, and no push deep link in the app. Opening `/messages`, `/drops`, or `/profile` shows `This page is not on Graham.`
 
 ## Driving it with control-graham
 

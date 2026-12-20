@@ -12,7 +12,7 @@ Browse is the same card grid as New, without day headings and without the refres
 
 ## How to get to it (user POV)
 
-Open the app. The tabs are New, Browse, Wishlist, in that order. Press Browse. Scroll for the next page. Press a card to leave for the dealer's site. Press the heart to keep the watch without leaving.
+Open the app. The tabs are New, Browse, Wishlist, Dealers, in that order. Press Browse. Scroll for the next page. Press a card to leave for the dealer's site. Press the heart to keep the watch without leaving.
 
 ## Driving it with control-graham
 
