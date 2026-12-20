@@ -1062,7 +1062,7 @@ async function commandScreenshot(route, file) {
   if (pathOnly !== '/' && pathOnly !== '/saved' && pathOnly !== '/browse') {
     fail(
       `screenshot has no screen for ${pathOnly}.`,
-      'The app is New at /, Browse at /browse, and Wishlist at /saved. Sign-in, Messages, Profile, Drops, a shop page, and the inquiry sheet are gone.',
+      'The app is New at /, Browse at /browse, and Wishlist at /saved. Dealers opens the master sheet and is not a screen. /dealers redirects to New. Sign-in, Messages, Profile, Drops, a shop page, and the inquiry sheet are gone.',
     );
   }
   if (!webUp()) {

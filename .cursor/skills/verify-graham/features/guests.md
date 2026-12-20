@@ -4,7 +4,7 @@ A signed-out visitor is the only kind of buyer. Opening a card records one event
 
 ## Sub-features
 
-- `dealer-click`: the only event the app sends. It fires when a card opens the dealer's page, from Buy or from Wishlist.
+- `dealer-click`: the only event the app sends. It fires when a card opens the dealer's page, from New, Browse, or Wishlist.
 - `guests screen`: heading `Guests` in the operator console. One row per device, last seen first. `Show operators` is off until pressed. An unclaimed row has `This is me`. A claimed row is a badge that reads `Claimed` or `Operator`. Sessions are newest first.
 - `this is me`: the button on an unclaimed row. It claims that device for the signed-in operator and does not take a claim that already belongs to someone else.
 
@@ -12,7 +12,7 @@ A signed-out visitor is the only kind of buyer. Opening a card records one event
 
 The Guests screen is the operator console, not a buyer tab. From the repo root, `npm run operator` starts Vite, usually at `http://127.0.0.1:5173`, after `npm run env -- local` has written `operator/.env.local`. Sign in with an operator account. The nav includes Guests, next to Refreshes. The empty list says `No guests yet.` The empty detail says `Pick a guest above to inspect their sessions and full event logs.`
 
-On Buy, press a card. That is the click the row should show.
+On New, Browse, or Wishlist, press a card. That is the click the row should show.
 
 ## Driving it with control-graham
 
@@ -21,7 +21,7 @@ Preconditions:
 - `up` has pointed the operator UI at the local stack by running `node scripts/env.mjs local`.
 - The account is in the `operators` table. `seed` does not grant that. `npm run dealers -- operator <email>` does, and it must be the local stack.
 
-- **The harness does not open the operator console or the Guests screen.** There is no `guests` subcommand. Do not report Guests verified because a Buy screenshot shows a card.
+- **The harness does not open the operator console or the Guests screen.** There is no `guests` subcommand. Do not report Guests verified because a New screenshot shows a card.
 - **The card press is part of `verify-feed`.** That run opens the dealer page from a card. It does not assert a `buyer_events` row.
 - **Rows are written by `log_guest_events`.** `npm run test:rls` on the local stack proves the guest RPC rules. The harness does not call that function.
 
