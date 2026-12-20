@@ -27,11 +27,12 @@ Longer guides stay where they are. Update this file when a route, table, functio
 
 Expo Router lives in `src/app`. Tabs are in `src/app/(app)/(tabs)/_layout.tsx`.
 
-Three tabs, left to right on a phone:
+Four tabs, left to right on a phone:
 
 - **New** (`index`). Every watch on the catalogue under one heading per Pacific day, newest day first: Today, Yesterday, then e.g. Monday, Dec 7. Inside a day, watches sit side by side grouped by shop in `dealer_id` order, newest first inside a shop. Nothing ranks it. `src/data/feed.ts` calls `buyer_feed` 48 rows a page with the filter spec and the last card's four sort keys as the cursor. The client does not sort. Filters (`src/features/filters`) are price band, era, case size, shop, and brand: a rail on the left at 1024 wide and up, a Filters button that opens a sheet below. The shop and brand counts come from `listing_facets_v2` with the same spec. The list beside the rail shows four cards across at 1024 wide, three at 768, two below. A card shows the whole photo, then the maker, the reference (or model), the year, and the price, with the shop's name on the right. The text is as wide as the photo, never narrower than 60% of the card slot. The card opens the dealer's page in a new tab. The first day heading names when the latest successful refresh finished, in Pacific time, from `catalogue_refreshed_at()`.
 - **Browse** (`browse`). The same grid and the same filters, with no day headings and no day labels. `buyer_browse` pages 48 rows, ordered by `listings.browse_score` descending and then newest first. The score is written on the listing by a trigger and by `refresh_browse_scores` at the end of a full catalogue refresh. The weights live in `browse_weights`, which has row-level security, no policies, and no anon or authenticated grants. The service role reads and writes that table. A full run with an empty weight table leaves every score at 0, so Browse is newest first until weights are loaded.
 - **Wishlist** (`saved`). The same grid with no day headings, newest save first. Saved ids live on the device (`graham.saved` through `src/lib/secureStorage.ts`), never in the database. A sold or hidden watch drops out because the anon read no longer returns it. The tab badge is the count shown. The heart in a card's top-right corner saves or removes a watch without opening the dealer.
+- **Dealers** (`dealers`). A press opens the Graham Dealer Master sheet at `https://docs.google.com/spreadsheets/d/1ySDEm8f4l3SNNBrbkJDtwwJdVeUF6omle3c6fpJuR08` in a new browser tab on web, or with `Linking.openURL` on native. The press is cancelled, so the current Graham tab stays selected. `/dealers` redirects to New.
 
 No route signs anyone in, and no route reads a session. The Supabase client is anon only (`src/lib/supabase.ts`). The app opens light, with no theme setting. A path that is not a screen shows `+not-found` ("This page is not on Graham.").
 
@@ -39,7 +40,7 @@ Desktop web puts the tab bar on top (`useIsDesktopWeb`). A wide window that is n
 
 ## Who does what
 
-**Buyer.** Opens the app and scrolls New or Browse. A card press opens the dealer's page. The heart saves a watch to Wishlist on this device. There is no sign-in, profile, message, or shop page.
+**Buyer.** Opens the app and scrolls New or Browse. A card press opens the dealer's page. The heart saves a watch to Wishlist on this device. Dealers opens the dealer master sheet. There is no sign-in, profile, message, or shop page.
 
 **Dealer.** Nothing in the app. A shop reaches the catalogue when an operator publishes it (`dealers.permission`).
 

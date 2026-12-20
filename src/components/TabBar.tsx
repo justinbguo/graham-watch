@@ -75,8 +75,9 @@ export function TabBar({ state, descriptors, navigation }: TabBarProps) {
           target: route.key,
           canPreventDefault: true,
         });
-        if (focused || event.defaultPrevented) return;
+        if (focused) return;
         if (Platform.OS !== 'web') void Haptics.selectionAsync().catch(() => {});
+        if (event.defaultPrevented) return;
         navigation.navigate(route.name, route.params);
       },
       onLongPress: () => navigation.emit({ type: 'tabLongPress', target: route.key }),
