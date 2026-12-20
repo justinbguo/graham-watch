@@ -54,7 +54,7 @@ export function listingsFromWooProducts(
   const listings: Array<FixtureListing & { photoUrls: string[]; sourceUrl: string }> = [];
   const skipped: Array<{ title: string; reason: string }> = [];
   for (const raw of products) {
-    const mapped = mapWooProduct(raw, origin, 3);
+    const mapped = mapWooProduct(raw, origin, 1);
     if ('reason' in mapped) {
       skipped.push({ title: mapped.title, reason: mapped.reason });
       continue;

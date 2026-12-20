@@ -41,10 +41,7 @@ const SOURCE_WRITE_CHUNK = 100;
 // how many chat completions are in flight, which is what a low RPM key rejects.
 const EXTRACT_CONCURRENCY = 4;
 const MAX_PHOTOS_PER_LISTING = 6;
-
-// A card people tap through needs more than one angle. Below three photos a
-// listing reads as an afterthought, so it does not enter the deck at all.
-const MIN_PHOTOS_PER_LISTING = 3;
+const MIN_PHOTOS_PER_LISTING = 1;
 
 type SourceItemRow = {
   id: string;
@@ -249,11 +246,6 @@ async function publishOne(
   const photoUrls = item.photoUrls.slice(0, MAX_PHOTOS_PER_LISTING);
   const photosHash = await photosFingerprint(photoUrls);
 
-  // A matching fingerprint still recopies when the stored gallery is short.
-  // That is the row a killed worker leaves behind: hashes can agree while
-  // listing_photos does not yet have three rows. A shorter read never
-  // replaces a fuller gallery: the nightly refresh must not cut Cool Vintage
-  // back to the one grid photo.
   const existing = await supabase
     .from('listing_photos')
     .select('id', { count: 'exact', head: true })

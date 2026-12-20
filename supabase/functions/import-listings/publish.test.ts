@@ -5,13 +5,13 @@ import { photosFingerprint, textFingerprint } from './hash.ts';
 import { publishBatch, queuePublish } from './publish.ts';
 import type { SourceItem } from './source.ts';
 
-function watch(title: string, text = 'A wristwatch.'): SourceItem {
+function watch(title: string, text = 'A wristwatch.', photoCount = 3): SourceItem {
   return {
     externalId: 'shopify:1',
     title,
     text,
     sourceUrl: 'https://shop.example/products/watch',
-    photoUrls: [1, 2, 3].map((index) => `https://cdn.shop.example/${index}.jpg`),
+    photoUrls: Array.from({ length: photoCount }, (_, index) => `https://cdn.shop.example/${index + 1}.jpg`),
     priceCents: 100000,
     currency: 'USD',
     available: true,
@@ -65,9 +65,10 @@ async function row(
     text?: string;
     sourceUrl?: string;
     caseSizeMm?: number | null;
+    photoCount?: number;
   }
 ) {
-  const raw = watch(title, fields.text);
+  const raw = watch(title, fields.text, fields.photoCount ?? 3);
   if (fields.sourceUrl) raw.sourceUrl = fields.sourceUrl;
   return {
     id: 'source-1',
@@ -109,6 +110,26 @@ Deno.test('a refresh of an existing listing does not hold it or change its statu
   assertEquals(db.applies.length, 1);
   assertEquals(db.updates.some((update) => update.patch.hold_reason != null), false);
   assertEquals(db.listings[0].status, 'hidden');
+});
+
+Deno.test('a one-photo watch is published and a zero-photo watch is skipped', async () => {
+  const one = client([await row('1969 Omega Speedmaster', { listingId: null, year: 1969, photoCount: 1 })]);
+  const published = await publishBatch(one as never, one as never, 'dealer-1', 2);
+  assertEquals(published.published, 1);
+  assertEquals(published.skipped, 0);
+  assertEquals(one.applies.length, 1);
+
+  const none = client([await row('1969 Omega Speedmaster', { listingId: null, year: 1969, photoCount: 0 })]);
+  const skipped = await publishBatch(none as never, none as never, 'dealer-1', 2);
+  assertEquals(skipped.published, 0);
+  assertEquals(skipped.skipped, 1);
+  assertEquals(none.applies, []);
+  assertEquals(
+    none.updates.some((update) =>
+      typeof update.patch.error === 'string' && update.patch.error.includes('A listing needs 1.')
+    ),
+    true,
+  );
 });
 
 Deno.test('a new vintage watch with no year is published', async () => {

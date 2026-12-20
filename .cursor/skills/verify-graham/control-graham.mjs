@@ -1700,8 +1700,8 @@ async function commandVerifyOperatorCatalog(dryRun) {
     key: status.serviceKey,
   });
   const photoRows = Array.isArray(photos.body) ? photos.body : [];
-  if (!photos.ok || photoRows.length < 3) {
-    fail('The published listing does not have three photographs.', 'The console skips a watch with fewer than three photos. This feed has three.', {
+  if (!photos.ok || photoRows.length < 1) {
+    fail('The published listing does not have a photograph.', 'The console skips a watch with no photos. This feed has photographs.', {
       status: photos.status,
       body: photos.body,
     });
@@ -2018,6 +2018,12 @@ async function commandVerifyPublishResume(dryRun) {
     prefer: 'return=representation',
     body: { dealer_id: gateId, brand: 'Gate', model: 'Thin', price_cents: 100, status: 'active' },
   });
+  const one = await api(status.url, '/rest/v1/listings', {
+    key: status.serviceKey,
+    method: 'POST',
+    prefer: 'return=representation',
+    body: { dealer_id: gateId, brand: 'Gate', model: 'One', price_cents: 100, status: 'active' },
+  });
   const thick = await api(status.url, '/rest/v1/listings', {
     key: status.serviceKey,
     method: 'POST',
@@ -2025,13 +2031,14 @@ async function commandVerifyPublishResume(dryRun) {
     body: { dealer_id: gateId, brand: 'Gate', model: 'Ready', price_cents: 100, status: 'active' },
   });
   const thinId = thin.body?.[0]?.id;
+  const oneId = one.body?.[0]?.id;
   const thickId = thick.body?.[0]?.id;
-  if (thinId) {
+  if (oneId) {
     await api(status.url, '/rest/v1/listing_photos', {
       key: status.serviceKey,
       method: 'POST',
       prefer: 'return=minimal',
-      body: { listing_id: thinId, position: 0, source_url: photo(1) },
+      body: { listing_id: oneId, position: 0, source_url: photo(1) },
     });
   }
   if (thickId) {
@@ -2043,6 +2050,7 @@ async function commandVerifyPublishResume(dryRun) {
     });
   }
   const anonThin = await api(status.url, `/rest/v1/listings?id=eq.${thinId}&select=id`, { key: status.anonKey });
+  const anonOne = await api(status.url, `/rest/v1/listings?id=eq.${oneId}&select=id`, { key: status.anonKey });
   const anonThick = await api(status.url, `/rest/v1/listings?id=eq.${thickId}&select=id`, { key: status.anonKey });
 
   const untouched = Object.keys(before ?? {}).every((website) => {
@@ -2068,6 +2076,7 @@ async function commandVerifyPublishResume(dryRun) {
     appliedHash: stamp?.applied_hash ?? null,
     photosHash: stamp?.photos_hash ?? null,
     thinVisible: (anonThin.body?.length ?? 0) > 0,
+    oneVisible: (anonOne.body?.length ?? 0) === 1,
     readyVisible: (anonThick.body?.length ?? 0) === 1,
     untouched,
     bounded,
@@ -2082,13 +2091,14 @@ async function commandVerifyPublishResume(dryRun) {
     && stamp?.applied_hash
     && stamp?.photos_hash
     && report.thinVisible === false
+    && report.oneVisible === true
     && report.readyVisible === true
     && untouched
     && queuePending === 0;
   if (!passed) {
     fail(
       'The resumable publish proof did not hold.',
-      'A killed gallery stays queued, each call publishes at most two watches, and a shop with fewer than three photographs stays off the deck.',
+      'A killed gallery stays queued, each call publishes at most two watches, and a shop with no photographs stays off the deck.',
       { detail: report },
     );
   }

@@ -218,9 +218,23 @@ export function buildFeed() {
   longMaker.brand = LONG_MAKER;
   const sold = hiddenListing(feedUuid(0x1f00), 'north', { sold_at: new Date().toISOString(), model: 'Sold Sector' });
   const held = hiddenListing(feedUuid(0x1f01), 'held', { model: 'Held Sector' });
-  const all = [...planned, sold, held];
+  const onePhoto = hiddenListing(feedUuid(0x1f10), 'north', {
+    model: 'One Photo',
+    reference: 'ONE-PHOTO',
+    created_at: pacificIso(0, 17, 0),
+    shape: 'portrait',
+  });
+  const zeroPhoto = hiddenListing(feedUuid(0x1f11), 'north', {
+    model: 'Zero Photo',
+    reference: 'ZERO-PHOTO',
+    created_at: pacificIso(0, 17, 1),
+  });
+  const all = [...planned, sold, held, onePhoto, zeroPhoto];
   const photos = all.flatMap((row, listingIndex) => {
-    const urls = [photoUrl(row.shape), photoUrl('square'), photoUrl('square')];
+    if (row.id === zeroPhoto.id) return [];
+    const urls = row.id === onePhoto.id
+      ? [photoUrl(row.shape)]
+      : [photoUrl(row.shape), photoUrl('square'), photoUrl('square')];
     return urls.map((source_url, position) => ({
       id: feedUuid(0x80000 + listingIndex * 3 + position),
       listing_id: row.id,
@@ -253,7 +267,7 @@ export function buildFeed() {
   return {
     shops: SHOPS,
     listings: all.map(column),
-    onDeck: planned.map(column),
+    onDeck: [...planned, onePhoto].map(column),
     photos,
     edges: {
       jpy: jpy.id,
@@ -261,8 +275,9 @@ export function buildFeed() {
       undated: undated.id,
       noReference: noReference.id,
       longMaker: longMaker.id,
+      onePhoto: onePhoto.id,
     },
-    hidden: { sold: sold.id, unapproved: held.id },
+    hidden: { sold: sold.id, unapproved: held.id, zeroPhoto: zeroPhoto.id },
     shapes: [...new Set(planned.map((row) => row.shape))],
   };
 }
@@ -415,13 +430,13 @@ async function seedFeed(deps) {
   }
   const seen = new Set(visible.body.map((row) => row.id));
   if (seen.size !== feed.onDeck.length || feed.onDeck.some((row) => !seen.has(row.id))) {
-    deps.fail('Anon does not see every on-deck feed listing.', 'Each fixture needs three photos, an approved shop, and listing_for_buyer.', {
+    deps.fail('Anon does not see every on-deck feed listing.', 'Each fixture needs at least one photo, an approved shop, and listing_for_buyer.', {
       anon: seen.size,
       planned: feed.onDeck.length,
     });
   }
-  if (seen.has(feed.hidden.sold) || seen.has(feed.hidden.unapproved)) {
-    deps.fail('A sold or unapproved listing is visible to anon.', 'Those two rows are the negative cases.');
+  if (seen.has(feed.hidden.sold) || seen.has(feed.hidden.unapproved) || seen.has(feed.hidden.zeroPhoto)) {
+    deps.fail('A sold, unapproved, or photo-less listing is visible to anon.', 'Those rows are the negative cases.');
   }
   const eur = visible.body.find((row) => row.id === feed.edges.eur);
   if (!eur || eur.currency !== 'EUR' || eur.price_usd_cents !== null) {
@@ -461,7 +476,7 @@ export async function commandSeedFeed(deps) {
     deps.ok({
       command: 'seed-feed',
       dryRun: true,
-      onDeck: 248,
+      onDeck: 249,
       approvedShops: 3,
       hidden: ['sold listing', 'pending shop'],
       photos: ['portrait 960x1280', 'landscape 1600x1067', 'square 1200x1200', 'tiny 240x180', 'portrait.png?width=640'],

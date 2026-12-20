@@ -37,7 +37,7 @@ for (const sourceUrl of urls) {
   }
 
   const forSale = read.items.filter((item) => item.available);
-  const publishable = forSale.filter((item) => item.photoUrls.length >= 3 && item.priceCents !== null);
+  const publishable = forSale.filter((item) => item.photoUrls.length >= 1 && item.priceCents !== null);
   const reasons = new Map<string, number>();
   for (const skipped of read.skipped) {
     reasons.set(skipped.reason, (reasons.get(skipped.reason) ?? 0) + 1);
@@ -57,7 +57,7 @@ for (const sourceUrl of urls) {
   console.log(`  requests: ${requests}`);
   console.log(`  kept: ${read.items.length}`);
   console.log(`  for sale: ${forSale.length}`);
-  console.log(`  for sale with a price and at least 3 photos: ${publishable.length}`);
+  console.log(`  for sale with a price and at least 1 photo: ${publishable.length}`);
   console.log(`  sold: ${read.items.length - forSale.length}`);
   console.log(`  refused: ${read.skipped.length}`);
   console.log(`  seconds: ${((Date.now() - started) / 1000).toFixed(0)}`);

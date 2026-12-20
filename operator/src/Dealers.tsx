@@ -80,7 +80,7 @@ export function Dealers({ onOpenRefreshes }: { onOpenRefreshes?: () => void }) {
     }
 
     const publishNote = reloadPublish
-      ? ' Then publish every for-sale watch with at least three photos (skips the rest).'
+      ? ' Then publish every for-sale watch with at least one photo (skips the rest).'
       : '';
     if (
       !confirmWrite(
