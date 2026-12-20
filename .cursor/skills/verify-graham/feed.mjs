@@ -664,7 +664,7 @@ async function settlePhotos(page) {
               finish();
               return;
             }
-            if (photo.complete || tries >= 2) {
+            if (photo.complete) {
               photo.dataset.feedWaited = '1';
               resolve();
               return;
@@ -692,8 +692,9 @@ async function harvest(page) {
   let headings = [];
   let currentDay = null;
   let currentShop = null;
+  const sweep = async (limit) => {
   let idle = 0;
-  for (let step = 0; step < 240 && seen.size < 280; step += 1) {
+  for (let step = 0; step < 240 && seen.size < limit; step += 1) {
     await settlePhotos(page);
     const batch = await page.evaluate(readSlice);
     const batchHeadings = [];
@@ -732,6 +733,16 @@ async function harvest(page) {
     idle = added === 0 && !moved ? idle + 1 : 0;
     if (idle >= 2) break;
     await page.waitForTimeout(40);
+  }
+  };
+  await sweep(280);
+  if ([...seen.values()].some((card) => !card.photo?.naturalWidth || !card.photo?.naturalHeight)) {
+    await page.evaluate(() => {
+      const list = document.querySelector('[data-testid="feed-list"]');
+      if (list) list.scrollTop = 0;
+      window.scrollTo(0, 0);
+    });
+    await sweep(Number.POSITIVE_INFINITY);
   }
   return { cards: [...seen.values()], headings };
 }

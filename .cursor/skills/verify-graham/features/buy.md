@@ -27,7 +27,7 @@ Preconditions:
 ## Gotchas
 
 - A volume from an older checkout can answer a dealers read while `buyer_feed` is missing. Reset with `supabase db reset --local` and run `up` again. Never pass `--linked`.
-- The feed hides a Rolex, a year after 1985, a case width under 33mm, a shop that is not approved, a watch with fewer than three photos, and a listing with `on_new` false. A null year stays, a null case size stays, and 33mm stays. `seed-feed` leaves `on_new` at its default true, so the fixture stays on New.
+- The feed hides a Rolex, a year after 1985, a case width under 33mm, a shop that is not approved, a watch with no photos, and a listing with `on_new` false. A watch with one photo stays. A null year stays, a null case size stays, and 33mm stays. `seed-feed` leaves `on_new` at its default true, so the fixture stays on New.
 - `screenshot /` does not sign in. `--as` is ignored.
 - A fixture listing left by `verify-drops` can sit in Today ahead of these shops, because Test Bench's id sorts first. That card's host does not resolve, and the dealer-page check fails. Run `verify-feed` before that import, or reset the local database first.
 - `seed-feed` writes one successful `refresh_runs` row so the refresh line is on screen. A volume from an older checkout can still serve the feed while `catalogue_refreshed_at` is missing, and then the line stays blank. Reset with `supabase db reset --local` and run `up` again. Never pass `--linked`.
