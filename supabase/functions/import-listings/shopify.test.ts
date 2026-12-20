@@ -438,6 +438,76 @@ Deno.test('a USD product feed is stored as USD when meta.json says JPY', async (
   assertEquals(calls.some((call) => call.includes('/products.json') && call.includes('country=JP')), true);
 });
 
+Deno.test('a blocked cart keeps the default-market amount and currency', async () => {
+  const calls: string[] = [];
+  const fetchText = async (url: URL): Promise<TextResponse> => {
+    calls.push(`${url.pathname}${url.search}`);
+    if (url.pathname === '/cart.js') throw new Error(`fetched ${url.pathname}${url.search}`);
+    if (url.pathname === '/robots.txt') {
+      return { status: 200, body: 'User-agent: *\nAllow: /\nDisallow: /cart.js\n' };
+    }
+    if (url.pathname === '/meta.json') {
+      return {
+        status: 200,
+        body: JSON.stringify({ currency: 'EUR', country: 'PL', name: 'Dumarko' }),
+      };
+    }
+    const price = url.searchParams.get('country') === 'PL' ? '10060.00' : '2230.00';
+    return {
+      status: 200,
+      body: JSON.stringify({
+        products: [
+          product({
+            title: 'Baume & Mercier',
+            vendor: 'Baume & Mercier',
+            variants: [{ available: true, price, sku: '1' }],
+          }),
+        ],
+      }),
+    };
+  };
+
+  const read = await fetchShopifyItems('https://dumarko.example', 10, 0, {
+    fetchText,
+    pause: async () => {},
+    pageSize: 1,
+  });
+
+  assertEquals(read?.items[0]?.currency, 'EUR');
+  assertEquals(read?.items[0]?.priceCents, 223_000);
+  assertEquals(calls.some((call) => call.startsWith('/cart.js')), false);
+  assertEquals(calls.some((call) => call.includes('country=PL')), false);
+});
+
+Deno.test('a confirmed home-market currency stores that market amount', async () => {
+  const fetchText = async (url: URL): Promise<TextResponse> => {
+    if (url.pathname === '/robots.txt') return { status: 200, body: 'User-agent: *\nAllow: /\n' };
+    if (url.pathname === '/meta.json') {
+      return { status: 200, body: JSON.stringify({ currency: 'EUR', country: 'PL', name: 'Shop' }) };
+    }
+    if (url.pathname === '/cart.js') {
+      const code = url.searchParams.get('country') === 'PL' ? 'PLN' : 'EUR';
+      return { status: 200, body: JSON.stringify({ currency: code }) };
+    }
+    const price = url.searchParams.get('country') === 'PL' ? '10060.00' : '2230.00';
+    return {
+      status: 200,
+      body: JSON.stringify({
+        products: [product({ variants: [{ available: true, price, sku: '1' }] })],
+      }),
+    };
+  };
+
+  const read = await fetchShopifyItems('https://shop.example', 10, 0, {
+    fetchText,
+    pause: async () => {},
+    pageSize: 1,
+  });
+
+  assertEquals(read?.items[0]?.currency, 'PLN');
+  assertEquals(read?.items[0]?.priceCents, 1_006_000);
+});
+
 Deno.test('a crawl-delay raises the pause, and one meta failure is retried', async () => {
   const fixture = shop([[watch(1, { vendor: "Danny's Vintage Watches", title: '1989 Rolex Datejust' })]], {
     robots: 'User-agent: *\nAllow: /\nCrawl-delay: 2\n',
