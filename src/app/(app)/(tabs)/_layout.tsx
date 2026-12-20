@@ -4,8 +4,10 @@ import { Tabs } from 'expo-router';
 import { BuyTabIcon } from '@/components/BuyTabIcon';
 import { TabBar } from '@/components/TabBar';
 import { useSavedWatches } from '@/data/saved';
-import { useIsDesktopWeb, useIsWide } from '@/lib/layout';
+import { DEALERS_SHEET_URL } from '@/lib/dealersSheet';
 import { size } from '@/lib/design';
+import { useIsDesktopWeb, useIsWide } from '@/lib/layout';
+import { openExternal } from '@/lib/openExternal';
 import { useTheme } from '@/providers/theme';
 
 export default function TabsLayout() {
@@ -46,6 +48,21 @@ export default function TabsLayout() {
           tabBarIcon: ({ color }) => (
             <MaterialCommunityIcons name="heart-outline" size={size.tabIcon} color={color} />
           ),
+        }}
+      />
+      <Tabs.Screen
+        name="dealers"
+        options={{
+          title: 'Dealers',
+          tabBarIcon: ({ color }) => (
+            <MaterialCommunityIcons name="storefront-outline" size={size.tabIcon} color={color} />
+          ),
+        }}
+        listeners={{
+          tabPress: (event) => {
+            event.preventDefault();
+            openExternal(DEALERS_SHEET_URL);
+          },
         }}
       />
     </Tabs>
