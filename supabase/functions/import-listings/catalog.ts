@@ -2,6 +2,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@^2';
 
 import { extractListings } from './extract.ts';
 import { contentFingerprint, textFingerprint } from './hash.ts';
+import { mapPool } from './pool.ts';
 import { freshRead } from './resume.ts';
 import { scrape } from './scrape.ts';
 import { fetchShopifyItems, type ShopifyIO } from './shopify.ts';
@@ -89,18 +90,24 @@ export async function everyRow<T extends { id: string }>(
   }
 }
 
+const SOURCE_WRITE_CONCURRENCY = 4;
+
 async function writeSourceItems(
   supabase: SupabaseClient,
   ids: string[],
   patch: { publish?: boolean; available?: boolean; last_seen_at?: string }
 ) {
+  const chunks: string[][] = [];
   for (let start = 0; start < ids.length; start += UPSERT_CHUNK) {
+    chunks.push(ids.slice(start, start + UPSERT_CHUNK));
+  }
+  await mapPool(chunks, SOURCE_WRITE_CONCURRENCY, async (chunk) => {
     const { error } = await supabase
       .from('source_items')
       .update(patch)
-      .in('id', ids.slice(start, start + UPSERT_CHUNK));
+      .in('id', chunk);
     if (error) throw new Error(error.message);
-  }
+  });
 }
 
 async function syncAvailability(
@@ -299,6 +306,7 @@ export type CatalogSlice = {
   budgetMs?: number;
   scheduled?: boolean;
   direct?: boolean;
+  preferredProvider?: string | null;
   known?: KnownCatalog;
   fetchText?: ShopifyIO['fetchText'];
   pause?: ShopifyIO['pause'];
@@ -311,13 +319,22 @@ export type CatalogSlice = {
  * belongs to its adapter, and falling through to the scraper there would pay a
  * model call to re-read a feed we already understood.
  */
+function orderedAdapters(preferredProvider?: string | null) {
+  const entries = Object.entries(ADAPTERS);
+  if (!preferredProvider || !(preferredProvider in ADAPTERS)) return entries;
+  return [
+    [preferredProvider, ADAPTERS[preferredProvider]] as const,
+    ...entries.filter(([name]) => name !== preferredProvider),
+  ];
+}
+
 export async function adapterItems(
   sourceUrl: string,
   limit: number,
   minPhotos = MIN_PHOTOS_IN_CATALOG,
   slice?: CatalogSlice
 ): Promise<{ provider: string } & AdapterRead | null> {
-  for (const [name, run] of Object.entries(ADAPTERS)) {
+  for (const [name, run] of orderedAdapters(slice?.preferredProvider)) {
     const read = await run(sourceUrl, limit, minPhotos, slice);
     // `recognized` covers a feed that answered and kept nothing. Without it an
     // empty Shopify shop fell through to the scraper.
@@ -440,6 +457,7 @@ export type SyncOptions = CatalogSlice & {
  */
 type ExistingSourceRow = {
   id: string;
+  provider?: string | null;
   external_id: string;
   source_url: string | null;
   content_hash: string;
@@ -447,6 +465,23 @@ type ExistingSourceRow = {
   hold_reason: string | null;
   listing_id: string | null;
 };
+
+function inferProvider(rows: ExistingSourceRow[]): string | null {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    if (!row.provider || !(row.provider in ADAPTERS)) continue;
+    counts.set(row.provider, (counts.get(row.provider) ?? 0) + 1);
+  }
+  let best: string | null = null;
+  let bestCount = 0;
+  for (const [name, count] of counts) {
+    if (count > bestCount) {
+      best = name;
+      bestCount = count;
+    }
+  }
+  return best;
+}
 
 function buildKnownCatalog(rows: ExistingSourceRow[]): KnownCatalog {
   const liveExternalIds = new Set<string>();
@@ -490,7 +525,7 @@ export async function syncCatalog(
   const before = await everyRow<ExistingSourceRow>((from, to) =>
     supabase
       .from('source_items')
-      .select('id, external_id, source_url, content_hash, available, hold_reason, listing_id')
+      .select('id, provider, external_id, source_url, content_hash, available, hold_reason, listing_id')
       .eq('dealer_id', dealerId)
       .order('id')
       .range(from, to)
@@ -502,6 +537,7 @@ export async function syncCatalog(
     if (row.source_url) knownByUrl.set(productKey(row.source_url), row);
   }
   const knownCatalog = options.known ?? buildKnownCatalog(before);
+  const preferredProvider = options.preferredProvider ?? inferProvider(before);
 
   const { data: dealerRow, error: dealerError } = await supabase
     .from('dealers')
@@ -520,7 +556,7 @@ export async function syncCatalog(
     extracted,
     complete: feedComplete,
     nextPage,
-  } = await readCatalog(sourceUrl, limit, { ...options, known: knownCatalog });
+  } = await readCatalog(sourceUrl, limit, { ...options, known: knownCatalog, preferredProvider });
   const readAt = catalogReadAt(options);
 
   // Either the whole read is pre-typed (the page path types every watch on the

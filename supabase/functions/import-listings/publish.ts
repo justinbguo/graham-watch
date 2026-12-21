@@ -1,7 +1,7 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@^2';
 
 import { caseWidthMm } from './caseWidth.ts';
-import { ExtractorUnavailable, extractFields } from './extract.ts';
+import { ExtractorUnavailable, extractFields, openAIConcurrencyLimit } from './extract.ts';
 import { photosFingerprint, refreshGallery, textFingerprint } from './hash.ts';
 import { refinishedDialHold } from './dial.ts';
 import { modernHold } from './modern.ts';
@@ -320,13 +320,17 @@ export async function queuePublish(supabase: SupabaseClient, dealerId: string) {
     if (rows.length < SOURCE_ID_PAGE) break;
   }
 
+  const chunks: string[][] = [];
   for (let start = 0; start < ids.length; start += SOURCE_WRITE_CHUNK) {
+    chunks.push(ids.slice(start, start + SOURCE_WRITE_CHUNK));
+  }
+  await mapPool(chunks, 4, async (chunk) => {
     const { error } = await supabase
       .from('source_items')
       .update({ publish: true })
-      .in('id', ids.slice(start, start + SOURCE_WRITE_CHUNK));
+      .in('id', chunk);
     if (error) throw new Error(error.message);
-  }
+  });
 }
 
 export async function publishBatch(
@@ -345,7 +349,9 @@ export async function publishBatch(
 
   let unavailable: ExtractorUnavailable | null = null;
 
-  const outcomes = await mapPool(rows, EXTRACT_CONCURRENCY, async (row) => {
+  const concurrency = Math.max(EXTRACT_CONCURRENCY, openAIConcurrencyLimit());
+
+  const outcomes = await mapPool(rows, concurrency, async (row) => {
     try {
       return await publishOne(supabase, storage, row);
     } catch (error) {

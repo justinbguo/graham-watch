@@ -360,6 +360,36 @@ console.log('\nafter approval');
   const oneVisible = await api(`/rest/v1/listings?id=eq.${listingId}`, { token: buyer.token });
   check('a buyer can see an approved listing with one photograph', oneVisible.body?.length === 1);
 
+  const oneFeed = await api('/rest/v1/rpc/buyer_feed', {
+    method: 'POST',
+    body: { p_limit: 50, p_spec: { dealers: [dealerId] } },
+  });
+  const oneBrowse = await api('/rest/v1/rpc/buyer_browse', {
+    method: 'POST',
+    body: { p_limit: 50, p_spec: { dealers: [dealerId] } },
+  });
+  const oneFacets = await api('/rest/v1/rpc/listing_facets_v2', {
+    method: 'POST',
+    body: { p_spec: { dealers: [dealerId] } },
+  });
+  const oneAnon = await api(`/rest/v1/listings?id=eq.${listingId}`);
+  check(
+    'buyer_feed returns a one-photo listing',
+    oneFeed.status === 200 && Array.isArray(oneFeed.body) && oneFeed.body.some((row) => row.id === listingId),
+    `${oneFeed.status} ${JSON.stringify(oneFeed.body)?.slice(0, 160)}`,
+  );
+  check(
+    'buyer_browse returns a one-photo listing',
+    oneBrowse.status === 200 && Array.isArray(oneBrowse.body) && oneBrowse.body.some((row) => row.id === listingId),
+    `${oneBrowse.status} ${JSON.stringify(oneBrowse.body)?.slice(0, 160)}`,
+  );
+  check(
+    'listing_facets_v2 counts a one-photo listing',
+    oneFacets.status === 200 && Array.isArray(oneFacets.body) && oneFacets.body.some((row) => row.kind === 'dealer' && row.value === dealerId && Number(row.count) >= 1),
+    `${oneFacets.status} ${JSON.stringify(oneFacets.body)?.slice(0, 200)}`,
+  );
+  check('a guest can see an approved listing with one photograph', oneAnon.body?.length === 1);
+
   const rest = await fetch(`${URL}/rest/v1/listing_photos`, {
     method: 'POST',
     headers: {
