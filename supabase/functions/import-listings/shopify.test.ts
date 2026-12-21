@@ -438,7 +438,7 @@ Deno.test('a USD product feed is stored as USD when meta.json says JPY', async (
   assertEquals(calls.some((call) => call.includes('/products.json') && call.includes('country=JP')), true);
 });
 
-Deno.test('a blocked cart keeps the default-market amount and currency', async () => {
+Deno.test('a blocked cart stores the shop-currency amount, not a geo-converted one', async () => {
   const calls: string[] = [];
   const fetchText = async (url: URL): Promise<TextResponse> => {
     calls.push(`${url.pathname}${url.search}`);
@@ -452,14 +452,19 @@ Deno.test('a blocked cart keeps the default-market amount and currency', async (
         body: JSON.stringify({ currency: 'EUR', country: 'PL', name: 'Dumarko' }),
       };
     }
-    const price = url.searchParams.get('country') === 'PL' ? '10060.00' : '2230.00';
+    const price =
+      url.searchParams.get('country') === 'PL'
+        ? '13509.00'
+        : url.searchParams.get('currency') === 'EUR'
+          ? '2990.00'
+          : '3268.00';
     return {
       status: 200,
       body: JSON.stringify({
         products: [
           product({
-            title: 'Baume & Mercier',
-            vendor: 'Baume & Mercier',
+            title: 'Omega Seamaster 2577',
+            vendor: 'Omega',
             variants: [{ available: true, price, sku: '1' }],
           }),
         ],
@@ -474,10 +479,91 @@ Deno.test('a blocked cart keeps the default-market amount and currency', async (
   });
 
   assertEquals(read?.items[0]?.currency, 'EUR');
-  assertEquals(read?.items[0]?.priceCents, 223_000);
+  assertEquals(read?.items[0]?.priceCents, 299_000);
   assertEquals(calls.some((call) => call.startsWith('/cart.js')), false);
   assertEquals(calls.some((call) => call.includes('country=PL')), false);
 });
+
+Deno.test('a blocked cart keeps matching amounts on a later products.json page', async () => {
+  const fetchText = async (url: URL): Promise<TextResponse> => {
+    if (url.pathname === '/cart.js') throw new Error(`fetched ${url.pathname}${url.search}`);
+    if (url.pathname === '/robots.txt') {
+      return { status: 200, body: 'User-agent: *\nAllow: /\nDisallow: /cart.js\n' };
+    }
+    if (url.pathname === '/meta.json') {
+      return {
+        status: 200,
+        body: JSON.stringify({ currency: 'EUR', country: 'PL', name: 'EVW' }),
+      };
+    }
+    const page = Number(url.searchParams.get('page') ?? '1');
+    if (page > 2) return { status: 200, body: JSON.stringify({ products: [] }) };
+    const euro = url.searchParams.get('currency') === 'EUR';
+    const price = euro ? (page === 1 ? '990.00' : '1090.00') : page === 1 ? '1082.00' : '1192.00';
+    return {
+      status: 200,
+      body: JSON.stringify({
+        products: [
+          product({
+            id: page,
+            handle: `watch-${page}`,
+            title: `Omega ${page}`,
+            vendor: 'Omega',
+            variants: [{ available: true, price, sku: String(page) }],
+          }),
+        ],
+      }),
+    };
+  };
+
+  const read = await fetchShopifyItems('https://evw.example', 10, 0, {
+    fetchText,
+    pause: async () => {},
+    pageSize: 1,
+  });
+
+  assertEquals(read?.items.map((item) => [item.currency, item.priceCents]), [
+    ['EUR', 99_000],
+    ['EUR', 109_000],
+  ]);
+});
+
+for (const shop of [
+  { currency: 'EUR', country: 'DE', price: '1900.00', cents: 190_000 },
+  { currency: 'USD', country: 'US', price: '17850.00', cents: 1_785_000 },
+  { currency: 'GBP', country: 'GB', price: '2450.00', cents: 245_000 },
+  { currency: 'JPY', country: 'JP', price: '376500.00', cents: 37_650_000 },
+] as const) {
+  Deno.test(`a ${shop.currency} Shopify shop stores that currency and amount`, async () => {
+    const fetchText = async (url: URL): Promise<TextResponse> => {
+      if (url.pathname === '/robots.txt') return { status: 200, body: 'User-agent: *\nAllow: /\n' };
+      if (url.pathname === '/meta.json') {
+        return {
+          status: 200,
+          body: JSON.stringify({ currency: shop.currency, country: shop.country, name: 'Shop' }),
+        };
+      }
+      if (url.pathname === '/cart.js') {
+        return { status: 200, body: JSON.stringify({ currency: shop.currency }) };
+      }
+      return {
+        status: 200,
+        body: JSON.stringify({
+          products: [product({ variants: [{ available: true, price: shop.price, sku: '1' }] })],
+        }),
+      };
+    };
+
+    const read = await fetchShopifyItems('https://shop.example', 10, 0, {
+      fetchText,
+      pause: async () => {},
+      pageSize: 1,
+    });
+
+    assertEquals(read?.items[0]?.currency, shop.currency);
+    assertEquals(read?.items[0]?.priceCents, shop.cents);
+  });
+}
 
 Deno.test('a confirmed home-market currency stores that market amount', async () => {
   const fetchText = async (url: URL): Promise<TextResponse> => {

@@ -278,10 +278,17 @@ function productsEndpoint(url: URL): URL {
   );
 }
 
-function pageUrl(endpoint: URL, page: number, pageSize: number, country: string | null): URL {
+function pageUrl(
+  endpoint: URL,
+  page: number,
+  pageSize: number,
+  country: string | null,
+  currency: string | null = null,
+): URL {
   const url = new URL(endpoint);
   url.searchParams.set('limit', String(pageSize));
   if (country) url.searchParams.set('country', country);
+  else if (currency) url.searchParams.set('currency', currency);
   if (page > 1) url.searchParams.set('page', String(page));
   return url;
 }
@@ -410,9 +417,16 @@ export async function fetchShopifyItems(
     ? await marketCurrency(base.origin, meta.country, policy, load)
     : null;
   const country = countryCurrency ? meta.country : null;
-  const currency =
-    countryCurrency ?? (await marketCurrency(base.origin, null, policy, load)) ?? meta.currency;
-  const firstUrl = country ? priced : probe;
+  const marketCurrencyCode =
+    countryCurrency ?? (await marketCurrency(base.origin, null, policy, load));
+  const shopCurrency = marketCurrencyCode ? null : meta.currency;
+  const currency = marketCurrencyCode ?? shopCurrency;
+  const firstUrl = country ? priced : pageUrl(endpoint, startPage, pageSize, null, shopCurrency);
+  if (!policy.allows(firstUrl)) {
+    throw new CatalogueRefused(
+      `robots.txt does not allow ${firstUrl.pathname}, so this catalogue was not read.`,
+    );
+  }
   if (!(await take())) {
     throw new CatalogueRefused(budgetRefusal(policy.crawlDelayMs));
   }
@@ -466,7 +480,7 @@ export async function fetchShopifyItems(
       return read;
     }
 
-    const nextUrl = pageUrl(endpoint, page + 1, pageSize, country);
+    const nextUrl = pageUrl(endpoint, page + 1, pageSize, country, shopCurrency);
     const next = await load(nextUrl, 'application/json');
     if (stoppedForBudget) {
       read.complete = false;
