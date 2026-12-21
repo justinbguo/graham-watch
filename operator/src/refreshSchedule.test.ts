@@ -66,6 +66,21 @@ test('dealer last sync is the newer of catalogue read and nightly ok', () => {
   );
 });
 
+test('a failed last attempt is stale even when the previous catalogue is still listed', () => {
+  assert.equal(
+    shopRefreshStale(
+      {
+        permission: 'approved',
+        last_refresh_ok_at: '2026-10-22T12:00:00.000Z',
+        last_synced_at: '2026-10-24T06:00:00.000Z',
+        last_sync_error: 'The product feed did not answer, so this catalogue was not read.',
+      },
+      now,
+    ),
+    true,
+  );
+});
+
 test('approved shop is stale without a recent ok refresh', () => {
   assert.equal(
     shopRefreshStale(

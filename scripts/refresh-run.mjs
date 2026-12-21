@@ -24,49 +24,59 @@ export const SYNC_PAGE_BUDGET = 6;
 
 export const MAX_SYNC_SLICES = 25;
 
-function plainGatewayWarning(shop) {
-  if (shop.fatal || shop.skipped) return false;
-  if (!shop.ok) return shop.status === 503;
-  return Boolean(shop.publishError) && shop.publishError.endsWith('(HTTP 503)');
-}
+export const DARK_SHOP_MS = 3 * 24 * 60 * 60 * 1000;
 
-function isStatementTimeout(detail) {
-  return typeof detail === 'string' && detail.includes('canceling statement due to statement timeout');
-}
-
-function statementTimeoutWarning(shop) {
-  if (shop.fatal || shop.skipped) return false;
-  return isStatementTimeout(shop.error) || isStatementTimeout(shop.publishError);
-}
-
-function shopBreaksTheRun(shop) {
-  if (shop.skipped) return false;
+export function shopFailedThisRun(shop) {
+  if (!shop || shop.skipped) return false;
   if (shop.fatal) return true;
-  if (plainGatewayWarning(shop)) return false;
-  if (statementTimeoutWarning(shop)) return false;
-  if (!shop.ok || shop.publishError) return true;
-  return false;
+  return !shop.ok || Boolean(shop.publishError);
 }
 
-export function refreshExitCode(results) {
+function runsFor(historyByDealer, dealerId) {
+  if (!historyByDealer || dealerId == null) return [];
+  if (typeof historyByDealer.get === 'function') return historyByDealer.get(dealerId) ?? [];
+  return historyByDealer[dealerId] ?? [];
+}
+
+export function shopDarkLongerThan(runsNewestFirst, now = Date.now(), limitMs = DARK_SHOP_MS) {
+  const runs = Array.isArray(runsNewestFirst) ? runsNewestFirst : [];
+  let lastOk = null;
+  const times = [];
+  for (const run of runs) {
+    const at = run?.finished_at ? new Date(run.finished_at).getTime() : NaN;
+    if (Number.isFinite(at)) times.push(at);
+    if (lastOk == null && run?.ok && !run.skipped && Number.isFinite(at)) lastOk = at;
+  }
+  if (lastOk != null) return now - lastOk > limitMs;
+  if (times.length === 0) return false;
+  return now - Math.min(...times) > limitMs;
+}
+
+export function refreshExitCode(results, historyByDealer = null, now = Date.now()) {
   if (results.some((shop) => shop.fatal)) return 1;
-  const attempted = results.filter((shop) => !shop.skipped);
-  if (attempted.length > 0 && attempted.every((shop) => !shop.ok)) return 1;
-  if (results.some((shop) => shopBreaksTheRun(shop))) return 1;
+  const failed = results.filter(shopFailedThisRun);
+  if (failed.length >= 2) return 1;
+  if (failed.length === 1 && historyByDealer) {
+    const shop = failed[0];
+    if (shopDarkLongerThan(runsFor(historyByDealer, shop.dealerId), now)) return 1;
+  }
   return 0;
 }
 
 /** What to print when the job itself goes red. A publish-time key rejection has no `error` of its own. */
-export function refreshFailureReason(results) {
+export function refreshFailureReason(results, historyByDealer = null, now = Date.now()) {
   const fatal = results.find((shop) => shop.fatal);
   if (fatal) return fatal.error ?? fatal.publishError ?? 'Refresh failed.';
-  const hard = results.filter((shop) => shopBreaksTheRun(shop));
-  if (hard.length === 0) return 'Every shop failed.';
-  const first = hard[0];
+  const failed = results.filter(shopFailedThisRun);
+  if (failed.length === 0) return 'Every shop failed.';
+  const first = failed[0];
   const detail = first.error ?? first.publishError ?? 'Refresh failed.';
   const where = first.website ?? first.dealerId ?? 'A shop';
-  if (hard.length === 1) return `${where}: ${detail}`;
-  return `${hard.length} shops failed. ${where}: ${detail}`;
+  if (failed.length >= 2) return `${failed.length} shops failed. ${where}: ${detail}`;
+  if (historyByDealer && shopDarkLongerThan(runsFor(historyByDealer, first.dealerId), now)) {
+    return `${where}: dark for more than 3 days. ${detail}`;
+  }
+  return `${where}: ${detail}`;
 }
 
 function errorOf(body, status) {

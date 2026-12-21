@@ -40,7 +40,7 @@ import {
   refreshRunRow,
   shopFlags,
 } from './refresh-health.mjs';
-import { formatShop, refreshFailureReason, runRefresh } from './refresh-run.mjs';
+import { formatShop, refreshExitCode, refreshFailureReason, runRefresh } from './refresh-run.mjs';
 
 function cronSecret() {
   if (process.env.GRAHAM_CRON_SECRET) return process.env.GRAHAM_CRON_SECRET;
@@ -149,7 +149,7 @@ let published = 0;
 let retired = 0;
 let failed = 0;
 let waiting = 0;
-const { results, exitCode } = await runRefresh(dealers, invoke, undefined, (shop, elapsedMs) => {
+const { results } = await runRefresh(dealers, invoke, undefined, (shop, elapsedMs) => {
   const lines = formatShop(shop);
   const seconds = (elapsedMs / 1000).toFixed(1);
   lines[0] = `${lines[0]} (${seconds}s)`;
@@ -172,10 +172,11 @@ console.log(
 
 const health = await reportHealth(results);
 
+const exitCode = refreshExitCode(results, health.includesCurrentRun ? health.history : null);
 let finalExit = exitCode;
 let purgeStatus = null;
 if (exitCode !== 0) {
-  const reason = refreshFailureReason(results);
+  const reason = refreshFailureReason(results, health.includesCurrentRun ? health.history : null);
   console.error(reason);
   annotation('error', 'RefreshFailed', reason);
 } else if (!dealerId) {

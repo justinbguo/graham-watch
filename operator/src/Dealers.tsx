@@ -11,6 +11,7 @@ import {
   dealerLastSyncAt,
   lastSyncTone,
   refreshAlert,
+  shopRefreshStale,
   type RefreshSchedule,
 } from './refreshSchedule';
 import { ImportActivityLog } from './ImportActivityLog';
@@ -786,9 +787,9 @@ function SyncStatus({ dealer }: { dealer: Row }) {
     .join('\n');
 
   const chips = [
-    attemptFailed ? (
-      <span key="refresh" className="badge bad" title={dealer.last_refresh_error ?? undefined}>
-        refresh failed
+    attemptFailed || shopRefreshStale(dealer) ? (
+      <span key="stale" className="badge wait" title={dealer.last_refresh_error ?? dealer.last_sync_error ?? undefined}>
+        stale
       </span>
     ) : null,
     errors.length > 0 && !attemptFailed ? (
@@ -796,7 +797,7 @@ function SyncStatus({ dealer }: { dealer: Row }) {
         sync error
       </span>
     ) : null,
-    dealer.last_sync_complete === false ? (
+    dealer.last_sync_complete === false && !dealer.last_sync_error ? (
       <span
         key="partial"
         className="badge wait"

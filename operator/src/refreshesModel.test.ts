@@ -6,6 +6,7 @@ import {
   groupRefreshBatches,
   parseShopRefreshDetail,
   rowReasonSummary,
+  rowStatus,
   type RefreshRunRow,
 } from './refreshesModel.ts';
 
@@ -100,6 +101,13 @@ test('filterBatchRows filters by failure, empty, incomplete, and search query', 
     ['1'],
   );
   assert.match(rowReasonSummary(rows[0]!), /HTTP 200 — HTTP 403 forbidden/);
+  assert.equal(rowStatus(rows[0]!), 'stale');
+  assert.equal(
+    rowStatus(runRow({ ok: false, complete: false, error: 'The product feed did not answer, so this catalogue was not read.' })),
+    'stale',
+  );
+  assert.equal(rowStatus(runRow({ ok: false, complete: false, error: null })), 'incomplete');
+  assert.equal(rowStatus(runRow({ ok: false, fatal: true })), 'failed');
 });
 
 test('parseShopRefreshDetail extracts holds, inventory, runs, and item errors', () => {

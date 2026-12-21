@@ -6,6 +6,7 @@ import {
   parseShopRefreshDetail,
   rowReasonSummary,
   rowSeverity,
+  rowStatus,
   type BatchFilter,
   type RefreshBatch,
   type RefreshRunRow,
@@ -155,7 +156,7 @@ export function Refreshes() {
                     onClick={() => setFilter('all')}
                   />
                   <FilterChip
-                    label={`Failed (${activeBatch.totals.failed})`}
+                    label={`Stale (${activeBatch.totals.failed})`}
                     active={filter === 'failed'}
                     onClick={() => setFilter('failed')}
                   />
@@ -197,6 +198,7 @@ export function Refreshes() {
                       <tbody>
                         {visibleRows.map((row) => {
                           const severity = rowSeverity(row);
+                          const status = rowStatus(row);
                           const selected = selectedDealerId === row.dealer_id;
                           return (
                             <tr
@@ -220,15 +222,7 @@ export function Refreshes() {
                                           ? 'wait'
                                           : ''
                                   }`}>
-                                  {row.skipped
-                                    ? 'skipped'
-                                    : !row.ok || row.fatal
-                                      ? 'failed'
-                                      : row.complete === false
-                                        ? 'incomplete'
-                                        : row.found === 0
-                                          ? 'empty'
-                                          : 'ok'}
+                                  {status}
                                 </span>
                               </td>
                               <td className="num">{row.found}</td>
@@ -288,7 +282,7 @@ function BatchCard({
             ? 'ok'
             : batch.status === 'failed'
               ? 'failed'
-              : `${batch.totals.failed} failed`}
+              : `${batch.totals.failed} stale`}
         </span>
       </div>
       <div className="muted small">
@@ -324,7 +318,7 @@ function BatchOverview({ batch }: { batch: RefreshBatch }) {
           </strong>
         </div>
         <div className="stat">
-          <span className="muted small">Failed</span>
+          <span className="muted small">Stale</span>
           <strong>{batch.totals.failed}</strong>
         </div>
         <div className="stat">
@@ -490,11 +484,17 @@ function ShopRefreshInspector({
                   <tr key={run.id}>
                     <td className="small">{formatPacific(run.finishedAt, 'dateTime')}</td>
                     <td>
-                      <span
+                        <span
                         className={`badge ${
-                          run.skipped ? '' : run.ok && !run.fatal ? 'ok' : 'bad'
+                          run.skipped
+                            ? ''
+                            : run.fatal
+                              ? 'bad'
+                              : !run.ok || run.complete === false
+                                ? 'wait'
+                                : 'ok'
                         }`}>
-                        {run.skipped ? 'skipped' : run.ok && !run.fatal ? 'ok' : 'failed'}
+                        {run.skipped ? 'skipped' : run.fatal ? 'failed' : !run.ok && run.error ? 'stale' : run.complete === false ? 'incomplete' : run.ok ? 'ok' : 'stale'}
                       </span>
                     </td>
                     <td className="num small">{run.httpStatus ?? '—'}</td>
