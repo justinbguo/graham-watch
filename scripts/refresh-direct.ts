@@ -120,7 +120,7 @@ let retired = 0;
 let failed = 0;
 let waiting = 0;
 
-const DIRECT_BUDGET_MS = 10 * 60_000;
+const DIRECT_BUDGET_MS = 15 * 60_000;
 
 async function loadCatalogueRead(client: SupabaseClient, dealerId: string): Promise<OpenRead | null> {
   const { data, error } = await client
@@ -182,6 +182,7 @@ const { results } = await runDirectRefresh(
       syncCatalog: (d, slice) =>
         syncCatalog(supabase, d.id, d.website, MAX_CATALOG_ITEMS, {
           scheduled: true,
+          direct: true,
           budgetMs: slice?.budgetMs ?? DIRECT_BUDGET_MS,
           startPage: slice?.startPage,
           readAt: slice?.readAt,
@@ -245,7 +246,12 @@ if (exitCode !== 0) {
   const reason = refreshFailureReason(results, history as never);
   console.error(reason);
   annotation('error', 'RefreshFailed', reason);
-} else if (!dealerId) {
+}
+const canRunPostMaintenance =
+  !dealerId &&
+  !results.some((shop) => shop.fatal) &&
+  results.some((shop) => shop.ok && !shop.skipped);
+if (canRunPostMaintenance) {
   const purge = await purgeGuests();
   purgeStatus = purge.detail;
   if (!purge.ok) finalExit = 1;

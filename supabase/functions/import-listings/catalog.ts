@@ -254,7 +254,7 @@ const ADAPTERS: Record<
   shopify: (url, limit, minPhotos, slice) =>
     fetchShopifyItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
-      maxPages: slice?.scheduled ? SCHEDULED_SHOPIFY_PAGES : slice?.maxPages,
+      maxPages: slice?.scheduled && !slice?.direct ? SCHEDULED_SHOPIFY_PAGES : slice?.maxPages,
       pageSize: slice?.pageSize,
       budgetMs: slice?.budgetMs,
       fetchText: slice?.fetchText,
@@ -298,6 +298,7 @@ export type CatalogSlice = {
   pageSize?: number;
   budgetMs?: number;
   scheduled?: boolean;
+  direct?: boolean;
   known?: KnownCatalog;
   fetchText?: ShopifyIO['fetchText'];
   pause?: ShopifyIO['pause'];

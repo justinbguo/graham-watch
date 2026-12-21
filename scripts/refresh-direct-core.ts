@@ -180,8 +180,6 @@ export async function refreshShopDirect(
     resumePage: sync.nextPage ?? undefined,
   };
 
-  if (sync.nextPage != null) return shop;
-
   try {
     await deps.queuePublish(dealer);
     for (let batch = 0; batch < maxPublishBatches; batch += 1) {
