@@ -96,7 +96,7 @@ Deno.test('a FIREKIDS-sized read that stops inside the budget resumes on the nex
   assertEquals(first.complete, false);
   assertEquals(first.resumePage, 79);
   assertEquals(first.retired, 0);
-  assertEquals(store.published, 0);
+  assertEquals(store.published, 1);
   assertEquals(store.recorded, null);
   assertEquals(store.cursor?.nextPage, 79);
   assertEquals(store.cursor?.found, 40);
@@ -106,7 +106,7 @@ Deno.test('a FIREKIDS-sized read that stops inside the budget resumes on the nex
   assertEquals(second.resumePage, undefined);
   assertEquals(second.found, 52);
   assertEquals(second.retired, 2);
-  assertEquals(store.published, 1);
+  assertEquals(store.published, 2);
   assertEquals(store.recorded?.found, 52);
   assertEquals(store.recorded?.retired, 2);
   assertEquals(store.recorded?.complete, true);

@@ -733,3 +733,81 @@ Deno.test('a scheduled slice with a six-page budget reads one products.json page
   assertEquals(read?.complete, false);
   assertEquals(read?.items.map((item) => item.externalId), ['shopify:1', 'shopify:2']);
 });
+
+Deno.test('a direct scheduled slice walks every products.json page in one pass', async () => {
+  const calls: string[] = [];
+  const pages = Array.from({ length: 3 }, (_, index) => [watch(index * 2 + 1), watch(index * 2 + 2)]);
+  const fetchTextStub = async (url: URL): Promise<TextResponse> => {
+    calls.push(url.pathname);
+    if (url.pathname === '/robots.txt') return { status: 200, body: 'User-agent: *\nAllow: /\n' };
+    if (url.pathname === '/meta.json') return { status: 200, body: JSON.stringify({ currency: 'USD', name: 'Bench' }) };
+    if (url.pathname === '/cart.js') return { status: 200, body: JSON.stringify({ currency: 'USD' }) };
+    const page = Number(url.searchParams.get('page') ?? '1');
+    return { status: 200, body: JSON.stringify({ products: pages[page - 1] ?? [] }) };
+  };
+  const read = await adapterItems('https://shop.example', 100, 0, {
+    scheduled: true,
+    direct: true,
+    pageSize: 2,
+    fetchText: fetchTextStub,
+    pause: async () => {},
+  });
+  assertEquals(calls.filter((path) => path === '/robots.txt').length, 1);
+  assertEquals(calls.filter((path) => path === '/meta.json').length, 1);
+  assertEquals(calls.filter((path) => path === '/cart.js').length, 1);
+  assertEquals(calls.filter((path) => path === '/products.json').length, 4);
+  assertEquals(read?.complete, true);
+  assertEquals(read?.nextPage, undefined);
+  assertEquals(read?.items.length, 6);
+});
+
+Deno.test('a direct scheduled slice pins shop currency when cart.js is blocked', async () => {
+  const calls: string[] = [];
+  const fetchTextStub = async (url: URL): Promise<TextResponse> => {
+    calls.push(`${url.pathname}${url.search}`);
+    if (url.pathname === '/cart.js') throw new Error(`fetched ${url.pathname}${url.search}`);
+    if (url.pathname === '/robots.txt') {
+      return { status: 200, body: 'User-agent: *\nAllow: /\nDisallow: /cart.js\n' };
+    }
+    if (url.pathname === '/meta.json') {
+      return {
+        status: 200,
+        body: JSON.stringify({ currency: 'EUR', country: 'PL', name: 'EVW' }),
+      };
+    }
+    const page = Number(url.searchParams.get('page') ?? '1');
+    if (page > 2) return { status: 200, body: JSON.stringify({ products: [] }) };
+    const euro = url.searchParams.get('currency') === 'EUR';
+    const price = euro ? (page === 1 ? '990.00' : '1090.00') : page === 1 ? '1082.00' : '1192.00';
+    return {
+      status: 200,
+      body: JSON.stringify({
+        products: [
+          product({
+            id: page,
+            handle: `watch-${page}`,
+            title: `Omega ${page}`,
+            vendor: 'Omega',
+            variants: [{ available: true, price, sku: String(page) }],
+          }),
+        ],
+      }),
+    };
+  };
+  const read = await adapterItems('https://evw.example', 100, 0, {
+    scheduled: true,
+    direct: true,
+    pageSize: 1,
+    fetchText: fetchTextStub,
+    pause: async () => {},
+  });
+  assertEquals(read?.items.map((item) => [item.currency, item.priceCents]), [
+    ['EUR', 99_000],
+    ['EUR', 109_000],
+  ]);
+  assertEquals(calls.filter((call) => call.startsWith('/robots.txt')).length, 1);
+  assertEquals(calls.filter((call) => call.startsWith('/meta.json')).length, 1);
+  assertEquals(calls.some((call) => call.startsWith('/cart.js')), false);
+  assertEquals(calls.some((call) => call.includes('country=PL')), false);
+  assertEquals(calls.filter((call) => call.includes('/products.json') && call.includes('currency=EUR')).length, 3);
+});

@@ -11,7 +11,7 @@ import {
   policyFromRobotsResponse,
   robotsBodyIsHtml,
 } from './robots.ts';
-import { USER_AGENT, parseRetryAfterMs, type TextResponse } from './source.ts';
+import { USER_AGENT, parseRetryAfterMs, shouldRetryViaProxy, type TextResponse } from './source.ts';
 
 Deno.test('fetchRobots backs off through a 429 window and returns the first answer', async () => {
   const answers: Array<TextResponse | null> = [
@@ -256,4 +256,16 @@ User-agent: adsbot-google
 Crawl-delay: 10
 `;
   assertEquals(parseRobots(body, USER_AGENT).crawlDelayMs, 2_000);
+});
+
+Deno.test('shouldRetryViaProxy triggers on blocks, failures, and HTML challenges on text/JSON', () => {
+  assertEquals(shouldRetryViaProxy(null, 'text/plain'), true);
+  assertEquals(shouldRetryViaProxy({ status: 403, body: 'Forbidden' }, 'application/json'), true);
+  assertEquals(shouldRetryViaProxy({ status: 429, body: 'Too Many' }, 'application/json'), true);
+  assertEquals(shouldRetryViaProxy({ status: 503, body: 'Unavailable' }, 'text/html'), true);
+  assertEquals(shouldRetryViaProxy({ status: 200, body: '<!doctype html><html>Challenge</html>' }, 'text/plain'), true);
+  assertEquals(shouldRetryViaProxy({ status: 200, body: '<html>Challenge</html>' }, 'application/json'), true);
+  assertEquals(shouldRetryViaProxy({ status: 200, body: 'User-agent: *\nAllow: /' }, 'text/plain'), false);
+  assertEquals(shouldRetryViaProxy({ status: 200, body: '<!doctype html><html>Shop</html>' }, 'text/html'), false);
+  assertEquals(shouldRetryViaProxy({ status: 404, body: 'Not Found' }, 'text/plain'), false);
 });
