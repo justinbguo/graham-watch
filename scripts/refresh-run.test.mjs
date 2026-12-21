@@ -8,6 +8,7 @@ import {
   formatShop,
   MAX_SYNC_SLICES,
   refreshDealer,
+  refreshExitCode,
   refreshFailureReason,
   runRefresh,
   SYNC_PAGE_BUDGET,
@@ -129,7 +130,7 @@ test('a 546 on one shop is logged and the next shop still runs', async () => {
   });
 
   assert.deepEqual(calls, [OLD.id, GOLD.id]);
-  assert.equal(exitCode, 1);
+  assert.equal(exitCode, 0);
   assert.equal(results[0].ok, false);
   assert.match(results[0].error, /HTTP 546/);
   assert.equal(results[1].ok, true);
@@ -168,6 +169,80 @@ test('a statement timeout on one shop is a warning and the next shop still runs'
   assert.equal(exitCode, 0);
 });
 
+test('one unreachable shop does not fail the job', async () => {
+  const { results, exitCode } = await runRefresh([OLD, GOLD], async (body) => {
+    if (body.dealerId === OLD.id) {
+      return {
+        ok: false,
+        status: 0,
+        body: { error: 'The product feed did not answer, so this catalogue was not read.' },
+      };
+    }
+    return syncResponse({ website: GOLD.website, found: 569, pending: 0 });
+  });
+  assert.equal(results[0].ok, false);
+  assert.equal(results[0].retired, 0);
+  assert.equal(results[1].ok, true);
+  assert.equal(exitCode, 0);
+});
+
+test('two failed shops fail the job', async () => {
+  const { exitCode } = await runRefresh([OLD, GOLD], async (body) => {
+    if (body.dealerId === OLD.id) {
+      return {
+        ok: false,
+        status: 0,
+        body: { error: 'The product feed did not answer, so this catalogue was not read.' },
+      };
+    }
+    return { ok: false, status: 546, body: { message: 'CPU Time exceeded' } };
+  });
+  assert.equal(exitCode, 1);
+});
+
+test('a shop dark for more than 3 days fails the job', () => {
+  const now = Date.parse('2026-12-21T14:00:00.000Z');
+  const failed = {
+    ok: false,
+    fatal: false,
+    skipped: false,
+    dealerId: OLD.id,
+    website: OLD.website,
+    error: 'The product feed did not answer, so this catalogue was not read.',
+    publishError: null,
+  };
+  const healthy = {
+    ok: true,
+    fatal: false,
+    skipped: false,
+    dealerId: GOLD.id,
+    website: GOLD.website,
+    error: null,
+    publishError: null,
+  };
+  const recent = new Map([
+    [
+      OLD.id,
+      [
+        { ok: false, skipped: false, finished_at: '2026-12-21T14:00:00.000Z' },
+        { ok: true, skipped: false, finished_at: '2026-12-19T14:00:00.000Z' },
+      ],
+    ],
+  ]);
+  const dark = new Map([
+    [
+      OLD.id,
+      [
+        { ok: false, skipped: false, finished_at: '2026-12-21T14:00:00.000Z' },
+        { ok: true, skipped: false, finished_at: '2026-12-17T13:00:00.000Z' },
+      ],
+    ],
+  ]);
+  assert.equal(refreshExitCode([failed, healthy], recent, now), 0);
+  assert.equal(refreshExitCode([failed, healthy], dark, now), 1);
+  assert.match(refreshFailureReason([failed, healthy], dark, now), /dark for more than 3 days/);
+});
+
 test('a night where every shop hits a statement timeout still fails', async () => {
   const { results, exitCode } = await runRefresh([OLD, GOLD], async () =>
     syncResponse({
@@ -177,7 +252,7 @@ test('a night where every shop hits a statement timeout still fails', async () =
   );
   assert.equal(results.every((shop) => shop.ok), false);
   assert.equal(exitCode, 1);
-  assert.equal(refreshFailureReason(results), 'Every shop failed.');
+  assert.match(refreshFailureReason(results), /2 shops failed/);
 });
 
 test('a publish error other than a gateway 503 or a statement timeout fails the run and the next shop still runs', async () => {
@@ -195,7 +270,7 @@ test('a publish error other than a gateway 503 or a statement timeout fails the 
   assert.equal(results[0].ok, true);
   assert.match(results[0].publishError, /relation listings does not exist/);
   assert.equal(results[1].ok, true);
-  assert.equal(exitCode, 1);
+  assert.equal(exitCode, 0);
 });
 
 test('a statement timeout while publishing one shop is a warning and the next shop still runs', async () => {

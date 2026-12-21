@@ -188,6 +188,30 @@ Deno.test('refreshShopDirect syncs in one pass and drains publish batches', asyn
   assertEquals(result.pending, 0);
 });
 
+Deno.test('an unreachable feed leaves the previous catalogue and does not retire listings', async () => {
+  let recorded = false;
+  let failure = '';
+  const result = await refreshShopDirect(
+    dealer(1),
+    baseDeps({
+      syncCatalog: async () => {
+        throw new Error('The product feed did not answer, so this catalogue was not read.');
+      },
+      recordSync: async () => {
+        recorded = true;
+      },
+      recordSyncFailure: async (_d, msg) => {
+        failure = msg;
+      },
+    }),
+  );
+  assertEquals(result.ok, false);
+  assertEquals(result.retired, 0);
+  assertEquals(result.complete, false);
+  assertEquals(recorded, false);
+  assertEquals(failure, 'The product feed did not answer, so this catalogue was not read.');
+});
+
 Deno.test('refreshShopDirect marks config-level ExtractorUnavailable as fatal', async () => {
   let failureRecorded = '';
   const result = await refreshShopDirect(

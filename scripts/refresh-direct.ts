@@ -20,7 +20,7 @@ import {
   refreshRunRow,
   shopFlags,
 } from './refresh-health.mjs';
-import { formatShop, refreshFailureReason } from './refresh-run.mjs';
+import { formatShop, refreshExitCode, refreshFailureReason } from './refresh-run.mjs';
 
 const key = serviceKey();
 const { url } = config();
@@ -170,7 +170,7 @@ async function clearCatalogueRead(client: SupabaseClient, dealerId: string) {
   if (error) throw new Error(error.message);
 }
 
-const { results, exitCode } = await runDirectRefresh(
+const { results } = await runDirectRefresh(
   dealers,
   (dealer) =>
     refreshShopDirect(dealer, {
@@ -237,10 +237,12 @@ console.log(
 
 const health = await reportHealth(results);
 
+const history = health.includesCurrentRun ? health.history : null;
+const exitCode = refreshExitCode(results, history as never);
 let finalExit = exitCode;
 let purgeStatus: string | null = null;
 if (exitCode !== 0) {
-  const reason = refreshFailureReason(results);
+  const reason = refreshFailureReason(results, history as never);
   console.error(reason);
   annotation('error', 'RefreshFailed', reason);
 } else if (!dealerId) {

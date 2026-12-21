@@ -140,9 +140,9 @@ export function filterBatchRows(
 ): RefreshRunRow[] {
   const needle = query.trim().toLowerCase();
   return rows.filter((row) => {
-    if (filter === 'failed' && row.ok && !row.fatal) return false;
+    if (filter === 'failed' && (row.skipped || (row.ok && !row.fatal))) return false;
     if (filter === 'empty' && (!row.ok || row.skipped || row.found > 0)) return false;
-    if (filter === 'incomplete' && (!row.ok || row.skipped || row.complete !== false)) return false;
+    if (filter === 'incomplete' && (row.skipped || row.complete !== false)) return false;
     if (
       filter === 'changed' &&
       row.added === 0 &&
@@ -160,10 +160,21 @@ export function filterBatchRows(
   });
 }
 
+export function rowStatus(row: RefreshRunRow): 'skipped' | 'failed' | 'stale' | 'incomplete' | 'empty' | 'ok' {
+  if (row.skipped) return 'skipped';
+  if (row.fatal) return 'failed';
+  if (!row.ok && row.error) return 'stale';
+  if (row.complete === false) return 'incomplete';
+  if (!row.ok) return 'stale';
+  if (row.found === 0) return 'empty';
+  return 'ok';
+}
+
 export function rowSeverity(row: RefreshRunRow): 'error' | 'warn' | 'ok' | 'muted' {
-  if (row.skipped) return 'muted';
-  if (!row.ok || row.fatal) return 'error';
-  if (row.complete === false || row.found === 0 || row.pending > 0) return 'warn';
+  const status = rowStatus(row);
+  if (status === 'skipped') return 'muted';
+  if (status === 'failed') return 'error';
+  if (status === 'stale' || status === 'incomplete' || status === 'empty' || row.pending > 0) return 'warn';
   return 'ok';
 }
 
