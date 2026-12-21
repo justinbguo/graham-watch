@@ -121,7 +121,7 @@ the dealer's prose, without marketing superlatives.`;
  * seconds: a higher quota just proceeds, and a 429 waits for the hint
  * OpenAI sent.
  *
- * Override with OPENAI_CONCURRENCY (1–4) when the key allows more than one
+ * Override with OPENAI_CONCURRENCY (1–16) when the key allows more than one
  * in flight. Unset means one. `deno test` does not grant env access, and
  * Deno throws NotCapable instead of returning undefined — that is the same
  * as unset, not a failed extraction.
@@ -136,7 +136,7 @@ export function openAIConcurrencyLimit(): number {
   }
   const parsed = raw ? Number(raw) : 1;
   if (!Number.isFinite(parsed) || parsed < 1) return 1;
-  return Math.min(Math.floor(parsed), 4);
+  return Math.min(Math.floor(parsed), 16);
 }
 
 /** First try plus three waits. A 429 that survives this fails the shop. */

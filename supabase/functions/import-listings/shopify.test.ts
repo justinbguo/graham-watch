@@ -811,3 +811,37 @@ Deno.test('a direct scheduled slice pins shop currency when cart.js is blocked',
   assertEquals(calls.some((call) => call.includes('country=PL')), false);
   assertEquals(calls.filter((call) => call.includes('/products.json') && call.includes('currency=EUR')).length, 3);
 });
+
+Deno.test('preferredProvider tries the known shop adapter before probing Shopify', async () => {
+  const calls: string[] = [];
+  const fetchTextStub = async (url: URL): Promise<TextResponse> => {
+    calls.push(url.pathname);
+    if (url.pathname === '/robots.txt') return { status: 200, body: 'User-agent: *\nAllow: /\n' };
+    if (url.pathname === '/wp-json/wc/store/v1/products') {
+      return {
+        status: 200,
+        body: JSON.stringify([
+          {
+            id: 42,
+            name: '1968 Omega Speedmaster',
+            permalink: 'https://woo.example/product/omega-speedmaster/',
+            is_in_stock: true,
+            prices: { price: '450000', currency_code: 'USD', currency_minor_unit: 2 },
+            images: [{ src: 'https://woo.example/1.jpg' }],
+            categories: [{ name: 'Watches' }],
+          },
+        ]),
+      };
+    }
+    return { status: 404, body: '' };
+  };
+  const read = await adapterItems('https://woo.example', 100, 0, {
+    preferredProvider: 'woocommerce',
+    fetchText: fetchTextStub,
+    pause: async () => {},
+  });
+  assertEquals(read?.provider, 'woocommerce');
+  assertEquals(read?.items.length, 1);
+  assertEquals(calls.includes('/meta.json'), false);
+  assertEquals(calls.includes('/products.json'), false);
+});
