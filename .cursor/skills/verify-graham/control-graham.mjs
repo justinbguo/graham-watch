@@ -2144,7 +2144,7 @@ const run = commands[command];
 if (!run) {
   fail(
     `Unknown command "${command ?? ''}".`,
-    'Commands: doctor, up, seed, seed-feed, sign-in <user>, follow <user> <dealer>, import, notify-drops, drops-status <user>, web, screenshot <route> <path>, reset-proof, verify-drops, verify-feed, verify-operator, verify-operator-catalog, verify-publish-resume, cleanup. Add --dry-run on up, seed, seed-feed, sign-in, follow, import, notify-drops, web, cleanup, reset-proof, verify-drops, verify-feed, verify-operator, verify-operator-catalog, verify-publish-resume. verify-feed takes --label. screenshot routes are / and /saved.',
+    'Commands: doctor, up, seed, seed-feed, sign-in <user>, follow <user> <dealer>, import, notify-drops, drops-status <user>, web, screenshot <route> <path>, reset-proof, verify-drops, verify-feed, verify-operator, verify-operator-catalog, verify-publish-resume, cleanup. Add --dry-run on up, seed, seed-feed, sign-in, follow, import, notify-drops, web, cleanup, reset-proof, verify-drops, verify-feed, verify-operator, verify-operator-catalog, verify-publish-resume. verify-feed takes --label. screenshot routes are /, /browse, and /saved.',
   );
 }
 

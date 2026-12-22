@@ -1,6 +1,6 @@
 # Browse
 
-Browse is the same card grid as New, without day headings and without the refresh line. A shop's first read stays off New and stays on this list. `buyer_browse` does not look at `on_new`. `buyer_browse` returns 48 rows a page. The order is `browse_score` descending, then newest. The score is a number on the listing. The weights that produce it stay on the server. Every new row starts at 0, so Browse is newest first until a full refresh scores the catalogue. Filters are the same as New. A press opens the dealer's page in a new tab. The heart saves that watch on this device and does not open the dealer.
+Browse is the same card grid as New, without day headings and without the refresh line. A shop's first read stays off New and stays on this list. `buyer_browse` does not look at `on_new`. `buyer_browse` returns 48 rows a page. The order is `browse_score` descending, then newest. The score is a number on the listing. The weights that produce it stay on the server. Scores stay 0 while `browse_weights` is empty, so Browse is newest first until a full refresh rescores the catalogue. Filters are the same as New. A press opens the dealer's page in a new tab. The heart saves that watch on this device and does not open the dealer.
 
 ## Sub-features
 
@@ -25,6 +25,6 @@ Preconditions:
 
 ## Gotchas
 
-- A full refresh that exits 0 calls `refresh_browse_scores`. A one-shop refresh does not. Until that full run, every score is 0 and Browse is newest first.
+- A full refresh where at least one shop succeeded and no fatal config error occurred rescores Browse in chunks of listings. A leftover statement timeout is a warning. A one-shop refresh does not rescore. Until that full run, and while `browse_weights` is empty, every score is 0 and Browse is newest first.
 - `browse_weights` has row-level security, no policies, and no grants for the app. Anon can read `browse_score` on a card row, because that number is the sort key.
 - The refresh line stays on New. Browse passes `null` into the grid, so `feed-refresh` is absent even when New is showing one.
