@@ -824,10 +824,13 @@ export async function fetchSquarespaceItems(
     );
   }
   if (first === 'budget') {
-    const seconds = (policy.crawlDelayMs ?? PAUSE_MS) / 1000;
-    throw new CatalogueRefused(
-      `robots.txt asks for a ${seconds}s pause between requests, and that pause does not fit in this catalogue read.`,
-    );
+    return {
+      items: [],
+      skipped: [],
+      recognized: true,
+      complete: false,
+      nextPage: io.startPage ?? 1,
+    };
   }
   if (typeof first !== 'string' || !looksLikeSquarespace(first)) return null;
   if (wind) {

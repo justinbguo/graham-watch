@@ -230,6 +230,25 @@ Deno.test('refreshShopDirect marks config-level ExtractorUnavailable as fatal', 
   assertEquals(failureRecorded, 'OPENAI_API_KEY is missing');
 });
 
+Deno.test('a leftover budget shorter than the request pause does not start another catalogue slice', async () => {
+  let calls = 0;
+  const result = await refreshShopDirect(
+    dealer(1),
+    baseDeps({
+      budgetMs: 1_500,
+      syncCatalog: async () => {
+        calls += 1;
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        return sliceResult({ nextPage: 21, found: 20, added: 20 });
+      },
+    }),
+  );
+  assertEquals(calls, 1);
+  assertEquals(result.ok, true);
+  assertEquals(result.complete, false);
+  assertEquals(result.resumePage, 21);
+});
+
 Deno.test('runDirectRefresh runs dealers concurrently up to limit and preserves order', async () => {
   let active = 0;
   let peak = 0;

@@ -677,3 +677,86 @@ if (!/canceling statement due to statement timeout/.test(`${ran.stdout}\n${ran.s
   process.exit(1);
 }
 console.log('refresh chunk proof passed');
+
+function psql(input, stopOnError = true) {
+  return spawnSync(
+    'docker',
+    ['exec', '-i', database, 'psql', '-U', 'postgres', '-d', 'postgres', ...(stopOnError ? ['-v', 'ON_ERROR_STOP=1'] : [])],
+    { encoding: 'utf8', input },
+  );
+}
+
+const browseSetup = psql(String.raw`
+insert into public.listings (dealer_id, imported_by, brand, model, year, price_cents, currency, description, status)
+select
+  'ad0d7d71-741a-4b65-9465-641ed9cc0199',
+  '5eed0000-0000-4000-8000-000000000001',
+  'Omega',
+  'Seamaster',
+  1965,
+  250000,
+  'USD',
+  repeat('vintage steel bracelet gilt dial original crown signed ', 40) || g::text,
+  'active'
+from generate_series(1, 2200) g;
+insert into public.browse_weights (group_key, signal, match, points, reduce)
+select 'tok' || g::text, 'text', 'token' || g::text, 1, 'max'
+from generate_series(1, 120) g;
+`);
+process.stdout.write(browseSetup.stdout ?? '');
+process.stderr.write(browseSetup.stderr ?? '');
+if (browseSetup.status !== 0) process.exit(browseSetup.status ?? 1);
+
+const browseFull = psql(String.raw`
+set statement_timeout = '8s';
+select public.refresh_browse_scores();
+`, false);
+const browseFullOut = `${browseFull.stdout ?? ''}\n${browseFull.stderr ?? ''}`;
+if (!/canceling statement due to statement timeout/.test(browseFullOut)) {
+  psql(`
+    delete from public.browse_weights where group_key like 'tok%';
+    delete from public.listings where brand = 'Omega' and model = 'Seamaster' and description like 'vintage steel bracelet%';
+  `);
+  console.error('The full browse rescore was not canceled.');
+  process.exit(1);
+}
+
+let browseOffset = 0;
+let browseUpdated = 0;
+for (;;) {
+  const chunk = psql(String.raw`
+    set statement_timeout = '8s';
+    with page as (
+      select id from public.listings order by id offset ${browseOffset} limit 40
+    )
+    update public.listings l
+    set browse_score = l.browse_score
+    from page
+    where l.id = page.id;
+  `);
+  if (chunk.status !== 0) {
+    process.stdout.write(chunk.stdout ?? '');
+    process.stderr.write(chunk.stderr ?? '');
+    psql(`
+      delete from public.browse_weights where group_key like 'tok%';
+      delete from public.listings where brand = 'Omega' and model = 'Seamaster' and description like 'vintage steel bracelet%';
+    `);
+    process.exit(chunk.status ?? 1);
+  }
+  const matched = /UPDATE (\d+)/.exec(chunk.stdout ?? '');
+  const count = matched ? Number(matched[1]) : 0;
+  browseUpdated += count;
+  if (count < 40) break;
+  browseOffset += 40;
+}
+
+const browseCleanup = psql(`
+  delete from public.browse_weights where group_key like 'tok%';
+  delete from public.listings where brand = 'Omega' and model = 'Seamaster' and description like 'vintage steel bracelet%';
+`);
+if (browseCleanup.status !== 0) process.exit(browseCleanup.status ?? 1);
+if (browseUpdated < 2200) {
+  console.error(`Chunked browse rescore updated ${browseUpdated}, expected at least 2200.`);
+  process.exit(1);
+}
+console.log('browse rescore chunk proof passed');

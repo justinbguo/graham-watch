@@ -289,7 +289,7 @@ const ADAPTERS: Record<
   wix: (url, limit, minPhotos, slice) =>
     fetchWixItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
-      maxPages: slice?.scheduled ? undefined : slice?.maxPages,
+      maxPages: slice?.direct ? 10_000 : slice?.scheduled ? undefined : slice?.maxPages,
       budgetMs: slice?.budgetMs,
       fetchText: slice?.fetchText,
       pause: slice?.pause,

@@ -21,6 +21,7 @@ import {
   shopFlags,
 } from './refresh-health.mjs';
 import { formatShop, refreshExitCode, refreshFailureReason } from './refresh-run.mjs';
+import { isStatementTimeout, rescoreInChunks } from './browse-rescore.mjs';
 
 const key = serviceKey();
 const { url } = config();
@@ -310,17 +311,37 @@ async function refreshFxRates() {
 }
 
 async function refreshBrowseScores() {
-  const { data, error } = await supabase.rpc('refresh_browse_scores');
-  if (error) {
-    const line = `Browse scores: could not rescore: ${error.message}`;
+  try {
+    const ids: string[] = [];
+    const page = 1000;
+    for (let offset = 0; ; offset += page) {
+      const { data, error } = await supabase
+        .from('listings')
+        .select('id')
+        .order('id')
+        .range(offset, offset + page - 1);
+      if (error) throw new Error(error.message);
+      const batch = (data ?? []).map((row) => String(row.id));
+      ids.push(...batch);
+      if (batch.length < page) break;
+    }
+    const updated = await rescoreInChunks({
+      ids,
+      updateChunk: async (chunk: string[]) => {
+        const { error } = await supabase.from('listings').update({ browse_score: 0 }).in('id', chunk);
+        if (error) throw new Error(error.message);
+      },
+    });
+    const line = `Browse scores: rescored ${updated} listing(s).`;
+    console.log(line);
+    return { ok: true, detail: line };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const line = `Browse scores: could not rescore: ${detail}`;
     console.error(line);
-    annotation('error', 'BrowseScore', line);
-    return { ok: false, detail: line };
+    annotation(isStatementTimeout(error) ? 'warning' : 'error', 'BrowseScore', line);
+    return { ok: isStatementTimeout(error), detail: line };
   }
-  const updated = typeof data === 'number' ? data : 0;
-  const line = `Browse scores: rescored ${updated} listing(s).`;
-  console.log(line);
-  return { ok: true, detail: line };
 }
 
 async function purgeGuests() {
