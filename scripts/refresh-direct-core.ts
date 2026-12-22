@@ -57,6 +57,7 @@ export const DEFAULT_CONCURRENCY = 3;
 export const MAX_CONCURRENCY = 12;
 export const MAX_PUBLISH_BATCHES = 200;
 const MAX_DIRECT_SLICES = 500;
+const MIN_SLICE_MS = 1_000;
 
 export function parseConcurrency(raw: string | undefined): number {
   const value = Number(raw);
@@ -114,7 +115,7 @@ export async function refreshShopDirect(
     totals.skipped = open?.skipped ?? 0;
     const deadline = deps.budgetMs == null ? null : Date.now() + deps.budgetMs;
     for (let slice = 0; slice < MAX_DIRECT_SLICES; slice += 1) {
-      if (slice > 0 && deadline != null && Date.now() >= deadline) break;
+      if (slice > 0 && deadline != null && deadline - Date.now() < MIN_SLICE_MS) break;
       sync = await deps.syncCatalog(dealer, {
         startPage,
         readAt,

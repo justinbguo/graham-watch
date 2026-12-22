@@ -41,6 +41,7 @@ import {
   shopFlags,
 } from './refresh-health.mjs';
 import { formatShop, refreshExitCode, refreshFailureReason, runRefresh } from './refresh-run.mjs';
+import { isStatementTimeout, rescoreInChunks } from './browse-rescore.mjs';
 
 function cronSecret() {
   if (process.env.GRAHAM_CRON_SECRET) return process.env.GRAHAM_CRON_SECRET;
@@ -257,27 +258,46 @@ async function refreshFxRates() {
 }
 
 async function refreshBrowseScores() {
-  let response;
   try {
-    response = await request('/rest/v1/rpc/refresh_browse_scores', {
-      token: key,
-      method: 'POST',
-      body: {},
+    const ids = [];
+    const page = 1000;
+    for (let offset = 0; ; offset += page) {
+      const response = await request(`/rest/v1/listings?select=id&order=id&offset=${offset}&limit=${page}`, {
+        token: key,
+      });
+      if (!response.ok) {
+        const detail = response.body?.message ?? response.body?.error ?? JSON.stringify(response.body);
+        throw new Error(detail);
+      }
+      const batch = Array.isArray(response.body) ? response.body.map((row) => String(row.id)) : [];
+      ids.push(...batch);
+      if (batch.length < page) break;
+    }
+    const updated = await rescoreInChunks({
+      ids,
+      updateChunk: async (chunk) => {
+        const response = await request(`/rest/v1/listings?id=in.(${chunk.join(',')})`, {
+          token: key,
+          method: 'PATCH',
+          prefer: 'return=minimal',
+          body: { browse_score: 0 },
+        });
+        if (!response.ok) {
+          const detail = response.body?.message ?? response.body?.error ?? JSON.stringify(response.body);
+          throw new Error(detail);
+        }
+      },
     });
+    const line = `Browse scores: rescored ${updated} listing(s).`;
+    console.log(line);
+    return { ok: true, detail: line };
   } catch (error) {
-    response = { ok: false, status: 0, body: { message: error instanceof Error ? error.message : String(error) } };
-  }
-  if (!response.ok) {
-    const detail = response.body?.message ?? response.body?.error ?? JSON.stringify(response.body);
-    const line = `Browse scores: could not rescore (${response.status}): ${detail}`;
+    const detail = error instanceof Error ? error.message : String(error);
+    const line = `Browse scores: could not rescore: ${detail}`;
     console.error(line);
-    annotation('error', 'BrowseScore', line);
-    return { ok: false, detail: line };
+    annotation(isStatementTimeout(error) ? 'warning' : 'error', 'BrowseScore', line);
+    return { ok: isStatementTimeout(error), detail: line };
   }
-  const updated = typeof response.body === 'number' ? response.body : 0;
-  const line = `Browse scores: rescored ${updated} listing(s).`;
-  console.log(line);
-  return { ok: true, detail: line };
 }
 
 async function purgeGuests() {

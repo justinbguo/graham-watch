@@ -303,9 +303,7 @@ export async function fetchSelectItems(
     throw new CatalogueRefused(`robots.txt does not allow ${homeUrl.pathname}, so this catalogue was not read.`);
   }
   if (!(await take())) {
-    throw new CatalogueRefused(
-      'The pause between requests does not fit in this catalogue read.',
-    );
+    return { items: [], skipped: [], recognized: true, complete: false, nextPage: io.startPage ?? 1 };
   }
   const home = await fetchBody(homeUrl, 'text/html');
   if (!home || home.status < 200 || home.status >= 300) {

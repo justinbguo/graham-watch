@@ -96,6 +96,64 @@ Deno.test('a crawl-delay that does not fit skips the sitemap', async () => {
   assertEquals(calls, ['/robots.txt']);
 });
 
+Deno.test('a leftover budget checkpoints a Wix read instead of failing the shop', async () => {
+  const calls: string[] = [];
+  const fetchText = async (url: URL): Promise<TextResponse> => {
+    calls.push(url.pathname);
+    if (url.pathname === '/robots.txt') {
+      return { status: 200, body: 'User-agent: *\nAllow: /\n' };
+    }
+    throw new Error(`fetched ${url.pathname}`);
+  };
+  const read = await fetchWixItems('https://shop.example', 10, 1, {
+    fetchText,
+    pause: async () => {},
+    budgetMs: 500,
+    startPage: 21,
+  });
+  assertEquals(read?.recognized, true);
+  assertEquals(read?.complete, false);
+  assertEquals(read?.nextPage, 21);
+  assertEquals(read?.items, []);
+  assertEquals(calls, ['/robots.txt']);
+});
+
+Deno.test('a Wix crawl-delay is waited and a short budget keeps the unread page', async () => {
+  const pauses: number[] = [];
+  const sitemap = `<?xml version="1.0"?><urlset>
+    <url><loc>https://shop.example/product-page/one</loc></url>
+    <url><loc>https://shop.example/product-page/two</loc></url>
+    <url><loc>https://shop.example/product-page/three</loc></url>
+  </urlset>`;
+  const fetchText = async (url: URL): Promise<TextResponse> => {
+    if (url.pathname === '/robots.txt') {
+      return { status: 200, body: 'User-agent: *\nCrawl-delay: 1\nAllow: /\n' };
+    }
+    if (url.pathname === '/store-products-sitemap.xml') {
+      return { status: 200, body: sitemap };
+    }
+    return {
+      status: 200,
+      body: product('1968 Omega Seamaster', '1800', 'https://schema.org/InStock'),
+    };
+  };
+  let now = 0;
+  const read = await fetchWixItems('https://shop.example', 10, 1, {
+    fetchText,
+    pause: async (ms) => {
+      pauses.push(ms);
+      now += ms;
+    },
+    now: () => now,
+    budgetMs: 2_500,
+    maxPages: 10,
+  });
+  assertEquals(pauses.every((ms) => ms === 1_000), true);
+  assertEquals(read?.complete, false);
+  assertEquals(typeof read?.nextPage, 'number');
+  assertEquals((read?.items.length ?? 0) >= 1, true);
+});
+
 Deno.test('a pocket watch on a Wix product page is held', async () => {
   const name = '1914 Vacheron Constantin for Merimont Mens Art Deco 44mm Pocket Watch Platinum';
   const fetchText = async (url: URL): Promise<TextResponse> => {

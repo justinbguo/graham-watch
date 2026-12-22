@@ -428,7 +428,7 @@ export async function fetchShopifyItems(
     );
   }
   if (!(await take())) {
-    throw new CatalogueRefused(budgetRefusal(policy.crawlDelayMs));
+    return { items: [], skipped: [], recognized: true, complete: false, nextPage: startPage };
   }
   const firstRetry = await fetchWithThrottleRetry(firstUrl, 'application/json');
   if (!firstRetry) {
@@ -573,11 +573,6 @@ async function robotsPolicy(
     throw new CatalogueRefused('Could not read robots.txt, so this catalogue was not read.');
   }
   return policyFromRobotsResponse(response.status, response.body);
-}
-
-function budgetRefusal(crawlDelayMs: number | null): string {
-  const seconds = (crawlDelayMs ?? 0) / 1000;
-  return `robots.txt asks for a ${seconds}s pause between requests, and that pause does not fit in this catalogue read.`;
 }
 
 function countryCode(value: unknown): string | null {

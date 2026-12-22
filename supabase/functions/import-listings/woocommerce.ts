@@ -631,12 +631,7 @@ export async function fetchWooCommerceItems(
       );
     }
     if (loaded.kind === 'budget') {
-      if (!started) {
-        const seconds = (policy.crawlDelayMs ?? PAUSE_MS) / 1000;
-        throw new CatalogueRefused(
-          `robots.txt asks for a ${seconds}s pause between requests, and that pause does not fit in this catalogue read.`,
-        );
-      }
+      if (!started) return null;
       read.complete = false;
       if (page < MAX_PAGES) read.nextPage = page;
       return read;

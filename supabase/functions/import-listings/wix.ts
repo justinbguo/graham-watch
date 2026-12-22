@@ -18,6 +18,7 @@ const BATCH = 20;
 export type WixIO = {
   fetchText?: (url: URL, accept: string) => Promise<TextResponse | null>;
   pause?: (ms: number) => Promise<void>;
+  now?: () => number;
   /** 1-based index into the sitemap's product URLs. */
   startPage?: number;
   /** Product pages to open in this call. */
@@ -204,14 +205,13 @@ export async function fetchWixItems(
     floorMs: PAUSE_MS,
     budgetMs: io.budgetMs,
     pause,
+    now: io.now,
   });
   const sitemapUrl = new URL(SITEMAP_PATH, origin);
   if (!policy.allows(sitemapUrl)) return null;
+  const start = Math.max(1, Math.floor(io.startPage ?? 1));
   if (!(await take())) {
-    const seconds = (policy.crawlDelayMs ?? PAUSE_MS) / 1000;
-    throw new CatalogueRefused(
-      `robots.txt asks for a ${seconds}s pause between requests, and that pause does not fit in this catalogue read.`,
-    );
+    return { items: [], skipped: [], recognized: true, complete: false, nextPage: start };
   }
   const sitemap = await fetchBody(sitemapUrl, 'application/xml');
   if (!sitemap || sitemap.status === 404 || sitemap.status === 410) return null;
@@ -219,7 +219,6 @@ export async function fetchWixItems(
   const urls = productUrls(sitemap.body, origin);
   if (!urls.length) return null;
 
-  const start = Math.max(1, Math.floor(io.startPage ?? 1));
   const batch = Math.max(1, Math.floor(io.maxPages ?? BATCH));
   const slice = urls.slice(start - 1, start - 1 + batch);
   const read: AdapterRead = {
