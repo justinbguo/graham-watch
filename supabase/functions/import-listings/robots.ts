@@ -106,12 +106,7 @@ export function httpStatusOf(error: unknown, fallback: number): number {
  */
 export const CATALOGUE_RUN_BUDGET_MS = 120_000;
 
-/**
- * A pause longer than this is a refusal, before the first catalogue request.
- * Menta asks for 10 seconds. Waiting that out would turn one shop into a
- * single request that still blocks the run, so the read stops instead.
- */
-export const MAX_CRAWL_DELAY_MS = 5_000;
+export const MAX_CRAWL_DELAY_MS = 10_000;
 
 export function assertCrawlDelay(crawlDelayMs: number | null): void {
   if (crawlDelayMs != null && crawlDelayMs > MAX_CRAWL_DELAY_MS) {

@@ -388,21 +388,26 @@ Deno.test('a crawl-delay that does not fit the read is a refusal, and one that f
     CatalogueRefused,
   );
 
-  const calls: string[] = [];
-  const fetchText = async (url: URL): Promise<TextResponse> => {
-    calls.push(url.pathname);
-    return { status: 200, body: 'User-agent: *\nCrawl-delay: 10\nAllow: /\n' };
-  };
-  await assertRejects(
-    () =>
-      fetchShopifyItems('https://shop.example', 10, 0, {
-        fetchText,
-        pause: async () => {},
-        budgetMs: 30_000,
-      }),
-    CatalogueRefused,
-  );
-  assertEquals(calls, ['/robots.txt']);
+  const fixture = shop([[watch(1, { vendor: 'Omega', title: 'Explorer 1' })]], {
+    robots: 'User-agent: *\nCrawl-delay: 10\nAllow: /\n',
+  });
+  const read = await fixture.read(10, 250);
+  assertEquals(read?.items[0]?.title.includes('Explorer 1'), true);
+  assertEquals(fixture.pauses.every((ms) => ms === 10_000), true);
+  assertEquals(fixture.pauses.length > 0, true);
+
+  const tightCalls: string[] = [];
+  const tight = await fetchShopifyItems('https://shop.example', 10, 0, {
+    fetchText: async (url) => {
+      tightCalls.push(url.pathname);
+      return { status: 200, body: 'User-agent: *\nCrawl-delay: 10\nAllow: /\n' };
+    },
+    pause: async () => {},
+    budgetMs: 5_000,
+  });
+  assertEquals(tight?.complete, false);
+  assertEquals(tight?.nextPage, 1);
+  assertEquals(tightCalls, ['/robots.txt']);
 });
 
 Deno.test('a USD product feed is stored as USD when meta.json says JPY', async () => {
