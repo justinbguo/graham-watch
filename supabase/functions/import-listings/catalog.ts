@@ -21,6 +21,7 @@ import { fetchBaseItems } from './base.ts';
 import { fetchEccubeItems } from './eccube.ts';
 import { fetchCareseItems } from './carese.ts';
 import { fetchEderItems } from './uhreneder.ts';
+import { fetchPassionsItems } from './passions.ts';
 import { fetchSquarespaceItems } from './squarespace.ts';
 import { fetchWixItems } from './wix.ts';
 import { fetchWooCommerceItems } from './woocommerce.ts';
@@ -251,6 +252,15 @@ const ADAPTERS: Record<
     }),
   uhreneder: (url, limit, minPhotos, slice) =>
     fetchEderItems(url, limit, minPhotos, {
+      startPage: slice?.startPage,
+      maxPages: slice?.scheduled ? undefined : slice?.maxPages,
+      fetchText: slice?.fetchText,
+      pause: slice?.pause,
+      budgetMs: slice?.budgetMs,
+      known: slice?.known,
+    }),
+  passions: (url, limit, minPhotos, slice) =>
+    fetchPassionsItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
       maxPages: slice?.scheduled ? undefined : slice?.maxPages,
       fetchText: slice?.fetchText,
