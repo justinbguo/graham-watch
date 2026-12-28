@@ -7,7 +7,7 @@ import { FRANKFURTER_URL, parseFrankfurter, usdCentsFromRate } from './fx-rates.
 const QUOTE = {
   base: 'USD',
   date: '2026-12-01',
-  rates: { EUR: 0.92, JPY: 150, GBP: 0.79, BAD: 0, nope: 1 },
+  rates: { EUR: 0.92, JPY: 150, GBP: 0.79, CHF: 0.88, SGD: 1.3, BAD: 0, nope: 1 },
 };
 
 function card(overrides = {}) {
@@ -27,6 +27,8 @@ test('Frankfurter quotes become dollars per one unit of the shop currency', () =
   assert.equal(byCode.get('EUR').usd_per_unit, 1 / 0.92);
   assert.equal(byCode.get('JPY').usd_per_unit, 1 / 150);
   assert.equal(byCode.get('GBP').usd_per_unit, 1 / 0.79);
+  assert.equal(byCode.get('CHF').usd_per_unit, 1 / 0.88);
+  assert.equal(byCode.get('SGD').usd_per_unit, 1 / 1.3);
   assert.equal(byCode.get('EUR').fetched_on, '2026-12-01');
   assert.equal(byCode.has('BAD'), false);
   assert.equal(byCode.has('nope'), false);
@@ -45,6 +47,7 @@ test('a non-USD base, a bad rate, and a non-object rates field produce no rows',
 test('dollar cents are the rounded product of the price and dollars per unit', () => {
   assert.equal(usdCentsFromRate(1_000_000, 1.08), 1_080_000);
   assert.equal(usdCentsFromRate(150_000_000, 1 / 150), 1_000_000);
+  assert.equal(usdCentsFromRate(10_300_000, 1 / 1.3), 7_923_077);
   assert.equal(usdCentsFromRate(500_000, 1), 500_000);
   assert.equal(usdCentsFromRate(500_000, null), null);
   assert.equal(usdCentsFromRate(null, 1.08), null);
@@ -64,4 +67,16 @@ test('a buyer sees dollars, and the shop price when no rate exists', () => {
   const unrated = card({ price_cents: 1_000_000, currency: 'EUR', price_usd_cents: null });
   assert.equal(buyerUsdCents(unrated), null);
   assert.equal(formatBuyerPrice(unrated), '€10,000');
+
+  const sgd = card({ price_cents: 10_300_000, currency: 'SGD', price_usd_cents: 7_923_077 });
+  assert.equal(buyerUsdCents(sgd), 7_923_077);
+  assert.equal(formatBuyerPrice(sgd), '$79,231');
+
+  const unratedSgd = card({ price_cents: 399_000, currency: 'SGD', price_usd_cents: null });
+  assert.equal(buyerUsdCents(unratedSgd), null);
+  assert.equal(formatBuyerPrice(unratedSgd), 'SGD\u00a03,990');
+
+  const chf = card({ price_cents: 880_000, currency: 'CHF', price_usd_cents: 1_000_000 });
+  assert.equal(buyerUsdCents(chf), 1_000_000);
+  assert.equal(formatBuyerPrice(chf), '$10,000');
 });
