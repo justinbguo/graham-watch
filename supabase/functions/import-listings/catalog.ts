@@ -22,6 +22,8 @@ import { fetchEccubeItems } from './eccube.ts';
 import { fetchCareseItems } from './carese.ts';
 import { fetchEderItems } from './uhreneder.ts';
 import { fetchPassionsItems } from './passions.ts';
+import { fetchSchoeneItems } from './schoene.ts';
+import { fetchShuckItems } from './shuck.ts';
 import { fetchSquarespaceItems } from './squarespace.ts';
 import { fetchWixItems } from './wix.ts';
 import { fetchWooCommerceItems } from './woocommerce.ts';
@@ -261,6 +263,24 @@ const ADAPTERS: Record<
     }),
   passions: (url, limit, minPhotos, slice) =>
     fetchPassionsItems(url, limit, minPhotos, {
+      startPage: slice?.startPage,
+      maxPages: slice?.scheduled ? undefined : slice?.maxPages,
+      fetchText: slice?.fetchText,
+      pause: slice?.pause,
+      budgetMs: slice?.budgetMs,
+      known: slice?.known,
+    }),
+  schoene: (url, limit, minPhotos, slice) =>
+    fetchSchoeneItems(url, limit, minPhotos, {
+      startPage: slice?.startPage,
+      maxPages: slice?.scheduled ? undefined : slice?.maxPages,
+      fetchText: slice?.fetchText,
+      pause: slice?.pause,
+      budgetMs: slice?.budgetMs,
+      known: slice?.known,
+    }),
+  shuck: (url, limit, minPhotos, slice) =>
+    fetchShuckItems(url, limit, minPhotos, {
       startPage: slice?.startPage,
       maxPages: slice?.scheduled ? undefined : slice?.maxPages,
       fetchText: slice?.fetchText,
