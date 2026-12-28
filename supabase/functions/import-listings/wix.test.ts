@@ -1,6 +1,5 @@
-import { assertEquals, assertRejects } from 'jsr:@std/assert@1';
+import { assertEquals } from 'jsr:@std/assert@1';
 
-import { CatalogueRefused } from './robots.ts';
 import type { TextResponse } from './source.ts';
 import { fetchWixItems, wixInStock } from './wix.ts';
 
@@ -84,15 +83,14 @@ Deno.test('a crawl-delay that does not fit skips the sitemap', async () => {
     calls.push(url.pathname);
     return { status: 200, body: 'User-agent: *\nCrawl-delay: 10\nAllow: /\n' };
   };
-  await assertRejects(
-    () =>
-      fetchWixItems('https://shop.example', 10, 1, {
-        fetchText,
-        pause: async () => {},
-        budgetMs: 2_000,
-      }),
-    CatalogueRefused,
-  );
+  const read = await fetchWixItems('https://shop.example', 10, 1, {
+    fetchText,
+    pause: async () => {},
+    budgetMs: 2_000,
+  });
+  assertEquals(read?.recognized, true);
+  assertEquals(read?.complete, false);
+  assertEquals(read?.nextPage, 1);
   assertEquals(calls, ['/robots.txt']);
 });
 

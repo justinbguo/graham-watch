@@ -219,8 +219,9 @@ Deno.test('an HTML challenge served as robots.txt is refused', () => {
   );
 });
 
-Deno.test('a crawl-delay over 5 seconds is a refusal', () => {
-  assertThrows(() => assertCrawlDelay(10_000), CatalogueRefused);
+Deno.test('a crawl-delay over 10 seconds is a refusal', () => {
+  assertThrows(() => assertCrawlDelay(10_001), CatalogueRefused);
+  assertCrawlDelay(10_000);
   assertCrawlDelay(5_000);
   assertCrawlDelay(null);
 });
