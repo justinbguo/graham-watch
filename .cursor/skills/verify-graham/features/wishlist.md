@@ -4,7 +4,7 @@ Wishlist is the same card grid as New, without day headings, newest save first. 
 
 ## Sub-features
 
-- `save`: the button `Save` on a New card. It becomes `Remove from wishlist`.
+- `save`: the button `Save` on a card. It becomes `Remove from wishlist`.
 - `list`: route `/saved`. No day headings. Newest save first.
 - `empty`: `Nothing saved yet. Tap the heart on a watch to keep it here.`
 - `badge`: the Wishlist tab reads `Wishlist, N` when N is at least 1.
