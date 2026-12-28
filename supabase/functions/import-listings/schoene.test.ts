@@ -116,7 +116,7 @@ Deno.test('robots.txt, crawl-delay, and a short budget stop or checkpoint the re
         budgetMs: 2_000,
         fetchText: (url) => {
           delayed.push(url.pathname);
-          return Promise.resolve(respond('User-agent: *\nCrawl-delay: 10\nAllow: /\n'));
+          return Promise.resolve(respond('User-agent: *\nCrawl-delay: 11\nAllow: /\n'));
         },
       }),
     CatalogueRefused,
