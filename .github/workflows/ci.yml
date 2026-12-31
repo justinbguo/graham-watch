@@ -51,6 +51,7 @@ jobs:
           scripts/listing-parse.test.mjs
           scripts/photo-url.test.mjs
           scripts/fx-rates.test.mjs
+          scripts/fx-recompute.test.mjs
           scripts/repair-photos.test.mjs
           scripts/browse-rescore.test.mjs
           scripts/drops-select.test.ts

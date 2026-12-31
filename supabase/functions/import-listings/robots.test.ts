@@ -217,6 +217,14 @@ Deno.test('an HTML challenge served as robots.txt is refused', () => {
     () => policyFromRobotsResponse(200, '<html><body>Checking your browser</body></html>'),
     CatalogueRefused,
   );
+  assertThrows(
+    () =>
+      policyFromRobotsResponse(
+        202,
+        '<html><head><meta http-equiv="refresh" content="0;/.well-known/sgcaptcha/"></head></html>',
+      ),
+    CatalogueRefused,
+  );
 });
 
 Deno.test('a crawl-delay over 10 seconds is a refusal', () => {
