@@ -22,6 +22,7 @@ import {
 } from './refresh-health.mjs';
 import { formatShop, refreshExitCode, refreshFailureReason } from './refresh-run.mjs';
 import { isStatementTimeout, rescoreInChunks } from './browse-rescore.mjs';
+import { recomputeListingUsdPrices } from './fx-recompute.mjs';
 
 const key = serviceKey();
 const { url } = config();
@@ -297,17 +298,33 @@ async function refreshFxRates() {
     return line;
   }
 
-  const { data: recomputed, error: recomputeError } = await supabase.rpc('refresh_listing_usd_prices');
-  if (recomputeError) {
-    const line = `Exchange rates: could not recompute dollar prices: ${recomputeError.message}`;
+  try {
+    const updated = await recomputeListingUsdPrices({
+      listPage: async (offset: number, pageSize: number) => {
+        const { data, error } = await supabase
+          .from('listings')
+          .select('id')
+          .not('currency', 'is', null)
+          .neq('currency', 'USD')
+          .order('id')
+          .range(offset, offset + pageSize - 1);
+        if (error) throw new Error(error.message);
+        return (data ?? []).map((row) => String(row.id));
+      },
+      updateChunk: async (chunk: string[]) => {
+        const { error } = await supabase.from('listings').update({ price_usd_cents: null }).in('id', chunk);
+        if (error) throw new Error(error.message);
+      },
+    });
+    const line = `Exchange rates: ${parsed.rows.length} currencies from ${parsed.date}, ${updated} listing(s) recomputed.`;
+    console.log(line);
+    return line;
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const line = `Exchange rates: could not recompute dollar prices: ${detail}`;
     console.error(line);
     return line;
   }
-
-  const updated = typeof recomputed === 'number' ? recomputed : 0;
-  const line = `Exchange rates: ${parsed.rows.length} currencies from ${parsed.date}, ${updated} listing(s) recomputed.`;
-  console.log(line);
-  return line;
 }
 
 async function refreshBrowseScores() {

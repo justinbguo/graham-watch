@@ -42,6 +42,7 @@ import {
 } from './refresh-health.mjs';
 import { formatShop, refreshExitCode, refreshFailureReason, runRefresh } from './refresh-run.mjs';
 import { isStatementTimeout, rescoreInChunks } from './browse-rescore.mjs';
+import { recomputeListingUsdPrices } from './fx-recompute.mjs';
 
 function cronSecret() {
   if (process.env.GRAHAM_CRON_SECRET) return process.env.GRAHAM_CRON_SECRET;
@@ -233,25 +234,39 @@ async function refreshFxRates() {
     return `store failed (HTTP ${saved.status})`;
   }
 
-  let recomputed;
+  let updated;
   try {
-    recomputed = await request('/rest/v1/rpc/refresh_listing_usd_prices', {
-      token: key,
-      method: 'POST',
-      body: {},
+    updated = await recomputeListingUsdPrices({
+      listPage: async (offset, pageSize) => {
+        const response = await request(
+          `/rest/v1/listings?select=id&currency=neq.USD&currency=not.is.null&order=id&offset=${offset}&limit=${pageSize}`,
+          { token: key },
+        );
+        if (!response.ok) {
+          const detail = response.body?.message ?? response.body?.error ?? JSON.stringify(response.body);
+          throw new Error(detail);
+        }
+        return Array.isArray(response.body) ? response.body.map((row) => String(row.id)) : [];
+      },
+      updateChunk: async (chunk) => {
+        const response = await request(`/rest/v1/listings?id=in.(${chunk.join(',')})`, {
+          token: key,
+          method: 'PATCH',
+          prefer: 'return=minimal',
+          body: { price_usd_cents: null },
+        });
+        if (!response.ok) {
+          const detail = response.body?.message ?? response.body?.error ?? JSON.stringify(response.body);
+          throw new Error(detail);
+        }
+      },
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     console.error(`Exchange rates: could not recompute dollar prices: ${detail}`);
     return `recompute failed (${detail})`;
   }
-  if (!recomputed.ok) {
-    const detail = recomputed.body?.message ?? recomputed.body?.error ?? JSON.stringify(recomputed.body);
-    console.error(`Exchange rates: could not recompute dollar prices (${recomputed.status}): ${detail}`);
-    return `recompute failed (HTTP ${recomputed.status})`;
-  }
 
-  const updated = typeof recomputed.body === 'number' ? recomputed.body : 0;
   const summary = `${parsed.rows.length} currencies from ${parsed.date}, ${updated} listing(s) recomputed`;
   console.log(`Exchange rates: ${summary}.`);
   return summary;
